@@ -11733,6 +11733,17 @@ document.getElementById("miniPopupBtn")?.addEventListener("click",()=>{
     const style=document.createElement("style");
     style.textContent=`
       #personalAlertModal{background:rgba(3,7,13,.96)!important;backdrop-filter:blur(5px)}
+      /* 필드보스 푸시: 알림 시각 카드 아래의 불필요한 여백을 제거해 보스 선택을 위로 당깁니다. */
+      #personalAlertModal .personal-alert-submodal #personalPushOptions{
+        margin-top:0!important;padding:0!important;border:0!important;background:transparent!important;
+      }
+      #personalAlertModal .personal-alert-submodal #personalPushOptions > p{
+        margin:4px 0 8px!important;
+      }
+      /* 음성 필드보스 팝업: 기존 시각 선택 항목을 옮긴 뒤 남은 빈 래퍼를 감춥니다. */
+      #personalAlertModal #personalVoiceOptions:empty{
+        display:none!important;margin:0!important;padding:0!important;border:0!important;background:transparent!important;
+      }
       #personalAlertModal>.personal-settings-shell,
       #personalAlertModal>div:not(.personal-alert-submodal){
         background:linear-gradient(155deg,#1b2739 0%,#0d1522 100%)!important;
