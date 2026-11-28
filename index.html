@@ -6076,9 +6076,9 @@ async function openPersonalAlertSettings(){
   $("personalFixedPushBossOptions").innerHTML = fixedPushItems.length
     ? fixedPushItems.map(item=>{
         const checked=item.keys.every(entry=>(pushSettings[entry.key]!==undefined?pushSettings[entry.key]:pushSettings[entry.legacyKey])!==false);
-        return '<div style="padding:8px;background:#202b3c;border:1px solid #66552f;border-radius:8px;margin:6px 0"><label style="display:flex;align-items:center;gap:7px;font-size:12px"><input type="checkbox" data-personal-fixed-push="'+escapeHtml(item.key)+'" data-personal-fixed-push-keys="'+escapeHtml(JSON.stringify(item.keys))+'" '+(checked?'checked':'')+'><span>'+escapeHtml(item.label)+'</span></label></div>';
+        return '<div class="personal-fixed-push-item"><label class="personal-fixed-push-card"><span class="personal-fixed-push-name">'+escapeHtml(item.label)+'</span><input type="checkbox" data-personal-fixed-push="'+escapeHtml(item.key)+'" data-personal-fixed-push-keys="'+escapeHtml(JSON.stringify(item.keys))+'" '+(checked?'checked':'')+'></label></div>';
       }).join("")
-    : '<div class="muted">고정보스 시간표에 등록된 항목이 없습니다.</div>';
+    : '<div class="personal-fixed-push-empty">고정보스 시간표에 등록된 항목이 없습니다.</div>';
   installPersonalDayFilter("personalFixedPushBossOptions",":scope > div",item=>{
     const key=item.querySelector("[data-personal-fixed-push]")?.dataset.personalFixedPush||"";
     return Number(key.split(":")[1]||0);
@@ -11639,6 +11639,41 @@ document.getElementById("miniPopupBtn")?.addEventListener("click",()=>{
       #personalAlertModal #personalWeeklyBossOptions input,
       #personalAlertModal #personalPushWeeklyBossOptions input{
         flex:0 0 19px!important;width:19px!important;height:19px!important;
+      }
+      /* 고정보스 푸시 선택 카드 정돈 */
+      #personalAlertModal #personalFixedPushBossOptions{
+        grid-template-columns:repeat(2,minmax(0,1fr))!important;
+        gap:8px!important;
+      }
+      #personalAlertModal #personalFixedPushBossOptions>.personal-fixed-push-item{
+        display:flex!important;align-items:center!important;justify-content:stretch!important;
+        min-width:0;min-height:54px!important;margin:0!important;padding:9px!important;
+        border:1px solid #46536a!important;border-radius:11px!important;
+        background:linear-gradient(145deg,#202d40,#151f2e)!important;
+        box-sizing:border-box;
+      }
+      #personalAlertModal #personalFixedPushBossOptions>.personal-fixed-push-item:has(input:checked){
+        border-color:#e6bd68!important;
+        background:linear-gradient(145deg,#3a3425,#252b35)!important;
+        box-shadow:inset 0 0 0 1px #d6ad5829!important;
+      }
+      #personalAlertModal .personal-fixed-push-card{
+        display:flex!important;align-items:center!important;justify-content:space-between!important;
+        gap:8px!important;width:100%;min-width:0;min-height:34px!important;
+        margin:0!important;padding:0!important;border:0!important;background:transparent!important;
+        color:#f4e7c8!important;font-size:12px!important;line-height:1.4!important;
+      }
+      #personalAlertModal .personal-fixed-push-name{
+        display:block;flex:1;min-width:0;overflow-wrap:anywhere;font-weight:600;
+      }
+      #personalAlertModal .personal-fixed-push-empty{
+        grid-column:1/-1;padding:16px 12px;border:1px dashed #58657a;
+        border-radius:10px;color:#aeb9ca;text-align:center;font-size:12px;
+      }
+      @media(max-width:380px){
+        #personalAlertModal #personalFixedPushBossOptions{gap:6px!important}
+        #personalAlertModal #personalFixedPushBossOptions>.personal-fixed-push-item{padding:7px!important}
+        #personalAlertModal .personal-fixed-push-card{font-size:11px!important}
       }
       #personalAlertModal #personalVoiceTimingCard label,
       #personalAlertModal #personalPushTimingCard label{
