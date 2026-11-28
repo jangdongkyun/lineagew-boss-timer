@@ -6318,8 +6318,12 @@ function renderPersonalPushWeeklyOptions(){
   const tabs=$("personalPushDayTabs"), master=$("personalPushDayAll"), options=$("personalPushWeeklyBossOptions");
   if(!tabs||!master||!options) return;
   tabs.innerHTML=personalPushDays.map(day=>'<button type="button" data-personal-push-day="'+day.id+'" style="padding:8px 2px;font-size:12px;border:1px solid '+(day.id===personalPushSelectedDay?"#e6bd68":"#46536a")+' ;background:'+(day.id===personalPushSelectedDay?"#80602c":"#202b3c")+' ;color:#fff;border-radius:7px;font-weight:800">'+day.name+'</button>').join("");
-  master.checked=false;
   const rows=(weeklyLootRows||[]).filter(row=>Number(row.day_of_week)===personalPushSelectedDay);
+  master.checked=rows.length>0 && rows.every(row=>{
+    const key="weekly_day:"+personalPushSelectedDay+":"+row.id;
+    return (personalPushWeeklyDraft[key]!==undefined?personalPushWeeklyDraft[key]:personalPushWeeklyDraft["weekly:"+row.id])!==false;
+  });
+  master.disabled=!rows.length;
   const times=[...new Set(rows.map(row=>String(row.spawn_time||"").slice(0,5)).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
   if(!times.includes(personalPushSelectedTime)) personalPushSelectedTime="all";
   let timeSelect=$("personalPushWeeklyTime");
@@ -6351,19 +6355,31 @@ function renderPersonalPushWeeklyOptions(){
   }).join("");
 }
 
-$("personalPushDayTabs")?.addEventListener("click",event=>{const btn=event.target.closest("[data-personal-push-day]");if(!btn)return;personalPushSelectedDay=Number(btn.dataset.personalPushDay);personalPushSelectedTime="all";renderPersonalPushWeeklyOptions();});
-$("personalPushDayAll")?.addEventListener("change",event=>{personalPushWeeklyDraft["__weekly_day_all_"+personalPushSelectedDay]=event.target.checked;renderPersonalPushWeeklyOptions();});
 function savePersonalPushWeeklySlot(input){
   let ids=[];try{ids=JSON.parse(input.dataset.personalPushDaySlot||"[]");}catch(_){}
   ids.forEach(id=>{personalPushWeeklyDraft["weekly_day:"+personalPushSelectedDay+":"+id]=input.checked;});
   renderPersonalPushWeeklyOptions();
 }
-$("personalPushWeeklyBossOptions")?.addEventListener("change",event=>{
-  const input=event.target.closest("[data-personal-push-day-slot]");
-  if(input)savePersonalPushWeeklySlot(input);
+// 개인 알림 모달은 동적 생성되므로 document 위임 방식으로 이벤트를 연결합니다.
+document.addEventListener("click",event=>{
+  const btn=event.target?.closest?.("#personalPushDayTabs [data-personal-push-day]");
+  if(!btn)return;
+  personalPushSelectedDay=Number(btn.dataset.personalPushDay);
+  personalPushSelectedTime="all";
+  renderPersonalPushWeeklyOptions();
 });
 document.addEventListener("change",event=>{
-  const input=event.target?.closest?.("[data-personal-push-day-slot]");
+  const target=event.target;
+  if(target?.id==="personalPushDayAll"){
+    const rows=(weeklyLootRows||[]).filter(row=>Number(row.day_of_week)===personalPushSelectedDay);
+    rows.forEach(row=>{
+      personalPushWeeklyDraft["weekly_day:"+personalPushSelectedDay+":"+row.id]=target.checked;
+    });
+    personalPushWeeklyDraft["__weekly_day_all_"+personalPushSelectedDay]=target.checked;
+    renderPersonalPushWeeklyOptions();
+    return;
+  }
+  const input=target?.closest?.("[data-personal-push-day-slot]");
   if(input)savePersonalPushWeeklySlot(input);
 });
 function updatePersonalPushVisibility(){
@@ -6380,7 +6396,12 @@ document.addEventListener("change",event=>{
   if(event.target?.id === "personalPushEnabled") updatePersonalPushVisibility();
   if(event.target?.id === "personalFixedPushEnabled") $("personalFixedPushOptions").style.display="block";
 });
-$("personalWeeklyPushEnabled")?.addEventListener("change",()=>{$("personalWeeklyPushDetails").style.display=$("personalWeeklyPushEnabled").checked?"block":"none";});
+document.addEventListener("change",event=>{
+  if(event.target?.id==="personalWeeklyPushEnabled"){
+    const details=$("personalWeeklyPushDetails");
+    if(details)details.style.display=event.target.checked?"block":"none";
+  }
+});
 async function sendPersonalPushTest(btn=$("personalPushTestBtn"),msg=$("personalPushMessage")){
   if(!user||!btn||btn.disabled)return;
   btn.disabled=true;btn.textContent="테스트 발송 중...";
