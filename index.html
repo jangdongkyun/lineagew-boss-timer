@@ -5595,7 +5595,11 @@ function installPersonalDayFilter(containerId, itemSelector, getDay){
     if(!dayTimes.includes(selectedTime)) selectedTime="all";
     timeSelect.innerHTML='<option value="all">모든 시간</option>'+dayTimes.map(t=>'<option value="'+t+'">'+t+'</option>').join("");
     timeSelect.value=selectedTime;
-    items.forEach(item=>item.style.display=Number(item.dataset.personalDayIndex)===selected&&(selectedTime==="all"||item.dataset.personalTime===selectedTime)?"":"none");
+    items.forEach(item=>{
+      const visible=Number(item.dataset.personalDayIndex)===selected&&(selectedTime==="all"||item.dataset.personalTime===selectedTime);
+      // 개별 카드 CSS의 display:flex!important가 숨김 처리를 덮지 않도록 !important로 제어
+      item.style.setProperty("display",visible?"flex":"none","important");
+    });
   };
   tabs.addEventListener("click",event=>{
     const button=event.target.closest("[data-personal-day-index]");
