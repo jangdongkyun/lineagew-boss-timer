@@ -5518,25 +5518,39 @@ function updatePersonalVoiceSections(){
   $("personalBossOptions").style.display = "block";
   $("personalWeeklyBossOptions").style.display =
     $("personalWeeklyVoiceEnabled").checked ? "block" : "none";
-  $("personalFixedVoiceBossOptions").style.display =
-    $("personalFixedVoiceEnabled").checked ? "block" : "none";
+  // 고정보스 선택 목록은 항상 표시하고, 위 체크박스가 알림 사용 여부를 제어합니다.
+  $("personalFixedVoiceBossOptions").style.display = "block";
 }
 function getFixedBossAlertItems(){
   const dayNames=["월","화","수","목","금","토","일"];
-  const items=[];
+  const grouped=new Map();
   (fixedBossRows||[]).forEach((row,rowIndex)=>{
     const time=String(row.time||"").trim();
     if(!/^\d{1,2}:\d{2}$/.test(time)) return;
     for(let dayIndex=0;dayIndex<7;dayIndex++){
       const names=String(row.days?.[dayIndex]||"").split(/\r?\n/).map(v=>v.trim()).filter(Boolean);
-      names.forEach(name=>items.push({
-        key:"fixed:"+rowIndex+":"+dayIndex+":"+encodeURIComponent(name),
-        legacyKey:"fixed:"+rowIndex+":"+dayIndex,
-        label:dayNames[dayIndex]+"요일 "+time+" · "+name
-      }));
+      if(!names.length) continue;
+      const groupKey="fixedslot:"+dayIndex+":"+time;
+      if(!grouped.has(groupKey)){
+        grouped.set(groupKey,{
+          key:groupKey,dayIndex,time,label:dayNames[dayIndex]+"요일 "+time,
+          names:[],keys:[]
+        });
+      }
+      const group=grouped.get(groupKey);
+      names.forEach(name=>{
+        group.names.push(name);
+        group.keys.push({
+          key:"fixed:"+rowIndex+":"+dayIndex+":"+encodeURIComponent(name),
+          legacyKey:"fixed:"+rowIndex+":"+dayIndex
+        });
+      });
     }
   });
-  return items;
+  return [...grouped.values()].map(item=>({
+    ...item,
+    label:item.label+" · "+[...new Set(item.names)].join(", ")
+  }));
 }
 
 // 요일을 먼저 고른 뒤 해당 요일의 시간대/보스만 표시하는 개인 알림 선택 UI.
@@ -6033,14 +6047,18 @@ async function openPersonalAlertSettings(){
   $("personalPushBossOptions").style.gap = "8px";
   const fixedPushItems=getFixedBossAlertItems();
   $("personalFixedPushEnabled").checked = pushSettings.__fixed_enabled === true;
-  $("personalFixedPushOptions").style.display = pushSettings.__fixed_enabled === true ? "block" : "none";
+  // 고정보스 선택 목록은 항상 표시하고, 위 체크박스가 알림 사용 여부를 제어합니다.
+  $("personalFixedPushOptions").style.display = "block";
   const pushTimingFallbacks={"5m":$("myPush5m").checked,"3m":$("myPush3m").checked,"1m":$("myPush1m").checked,"30s":$("myPush30s").checked,"spawn":$("myPushSpawn").checked};
   $("personalFixedPushBossOptions").innerHTML = fixedPushItems.length
-    ? fixedPushItems.map(item=>'<div style="padding:8px;background:#202b3c;border:1px solid #66552f;border-radius:8px;margin:6px 0"><label style="display:flex;align-items:center;gap:7px;font-size:12px"><input type="checkbox" data-personal-fixed-push="'+escapeHtml(item.key)+'" '+((pushSettings[item.key]!==undefined?pushSettings[item.key]:pushSettings[item.legacyKey])!==false?'checked':'')+'><span>'+escapeHtml(item.label)+'</span></label></div>').join("")
+    ? fixedPushItems.map(item=>{
+        const checked=item.keys.every(entry=>(pushSettings[entry.key]!==undefined?pushSettings[entry.key]:pushSettings[entry.legacyKey])!==false);
+        return '<div style="padding:8px;background:#202b3c;border:1px solid #66552f;border-radius:8px;margin:6px 0"><label style="display:flex;align-items:center;gap:7px;font-size:12px"><input type="checkbox" data-personal-fixed-push="'+escapeHtml(item.key)+'" data-personal-fixed-push-keys="'+escapeHtml(JSON.stringify(item.keys))+'" '+(checked?'checked':'')+'><span>'+escapeHtml(item.label)+'</span></label></div>';
+      }).join("")
     : '<div class="muted">고정보스 시간표에 등록된 항목이 없습니다.</div>';
   installPersonalDayFilter("personalFixedPushBossOptions",":scope > div",item=>{
     const key=item.querySelector("[data-personal-fixed-push]")?.dataset.personalFixedPush||"";
-    return Number(key.split(":")[2]||0);
+    return Number(key.split(":")[1]||0);
   });
   personalPushWeeklyDraft = {...pushSettings};
   renderPersonalPushWeeklyOptions();
@@ -6156,11 +6174,14 @@ body {
   const fixedItems=getFixedBossAlertItems();
   const voiceTimingFallbacks={"5m":$("myVoice5m").checked,"3m":$("myVoice3m").checked,"1m":$("myVoice1m").checked,"30s":$("myVoice30s").checked,"spawn":$("myVoiceSpawn").checked};
   $("personalFixedVoiceBossOptions").innerHTML = fixedItems.length
-    ? fixedItems.map(item=>'<div style="padding:8px;margin:6px 0;background:#202b3c;border:1px solid #66552f;border-radius:8px"><label style="display:flex;align-items:center;gap:7px;font-size:12px"><input type="checkbox" data-personal-fixed-voice="'+escapeHtml(item.key)+'" '+((bossSettings[item.key]!==undefined?bossSettings[item.key]:bossSettings[item.legacyKey])!==false?'checked':'')+'><span>'+escapeHtml(item.label)+'</span></label></div>').join("")
+    ? fixedItems.map(item=>{
+        const checked=item.keys.every(entry=>(bossSettings[entry.key]!==undefined?bossSettings[entry.key]:bossSettings[entry.legacyKey])!==false);
+        return '<div style="padding:8px;margin:6px 0;background:#202b3c;border:1px solid #66552f;border-radius:8px"><label style="display:flex;align-items:center;gap:7px;font-size:12px"><input type="checkbox" data-personal-fixed-voice="'+escapeHtml(item.key)+'" data-personal-fixed-voice-keys="'+escapeHtml(JSON.stringify(item.keys))+'" '+(checked?'checked':'')+'><span>'+escapeHtml(item.label)+'</span></label></div>';
+      }).join("")
     : '<div class="muted">고정보스 시간표에 등록된 항목이 없습니다.</div>';
   installPersonalDayFilter("personalFixedVoiceBossOptions",":scope > div",item=>{
     const key=item.querySelector("[data-personal-fixed-voice]")?.dataset.personalFixedVoice||"";
-    return Number(key.split(":")[2]||0);
+    return Number(key.split(":")[1]||0);
   });
   $("personalWeeklyBossOptions").innerHTML = weeklyLootRows.length
     ? weeklyLootRows.map(r => {
@@ -6240,7 +6261,7 @@ function updatePersonalPushVisibility(){
 // 설정 팝업은 나중에 동적으로 생성되므로 document 위임 이벤트로 즉시 반응시킵니다.
 document.addEventListener("change",event=>{
   if(event.target?.id === "personalPushEnabled") updatePersonalPushVisibility();
-  if(event.target?.id === "personalFixedPushEnabled") $("personalFixedPushOptions").style.display=event.target.checked?"block":"none";
+  if(event.target?.id === "personalFixedPushEnabled") $("personalFixedPushOptions").style.display="block";
 });
 $("personalWeeklyPushEnabled")?.addEventListener("change",()=>{$("personalWeeklyPushDetails").style.display=$("personalWeeklyPushEnabled").checked?"block":"none";});
 async function sendPersonalPushTest(btn=$("personalPushTestBtn"),msg=$("personalPushMessage")){
@@ -6408,7 +6429,10 @@ async function savePersonalAlertSettings(){
   bossSettings.__field_voice_enabled = $("personalFieldVoiceEnabled").checked;
   bossSettings.__weekly_voice_enabled = true;
   bossSettings.__fixed_voice_enabled = $("personalFixedVoiceEnabled").checked;
-  document.querySelectorAll("[data-personal-fixed-voice]").forEach(el=>{bossSettings[el.dataset.personalFixedVoice]=el.checked;});
+  document.querySelectorAll("[data-personal-fixed-voice]").forEach(el=>{
+    let entries=[];try{entries=JSON.parse(el.dataset.personalFixedVoiceKeys||"[]");}catch(_){}
+    entries.forEach(entry=>{bossSettings[entry.key]=el.checked;});
+  });
   document.querySelectorAll("[data-personal-fixed-voice-timing]").forEach(el=>{bossSettings[el.dataset.personalFixedVoiceTiming]=el.checked;});
 
   const updated = {
@@ -6441,7 +6465,10 @@ async function savePersonalAlertSettings(){
       document.querySelectorAll("[data-personal-push-boss]").forEach(el=>{settings[el.dataset.personalPushBoss]=el.checked;});
       settings.__weekly_enabled = $("personalWeeklyPushEnabled").checked;
       settings.__fixed_enabled = $("personalFixedPushEnabled").checked;
-      document.querySelectorAll("[data-personal-fixed-push]").forEach(el=>{settings[el.dataset.personalFixedPush]=el.checked;});
+      document.querySelectorAll("[data-personal-fixed-push]").forEach(el=>{
+        let entries=[];try{entries=JSON.parse(el.dataset.personalFixedPushKeys||"[]");}catch(_){}
+        entries.forEach(entry=>{settings[entry.key]=el.checked;});
+      });
       document.querySelectorAll("[data-personal-fixed-push-timing]").forEach(el=>{settings[el.dataset.personalFixedPushTiming]=el.checked;});
       document.querySelectorAll("[data-personal-push-day-boss]").forEach(el=>{settings["weekly_day:"+personalPushSelectedDay+":"+el.dataset.personalPushDayBoss]=el.checked;});
       return settings;
