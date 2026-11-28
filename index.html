@@ -5973,6 +5973,14 @@ async function openPersonalAlertSettings(){
     return;
   }
 
+  // 고정보스 요일·시간별 푸시 선택표를 만들기 전에 최신 시간표를 먼저 불러옵니다.
+  // fixedBossRows가 비어 있는 상태에서 설정창을 열면 선택 카드가 생성되지 않던 문제를 방지합니다.
+  try{
+    if(!fixedBossIsLoading) await fixedBossLoad();
+  }catch(error){
+    console.warn("고정보스 푸시 선택용 시간표 조회 실패:",error);
+  }
+
   const personalModal = $("personalAlertModal");
   personalModal.style.display = "block";
   try {
