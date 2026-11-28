@@ -5199,9 +5199,12 @@ card.innerHTML = `
     <div class="unregistered-count" data-missed></div>
   </div>
 
-  <div>
-    <button class="timer normal" data-timer></button>
+  <div class="boss-time-info">
     <div class="timer-label" data-label></div>
+    <div class="timer-row">
+      <span class="timer-caption">예정 시각까지</span>
+      <button class="timer normal" data-timer></button>
+    </div>
   </div>
 
   <div class="boss-actions">
@@ -5303,8 +5306,8 @@ card.classList.remove("card-soon","card-imminent","card-spawn");
     timer.className = "timer normal";
 
     if(at === null){
-      timer.textContent = "시간 미등록";
-      label.textContent = "최초 출현 시간을 관리자에게 문의하세요.";
+      timer.textContent = "미등록";
+      label.textContent = "출현시각: 미등록";
       return;
     }
 
@@ -5316,20 +5319,20 @@ if(overdue && elapsed <= 300000){
   card.classList.add("card-spawn");
   timer.classList.add("red");
       timer.textContent = "출현";
-      label.textContent = `출현 예정 시각: ${formatBossExpectedDate(at)}`;
+      label.textContent = `출현시각: ${formatBossExpectedDate(at)}`;
 }else if(ms > 0 && ms <= 600000){
   card.classList.add("card-imminent");
   timer.classList.add("orange");
       timer.textContent = formatDuration(ms);
-      label.textContent = `출현 10분 이내 · 예정 시각: ${formatBossExpectedDate(at)}`;
+      label.textContent = `출현시각: ${formatBossExpectedDate(at)}`;
 }else if(ms > 0 && ms <= 3600000){
   card.classList.add("card-soon");
   timer.classList.add("yellow");
       timer.textContent = formatDuration(ms);
-      label.textContent = `출현 1시간 이내 · 예정 시각: ${formatBossExpectedDate(at)}`;
+      label.textContent = `출현시각: ${formatBossExpectedDate(at)}`;
     }else{
       timer.textContent = overdue ? "다음 주기 계산 중" : formatDuration(ms);
-      label.textContent = "출현 예정 시각: "+formatBossExpectedDate(at);
+      label.textContent = "출현시각: "+formatBossExpectedDate(at);
     }
 
     checkVoice(b,at,ms);
@@ -6332,7 +6335,57 @@ body {
   }
 }
 
-  </style>
+  
+/* 보스카드: 출현시각과 예정 카운트를 두 줄로 분리 */
+.boss-card .boss-time-info{
+  min-width:0;
+  display:flex;
+  flex-direction:column;
+  justify-content:center;
+  gap:4px;
+}
+.boss-card .timer-label{
+  margin:0;
+  text-align:center;
+  font-size:11px;
+  line-height:1.2;
+  color:var(--muted);
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+.boss-card .timer-row{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:5px;
+  min-width:0;
+}
+.boss-card .timer-caption{
+  flex:0 0 auto;
+  color:var(--muted);
+  font-size:10px;
+  white-space:nowrap;
+}
+.boss-card .timer-row .timer{
+  min-width:0;
+  flex:1 1 auto;
+}
+@media(max-width:700px){
+  #bossList .boss-time-info{gap:3px}
+  #bossList .timer-label{font-size:9px;line-height:1.1}
+  #bossList .timer-caption{font-size:9px}
+  #bossList .timer-row{gap:3px}
+  #bossList .boss-actions{
+    grid-template-columns:minmax(68px,.9fr) minmax(0,1.6fr) minmax(68px,.8fr) !important;
+  }
+}
+@media(max-width:380px){
+  #bossList .boss-actions{
+    grid-template-columns:minmax(62px,.85fr) minmax(0,1.6fr) minmax(62px,.75fr) !important;
+  }
+}
+</style>
   ${bosses.length ? "" : '<p class="muted">등록된 필드보스가 없거나 목록을 불러오지 못했습니다.</p>'}
   <div class="personal-boss-grid">
     ${bosses.map(b=>`
