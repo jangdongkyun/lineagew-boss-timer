@@ -5973,12 +5973,18 @@ async function openPersonalAlertSettings(){
     return;
   }
 
-  // 고정보스 요일·시간별 푸시 선택표를 만들기 전에 최신 시간표를 먼저 불러옵니다.
-  // fixedBossRows가 비어 있는 상태에서 설정창을 열면 선택 카드가 생성되지 않던 문제를 방지합니다.
+  // 음성·푸시 설정표를 그리기 전에 두 시간표를 최신 데이터로 갱신합니다.
+  // 고정보스는 fixed_boss_schedule, 룻권보스는 weekly_loot_schedule을 사용하며
+  // 설정 화면을 다시 열어도 각 탭에 실제 스케줄이 표시되도록 합니다.
   try{
     if(!fixedBossIsLoading) await fixedBossLoad();
   }catch(error){
-    console.warn("고정보스 푸시 선택용 시간표 조회 실패:",error);
+    console.warn("고정보스 알림 선택용 시간표 조회 실패:",error);
+  }
+  try{
+    await weeklyLootLoad();
+  }catch(error){
+    console.warn("주간 룻권 알림 선택용 시간표 조회 실패:",error);
   }
 
   const personalModal = $("personalAlertModal");
