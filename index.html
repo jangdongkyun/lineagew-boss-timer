@@ -6183,19 +6183,28 @@ body {
     const key=item.querySelector("[data-personal-fixed-voice]")?.dataset.personalFixedVoice||"";
     return Number(key.split(":")[1]||0);
   });
-  $("personalWeeklyBossOptions").innerHTML = weeklyLootRows.length
-    ? weeklyLootRows.map(r => {
-        const key = "weekly:" + r.id;
-        const day = weeklyLootDays.find(d => d.id === Number(r.day_of_week));
-        return '<label style="display:flex;justify-content:space-between;gap:8px;padding:8px;margin:5px 0;background:#202b3c;border:1px solid #66552f;border-radius:8px">' +
-          '<span>' + escapeHtml(r.boss_name) + ' · ' + escapeHtml(day ? day.name : '') + ' ' + escapeHtml(r.spawn_time || '') + '</span>' +
-          '<input type="checkbox" data-personal-weekly-boss="' + escapeHtml(r.id) + '" ' +
-          (bossSettings[key] !== false ? 'checked' : '') + '></label>';
+  const weeklyVoiceGroups=new Map();
+  (weeklyLootRows||[]).forEach(row=>{
+    const dayId=Number(row.day_of_week);
+    const time=String(row.spawn_time||"").slice(0,5);
+    const groupKey="weekly-slot:"+dayId+":"+time;
+    if(!weeklyVoiceGroups.has(groupKey)) weeklyVoiceGroups.set(groupKey,{dayId,time,rows:[]});
+    weeklyVoiceGroups.get(groupKey).rows.push(row);
+  });
+  const weeklyVoiceDayNames=["일","월","화","수","목","금","토"];
+  $("personalWeeklyBossOptions").innerHTML = weeklyVoiceGroups.size
+    ? [...weeklyVoiceGroups.values()].map(group=>{
+        const checked=group.rows.every(row=>bossSettings["weekly:"+row.id]!==false);
+        const ids=group.rows.map(row=>String(row.id));
+        const names=[...new Set(group.rows.map(row=>row.boss_name))].join(", ");
+        return '<label style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px;margin:0;background:#202b3c;border:1px solid #66552f;border-radius:8px">' +
+          '<span>'+escapeHtml(weeklyVoiceDayNames[group.dayId]||"")+"요일 "+escapeHtml(group.time)+" · "+escapeHtml(names)+'</span>' +
+          '<input type="checkbox" data-personal-weekly-slot="'+escapeHtml(JSON.stringify(ids))+'" '+(checked?'checked':'')+'></label>';
       }).join("")
     : '<div class="muted">주간 룻권 시간표에 등록된 보스가 없습니다.</div>';
   installPersonalDayFilter("personalWeeklyBossOptions",":scope > label",item=>{
-    const id=item.querySelector("[data-personal-weekly-boss]")?.dataset.personalWeeklyBoss;
-    const row=(weeklyLootRows||[]).find(r=>String(r.id)===String(id));
+    const ids=JSON.parse(item.querySelector("[data-personal-weekly-slot]")?.dataset.personalWeeklySlot||"[]");
+    const row=(weeklyLootRows||[]).find(r=>String(r.id)===String(ids[0]));
     return row ? (Number(row.day_of_week)+6)%7 : 0;
   });
 
@@ -6232,22 +6241,39 @@ function renderPersonalPushWeeklyOptions(){
   timeSelect.innerHTML='<option value="all">모든 시간</option>'+times.map(t=>'<option value="'+t+'">'+t+'</option>').join("");
   timeSelect.value=personalPushSelectedTime;
   const visibleRows=personalPushSelectedTime==="all"?rows:rows.filter(row=>String(row.spawn_time||"").slice(0,5)===personalPushSelectedTime);
-  if(!visibleRows.length){options.innerHTML='<div class="muted" style="grid-column:1/-1">선택한 시간에 등록된 룻권 보스가 없습니다.</div>';return;}
-  options.innerHTML=visibleRows.map(row=>{
-    const key="weekly_day:"+personalPushSelectedDay+":"+row.id;
-    const checked=personalPushWeeklyDraft[key]!==undefined?personalPushWeeklyDraft[key]!==false:personalPushWeeklyDraft["weekly:"+row.id]!==false;
-    return '<label style="display:flex;align-items:center;gap:7px;padding:8px;background:#202b3c;border:1px solid #66552f;border-radius:8px;font-size:12px"><input type="checkbox" data-personal-push-day-boss="'+escapeHtml(row.id)+'" '+(checked?"checked":"")+'><span>'+escapeHtml(row.boss_name)+' · '+escapeHtml(row.spawn_time||"")+'</span></label>';
+  const groups=new Map();
+  visibleRows.forEach(row=>{
+    const time=String(row.spawn_time||"").slice(0,5);
+    const key="weekly-slot:"+personalPushSelectedDay+":"+time;
+    if(!groups.has(key))groups.set(key,{time,rows:[]});
+    groups.get(key).rows.push(row);
+  });
+  if(!groups.size){options.innerHTML='<div class="muted" style="grid-column:1/-1">선택한 시간에 등록된 룻권 보스가 없습니다.</div>';return;}
+  options.innerHTML=[...groups.values()].map(group=>{
+    const ids=group.rows.map(row=>String(row.id));
+    const checked=group.rows.every(row=>{
+      const key="weekly_day:"+personalPushSelectedDay+":"+row.id;
+      return (personalPushWeeklyDraft[key]!==undefined?personalPushWeeklyDraft[key]:personalPushWeeklyDraft["weekly:"+row.id])!==false;
+    });
+    const names=[...new Set(group.rows.map(row=>row.boss_name))].join(", ");
+    return '<label style="display:flex;align-items:center;gap:7px;padding:8px;background:#202b3c;border:1px solid #66552f;border-radius:8px;font-size:12px"><input type="checkbox" data-personal-push-day-slot="'+escapeHtml(JSON.stringify(ids))+'" '+(checked?"checked":"")+'><span>'+escapeHtml(group.time)+" · "+escapeHtml(names)+'</span></label>';
   }).join("");
 }
+
 $("personalPushDayTabs")?.addEventListener("click",event=>{const btn=event.target.closest("[data-personal-push-day]");if(!btn)return;personalPushSelectedDay=Number(btn.dataset.personalPushDay);personalPushSelectedTime="all";renderPersonalPushWeeklyOptions();});
 $("personalPushDayAll")?.addEventListener("change",event=>{personalPushWeeklyDraft["__weekly_day_all_"+personalPushSelectedDay]=event.target.checked;renderPersonalPushWeeklyOptions();});
-$("personalPushWeeklyBossOptions")?.addEventListener("change",event=>{const input=event.target.closest("[data-personal-push-day-boss]");if(!input)return;personalPushWeeklyDraft["weekly_day:"+personalPushSelectedDay+":"+input.dataset.personalPushDayBoss]=input.checked;});
-/* 주간 룻권 팝업은 동적으로 생성되므로 document 위임으로 보스별 선택을 저장합니다. */
+function savePersonalPushWeeklySlot(input){
+  let ids=[];try{ids=JSON.parse(input.dataset.personalPushDaySlot||"[]");}catch(_){}
+  ids.forEach(id=>{personalPushWeeklyDraft["weekly_day:"+personalPushSelectedDay+":"+id]=input.checked;});
+  renderPersonalPushWeeklyOptions();
+}
+$("personalPushWeeklyBossOptions")?.addEventListener("change",event=>{
+  const input=event.target.closest("[data-personal-push-day-slot]");
+  if(input)savePersonalPushWeeklySlot(input);
+});
 document.addEventListener("change",event=>{
-  const input=event.target?.closest?.("[data-personal-push-day-boss]");
-  if(input){
-    personalPushWeeklyDraft["weekly_day:"+personalPushSelectedDay+":"+input.dataset.personalPushDayBoss]=input.checked;
-  }
+  const input=event.target?.closest?.("[data-personal-push-day-slot]");
+  if(input)savePersonalPushWeeklySlot(input);
 });
 function updatePersonalPushVisibility(){
   const enabled = !!$("personalPushEnabled")?.checked;
@@ -6423,8 +6449,9 @@ async function savePersonalAlertSettings(){
   document.querySelectorAll("[data-personal-boss]").forEach(el=>{
     bossSettings[el.dataset.personalBoss] = el.checked;
   });
-  document.querySelectorAll("[data-personal-weekly-boss]").forEach(el=>{
-    bossSettings["weekly:" + el.dataset.personalWeeklyBoss] = el.checked;
+  document.querySelectorAll("[data-personal-weekly-slot]").forEach(el=>{
+    let ids=[];try{ids=JSON.parse(el.dataset.personalWeeklySlot||"[]");}catch(_){}
+    ids.forEach(id=>{bossSettings["weekly:"+id]=el.checked;});
   });
   bossSettings.__field_voice_enabled = $("personalFieldVoiceEnabled").checked;
   bossSettings.__weekly_voice_enabled = true;
@@ -6470,7 +6497,10 @@ async function savePersonalAlertSettings(){
         entries.forEach(entry=>{settings[entry.key]=el.checked;});
       });
       document.querySelectorAll("[data-personal-fixed-push-timing]").forEach(el=>{settings[el.dataset.personalFixedPushTiming]=el.checked;});
-      document.querySelectorAll("[data-personal-push-day-boss]").forEach(el=>{settings["weekly_day:"+personalPushSelectedDay+":"+el.dataset.personalPushDayBoss]=el.checked;});
+      document.querySelectorAll("[data-personal-push-day-slot]").forEach(el=>{
+        let ids=[];try{ids=JSON.parse(el.dataset.personalPushDaySlot||"[]");}catch(_){}
+        ids.forEach(id=>{settings["weekly_day:"+personalPushSelectedDay+":"+id]=el.checked;});
+      });
       return settings;
     })(),
     push_quiet_hours_enabled: $("personalPushQuiet").checked,
