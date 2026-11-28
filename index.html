@@ -10242,7 +10242,7 @@ function fixedBossUpdateHighlight(){
     now.getSeconds();
 
   const WEEK_SECONDS = 7 * 24 * 60 * 60;
-  const POST_SPAWN_SECONDS = 5 * 60; // 리스폰 시각부터 5분간 동일한 강조 효과 유지
+  const POST_SPAWN_SECONDS = 10 * 60; // 이벤트 시각부터 10분간 강조 효과 유지
 
   // 이전 갱신에서 적용한 강조 스타일을 먼저 원래 상태로 복구합니다.
   tbody.querySelectorAll(
@@ -10318,7 +10318,7 @@ function fixedBossUpdateHighlight(){
   let target = null;
   let isPostSpawn = false;
 
-  // 출현 직후 5분 동안은 방금 출현한 보스를 우선 강조합니다.
+  // 이벤트 시각부터 10분 동안은 방금 시작한 이벤트를 우선 강조합니다.
   if(previous){
     const elapsed = currentWeekSeconds - previous.absoluteSeconds;
     if(elapsed >= 0 && elapsed < POST_SPAWN_SECONDS){
@@ -10327,7 +10327,7 @@ function fixedBossUpdateHighlight(){
     }
   }
 
-  // 출현 후 5분 강조가 끝나면 현재 시각 이후 가장 가까운 다음 보스를 강조합니다.
+  // 이벤트 후 10분 강조가 끝나면 현재 시각 이후 가장 가까운 다음 이벤트를 강조합니다.
   // 다음 보스는 출현 5분 전부터가 아니라, 이전 보스의 강조가 끝난 직후부터 표시합니다.
   if(!target && next){
     target = next;
