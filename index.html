@@ -5839,7 +5839,11 @@ function ensurePersonalAlertUI(){
     const addButtons=(row,items)=>items.forEach(item=>{const b=document.createElement("button");b.type="button";b.className="ghost";b.textContent=item.label;b.dataset.alertPopupOpen=item.id;b.style.cssText="min-width:0;padding:11px 4px;font-size:12px";row.appendChild(b);});
     const voiceRow=makeRow("personalVoiceCategoryButtons");
     addButtons(voiceRow,[{id:"personalVoiceFieldPopup",label:"필드보스"},{id:"personalVoiceFixedPopup",label:"고정보스"},{id:"personalVoiceWeeklyPopup",label:"룻권보스"}]);
-    $("personalVoiceEnabled").insertAdjacentElement("afterend",voiceRow);
+    // 카테고리 선택 버튼은 체크박스 label 내부가 아니라 바로 아래 독립 영역에 배치합니다.
+    const voiceEnabledLabel=$("personalVoiceEnabled").closest("label");
+    if(voiceEnabledLabel) voiceEnabledLabel.insertAdjacentElement("afterend",voiceRow);
+    else $("personalVoiceEnabled").insertAdjacentElement("afterend",voiceRow);
+    voiceRow.style.cssText="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;width:100%;margin:10px 0 12px;";
     const makeTimingCard=(id,title,ids)=>{
       const card=document.createElement("section");card.id=id;
       card.style.cssText="padding:12px;margin:10px 0;background:#172438;border:1px solid #806b3e;border-radius:10px";
