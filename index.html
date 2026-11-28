@@ -1090,6 +1090,87 @@ body {
   padding-right:5px;
 }
 
+
+/* 모바일 메인 보스카드 높이 축소: 정보는 유지하고 컷 입력을 한 줄로 정리 */
+@media (max-width:700px){
+  #bossList .boss-card{
+    padding:5px 7px !important;
+    gap:4px !important;
+    border-radius:7px;
+  }
+  #bossList .boss-name{
+    font-size:15px !important;
+    line-height:1.1;
+  }
+  #bossList .boss-alias{
+    font-size:9px;
+    line-height:1.15;
+    margin-top:1px;
+  }
+  #bossList .timer{
+    font-size:13px !important;
+    line-height:1.1;
+    padding:3px 2px;
+  }
+  #bossList .timer-label{
+    font-size:9px;
+    line-height:1.1;
+    margin-top:2px;
+  }
+  #bossList .boss-actions{
+    grid-column:1/-1;
+    grid-template-columns:minmax(68px,.8fr) minmax(0,1.7fr) minmax(68px,.8fr) !important;
+    grid-template-rows:30px !important;
+    gap:4px !important;
+    align-items:stretch;
+  }
+  #bossList .boss-actions [data-quick]{
+    grid-column:1 !important;
+    grid-row:1 !important;
+    min-height:30px !important;
+    height:30px !important;
+    padding:3px 2px !important;
+    font-size:10px !important;
+    line-height:1.1;
+  }
+  #bossList .boss-actions .cut-time{
+    grid-column:2 !important;
+    grid-row:1 !important;
+    gap:3px;
+  }
+  #bossList .boss-actions .cut-time input{
+    min-width:0;
+    padding:3px 4px;
+    font-size:10px !important;
+  }
+  #bossList .boss-actions .cut-time button{
+    min-height:30px !important;
+    height:30px !important;
+    padding:3px 5px !important;
+    font-size:10px !important;
+  }
+  #bossList .boss-actions [data-rollback]{
+    grid-column:3 !important;
+    grid-row:1 !important;
+    min-height:30px !important;
+    height:30px !important;
+    padding:3px 2px !important;
+    font-size:10px !important;
+    line-height:1.1;
+  }
+}
+@media (max-width:380px){
+  #bossList .boss-actions{
+    grid-template-columns:minmax(62px,.75fr) minmax(0,1.7fr) minmax(62px,.75fr) !important;
+    gap:3px !important;
+  }
+  #bossList .boss-actions [data-quick],
+  #bossList .boss-actions [data-rollback],
+  #bossList .boss-actions .cut-time button{
+    font-size:9px !important;
+  }
+}
+
 </style>
 </head>
 <body>
