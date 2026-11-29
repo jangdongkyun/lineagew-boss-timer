@@ -3687,14 +3687,22 @@ function message(text){
 
 let cutSavedToastTimer = null;
 function showCutSavedToast(){
-  const el = $("message");
-  if(!el) return;
-  el.textContent = "저장완료되었습니다";
+  let toast = document.getElementById("cutSavedToast");
+  if(!toast){
+    toast = document.createElement("div");
+    toast.id = "cutSavedToast";
+    toast.setAttribute("role","status");
+    toast.setAttribute("aria-live","polite");
+    toast.style.cssText = "position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:200000;display:flex;align-items:center;gap:12px;padding:17px 22px;border:1px solid #3e9b69;border-radius:16px;background:rgba(13,35,25,.97);box-shadow:0 12px 40px rgba(0,0,0,.45);color:#eafff1;font-size:15px;font-weight:800;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .12s ease";
+    toast.innerHTML = '<span style="display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:#35a96a;color:white;font-size:21px;line-height:1">✓</span><span>컷 시각이 등록되었습니다.</span>';
+    document.body.appendChild(toast);
+  }
+  toast.style.opacity = "1";
   if(cutSavedToastTimer) clearTimeout(cutSavedToastTimer);
   cutSavedToastTimer = setTimeout(()=>{
-    if(el.textContent === "저장완료되었습니다") el.textContent = "";
+    toast.style.opacity = "0";
     cutSavedToastTimer = null;
-  },1200);
+  },1000);
 }
 
 function isAdmin(){
