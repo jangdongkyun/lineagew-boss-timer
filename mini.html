@@ -37,6 +37,7 @@ button:disabled{opacity:.45}
 .row-entry input{width:43px;min-width:0;padding:5px 3px;border:1px solid var(--line);border-radius:5px;background:#0d131d;color:var(--text);font-size:7px;text-align:center}
 .row-entry button{padding:5px 6px;font-size:7px;border-radius:5px}
 .row-entry button:disabled,.boss-main:disabled{opacity:.45}
+.row-entry button[data-rollback]{background:#34303a;border-color:#806b4a;color:#f0d49a;padding:5px 7px}
 .modal{position:fixed;inset:0;z-index:20;display:none;align-items:center;justify-content:center;padding:12px;background:#000b}
 .modal.show{display:flex}.modal-box{width:min(100%,360px);padding:10px;border:1px solid var(--line);border-radius:11px;background:var(--panel);box-shadow:0 12px 40px #000b}
 .modal-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;font-weight:900;color:var(--gold);font-size:9px}
@@ -128,7 +129,7 @@ function render(){
  if(!isTypingBossTime){
   $("bossList").innerHTML=visibleList.map(b=>{
    const st=state(b);
-   return '<div class="boss-row"><button class="boss-main" type="button" data-cut-now="'+esc(b.id)+'" '+(busy?'disabled':'')+'><span class="bossname">'+esc(b.name)+'</span><span class="time '+st.cls+'">'+esc(st.label)+'</span></button><div class="row-entry"><button type="button" data-cut-current="'+esc(b.id)+'" '+(busy?'disabled':'')+'>현재시각</button><input type="search" inputmode="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-form-type="other" maxlength="5" aria-label="'+esc(b.name)+' 컷 시간" data-time-for="'+esc(b.id)+'" value="'+esc(saved[b.id]||"")+'"><button class="primary" type="button" data-cut-time="'+esc(b.id)+'" '+(busy?'disabled':'')+'>등록</button></div></div>';
+   return '<div class="boss-row"><button class="boss-main" type="button" data-cut-now="'+esc(b.id)+'" '+(busy?'disabled':'')+'><span class="bossname">'+esc(b.name)+'</span><span class="time '+st.cls+'">'+esc(st.label)+'</span></button><div class="row-entry"><button type="button" data-cut-current="'+esc(b.id)+'" '+(busy?'disabled':'')+'>현재시각</button><input type="search" inputmode="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-form-type="other" maxlength="5" aria-label="'+esc(b.name)+' 컷 시간" data-time-for="'+esc(b.id)+'" value="'+esc(saved[b.id]||"")+'"><button class="primary" type="button" data-cut-time="'+esc(b.id)+'" '+(busy?'disabled':'')+'>등록</button><button type="button" data-rollback="'+esc(b.id)+'" '+(busy?'disabled':'')+'>리셋</button></div></div>';
   }).join("")||'<div class="muted">검색 결과가 없습니다.</div>';
  }
  if(selectedPopupBossId!==null){const selected=bosses.find(x=>String(x.id)===String(selectedPopupBossId));if(selected){const st=state(selected);$("modalBossTime").textContent=st.label;$("modalBossTime").className="time "+st.cls;}}
@@ -169,6 +170,49 @@ async function registerCut(bossId,cutAt){
  }catch(e){say("등록 실패: "+(e.message||e));}
  finally{busy=false;render();}
 }
+async function rollbackCut(bossId){
+ if(!user){alert("로그인이 필요합니다.");return;}
+ const boss=bosses.find(b=>String(b.id)===String(bossId));if(!boss)return;
+ const resetAt=boss.timer_reset_at?new Date(boss.timer_reset_at).getTime():0;
+ const bossCuts=cuts.filter(c=>String(c.boss_id)===String(bossId)&&Number(c.server_id)===Number(serverId)&&new Date(c.cut_at).getTime()>resetAt&&!c.pending_delete_at)
+  .sort((a,b)=>new Date(b.updated_at||b.cut_at)-new Date(a.updated_at||a.cut_at));
+ if(bossCuts.length<2){alert("선택할 수 있는 컷 기록이 부족합니다.");return;}
+ const choices=bossCuts.slice(0,3);
+ const answer=await new Promise(resolve=>{
+  const overlay=document.createElement("div");
+  overlay.style.cssText="position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.8);display:flex;align-items:center;justify-content:center;padding:12px";
+  const panel=document.createElement("div");
+  panel.style.cssText="width:100%;max-width:360px;max-height:85vh;overflow:auto;background:#171717;border:1px solid #b89452;border-radius:12px;padding:14px;color:#fff";
+  const title=document.createElement("h3");title.textContent=boss.name+" 보스";title.style.cssText="margin:0 0 8px;color:#e6c27a;font-size:14px";
+  const desc=document.createElement("p");desc.textContent="복구할 컷 기록을 선택하세요.";desc.style.cssText="margin:0 0 12px;font-size:12px";
+  const buttons=document.createElement("div");
+  choices.forEach((choice,index)=>{
+   const button=document.createElement("button");button.type="button";
+   button.style.cssText="display:block;width:100%;margin:7px 0;padding:11px;background:#292929;color:#f5d58b;border:1px solid #8b713f;border-radius:8px;text-align:left;font-size:11px";
+   button.textContent=(index+1)+"번 · "+new Date(choice.cut_at).toLocaleString("ko-KR")+" · "+(choice.created_by_nickname||"이름 없음");
+   button.addEventListener("click",()=>{overlay.remove();resolve(String(index+1));});buttons.appendChild(button);
+  });
+  const cancel=document.createElement("button");cancel.type="button";cancel.textContent="취소";
+  cancel.style.cssText="width:100%;margin-top:8px;padding:10px;background:#444;color:white;border:0;border-radius:8px";
+  cancel.addEventListener("click",()=>{overlay.remove();resolve(null);});
+  panel.append(title,desc,buttons,cancel);overlay.appendChild(panel);
+  overlay.addEventListener("click",e=>{if(e.target===overlay){overlay.remove();resolve(null);}});
+  document.body.appendChild(overlay);
+ });
+ if(answer===null)return;
+ const n=Number(answer.trim());if(!Number.isInteger(n)||n<1||n>choices.length){alert("올바른 번호를 입력해 주세요.");return;}
+ const selected=choices[n-1],idx=bossCuts.findIndex(c=>String(c.id)===String(selected.id));
+ const newerIds=bossCuts.slice(0,idx).map(c=>c.id),olderIds=bossCuts.slice(idx).map(c=>c.id);
+ const deleteAt=new Date(Date.now()+10*60*1000).toISOString();
+ try{
+  if(olderIds.length){const {error}=await db.from("cut_records").update({pending_delete_at:null}).in("id",olderIds).eq("server_id",serverId);if(error)throw error;}
+  if(newerIds.length){const {error}=await db.from("cut_records").update({pending_delete_at:deleteAt}).in("id",newerIds).eq("server_id",serverId);if(error)throw error;}
+  await loadData();
+  alert(boss.name+" 복구 완료!\\n\\n선택한 기록: "+new Date(selected.cut_at).toLocaleString("ko-KR")+"\\n\\n최신 기록 "+newerIds.length+"개가 10분 삭제 대기 상태입니다.");
+  // 메인 화면으로 이동하지 않고 미니모드를 유지합니다.
+ }catch(e){console.error("컷 기록 복구 실패:",e);alert("복구 처리 실패: "+(e.message||e));}
+}
+
 async function start(){
  const {data,error}=await db.auth.getSession();if(error)throw error;
  if(!data.session?.user){$("loginBox").style.display="block";return;}
@@ -192,6 +236,8 @@ $("bossList").addEventListener("click",e=>{
  if(currentBtn){registerCut(currentBtn.dataset.cutCurrent,new Date().toISOString());return;}
  const nowBtn=e.target.closest("[data-cut-now]");
  if(nowBtn){openBossModal(nowBtn.dataset.cutNow);return; }
+ const rollbackBtn=e.target.closest("[data-rollback]");
+ if(rollbackBtn){rollbackCut(rollbackBtn.dataset.rollback);return;}
  const timeBtn=e.target.closest("[data-cut-time]");
  if(timeBtn){
   const id=timeBtn.dataset.cutTime;
