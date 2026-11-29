@@ -4775,6 +4775,20 @@ const classMarkPaths = {
   "무희": "assets/classes/무희.png"
 };
 
+// 혈맹원별 최종 접속 시각 표시
+function formatClanLastSeen(userId){
+  const row = presenceRows.find(p=>String(p.user_id)===String(userId));
+  if(!row?.last_seen) return "기록 없음";
+
+  const date = new Date(row.last_seen);
+  if(Number.isNaN(date.getTime())) return "기록 없음";
+
+  return new Intl.DateTimeFormat("ko-KR",{
+    year:"2-digit",month:"2-digit",day:"2-digit",
+    hour:"2-digit",minute:"2-digit",hour12:false
+  }).format(date);
+}
+
 // 혈맹원 전체 목록 표시
 function renderClanMembers(){
   const list = $("clanMembersList");
@@ -4787,27 +4801,43 @@ function renderClanMembers(){
   list.innerHTML = members.map(member=>{
     const characterClass = member.character_class || "";
     const markPath = classMarkPaths[characterClass];
+    const lastSeen = formatClanLastSeen(member.id);
 
     return `
       <div class="row" style="
-        padding:9px 10px;
+        display:flex;
+        width:100%;
+        box-sizing:border-box;
+        padding:9px 6px;
         border-bottom:1px solid #303b4c;
         align-items:center;
-        gap:10px;
+        gap:9px;
       ">
         ${
           markPath
             ? `<img src="${markPath}" alt="${escapeHtml(characterClass)}"
-                style="width:28px;height:28px;object-fit:contain;">`
+                style="width:28px;height:28px;object-fit:contain;flex:0 0 28px;">`
             : ""
         }
-        <div style="min-width:0">
+        <div style="min-width:0;flex:1;overflow:hidden">
           ${
             characterClass
               ? `<b>${escapeHtml(characterClass)}</b> `
               : ""
           }
           <span>${escapeHtml(member.nickname || "혈맹원")}</span>
+        </div>
+        <div style="
+          flex:0 0 auto;
+          min-width:104px;
+          text-align:right;
+          color:#d8bd83;
+          font-size:11px;
+          line-height:1.4;
+          white-space:nowrap;
+        ">
+          <span style="color:#9f9276">최종접속</span><br>
+          <b>${escapeHtml(lastSeen)}</b>
         </div>
       </div>
     `;
@@ -8142,7 +8172,7 @@ $("clanMembersBtn").addEventListener("click",async()=>{
     box.style.display = "flex";
     $("clanMembersList").textContent = "혈맹원 목록을 불러오는 중...";
 
-    await loadMembers();
+    await Promise.all([loadMembers(),loadPresence()]);
     renderClanMembers();
 
   }catch(error){
