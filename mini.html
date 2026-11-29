@@ -84,14 +84,19 @@ const $=id=>document.getElementById(id);
 const say=t=>{$("message").textContent=t||""};
 let savedToastTimer=null;
 function showSavedToast(){
- const el=$("message");
- if(!el)return;
- el.textContent="저장완료되었습니다";
+ let toast=$("cutSavedToast");
+ if(!toast){
+  toast=document.createElement("div");
+  toast.id="cutSavedToast";
+  toast.setAttribute("role","status");
+  toast.setAttribute("aria-live","polite");
+  toast.style.cssText="position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:200000;display:flex;align-items:center;gap:8px;padding:10px 13px;border:1px solid #3e9b69;border-radius:12px;background:rgba(13,35,25,.97);box-shadow:0 8px 28px #000b;color:#eafff1;font-size:12px;font-weight:850;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .12s ease";
+  toast.innerHTML='<span style="display:grid;place-items:center;width:23px;height:23px;border-radius:50%;background:#35a96a;color:white;font-size:16px;line-height:1">✓</span><span>컷 시각이 등록되었습니다.</span>';
+  document.body.appendChild(toast);
+ }
+ toast.style.opacity="1";
  if(savedToastTimer)clearTimeout(savedToastTimer);
- savedToastTimer=setTimeout(()=>{
-  if(el.textContent==="저장완료되었습니다")el.textContent="";
-  savedToastTimer=null;
- },1200);
+ savedToastTimer=setTimeout(()=>{toast.style.opacity="0";savedToastTimer=null;},1000);
 }
 function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 function variants(b){const a=Array.isArray(b.aliases)?b.aliases:String(b.aliases||"").split(/[,;\/、\n]+/);return [b.name,...a].map(x=>String(x||"").trim()).filter(Boolean);}
@@ -123,7 +128,7 @@ function render(){
  if(!isTypingBossTime){
   $("bossList").innerHTML=visibleList.map(b=>{
    const st=state(b);
-   return '<div class="boss-row"><button class="boss-main" type="button" data-cut-now="'+esc(b.id)+'" '+(busy?'disabled':'')+'><span class="bossname">'+esc(b.name)+'</span><span class="time '+st.cls+'">'+esc(st.label)+'</span></button><div class="row-entry"><input type="search" inputmode="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-form-type="other" maxlength="5" aria-label="'+esc(b.name)+' 컷 시간" data-time-for="'+esc(b.id)+'" value="'+esc(saved[b.id]||"")+'"><button class="primary" type="button" data-cut-time="'+esc(b.id)+'" '+(busy?'disabled':'')+'>등록</button></div></div>';
+   return '<div class="boss-row"><button class="boss-main" type="button" data-cut-now="'+esc(b.id)+'" '+(busy?'disabled':'')+'><span class="bossname">'+esc(b.name)+'</span><span class="time '+st.cls+'">'+esc(st.label)+'</span></button><div class="row-entry"><button type="button" data-cut-current="'+esc(b.id)+'" '+(busy?'disabled':'')+'>현재시각</button><input type="search" inputmode="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-form-type="other" maxlength="5" aria-label="'+esc(b.name)+' 컷 시간" data-time-for="'+esc(b.id)+'" value="'+esc(saved[b.id]||"")+'"><button class="primary" type="button" data-cut-time="'+esc(b.id)+'" '+(busy?'disabled':'')+'>등록</button></div></div>';
   }).join("")||'<div class="muted">검색 결과가 없습니다.</div>';
  }
  if(selectedPopupBossId!==null){const selected=bosses.find(x=>String(x.id)===String(selectedPopupBossId));if(selected){const st=state(selected);$("modalBossTime").textContent=st.label;$("modalBossTime").className="time "+st.cls;}}
@@ -183,6 +188,8 @@ async function submitModalCut(){if(selectedPopupBossId===null)return;try{const i
 $("modalBossRegister").addEventListener("click",submitModalCut);
 $("modalBossInput").addEventListener("keydown",e=>{if(e.key==="Enter")submitModalCut();});
 $("bossList").addEventListener("click",e=>{
+ const currentBtn=e.target.closest("[data-cut-current]");
+ if(currentBtn){registerCut(currentBtn.dataset.cutCurrent,new Date().toISOString());return;}
  const nowBtn=e.target.closest("[data-cut-now]");
  if(nowBtn){openBossModal(nowBtn.dataset.cutNow);return; }
  const timeBtn=e.target.closest("[data-cut-time]");
