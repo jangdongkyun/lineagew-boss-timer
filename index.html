@@ -5064,6 +5064,9 @@ alert(
   
 // 관리자 처리 대기 건수 및 신규 회원 승인 목록
 async function loadAdminPendingTasks(){
+  const pendingPanel=$("adminPendingPanel");
+  if(pendingPanel) pendingPanel.style.display=isAdmin()?"block":"none";
+
   if(!isAdmin()){
     const badge=$("adminPendingBadge");
     if(badge) badge.hidden=true;
