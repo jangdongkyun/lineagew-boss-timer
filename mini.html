@@ -208,7 +208,7 @@ async function rollbackCut(bossId){
   if(olderIds.length){const {error}=await db.from("cut_records").update({pending_delete_at:null}).in("id",olderIds).eq("server_id",serverId);if(error)throw error;}
   if(newerIds.length){const {error}=await db.from("cut_records").update({pending_delete_at:deleteAt}).in("id",newerIds).eq("server_id",serverId);if(error)throw error;}
   await loadData();
-  alert(boss.name+" 복구 완료!\\n\\n선택한 기록: "+new Date(selected.cut_at).toLocaleString("ko-KR")+"\\n\\n최신 기록 "+newerIds.length+"개가 10분 삭제 대기 상태입니다.");
+  alert(boss.name+" 복구 완료!\n\n선택한 기록: "+new Date(selected.cut_at).toLocaleString("ko-KR")+"\n\n최신 기록 "+newerIds.length+"개가 10분 삭제 대기 상태입니다.");
   // 메인 화면으로 이동하지 않고 미니모드를 유지합니다.
  }catch(e){console.error("컷 기록 복구 실패:",e);alert("복구 처리 실패: "+(e.message||e));}
 }
