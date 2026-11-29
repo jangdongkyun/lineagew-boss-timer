@@ -6446,13 +6446,14 @@ body {
   #bossList .timer-label{font-size:9px;line-height:1.1}
   #bossList .timer-caption{font-size:9px}
   #bossList .timer-row{gap:3px}
+  /* 좁은 화면에서만 시간 입력칸의 최소 폭을 확보하고 기본 화면은 유지 */
   #bossList .boss-actions{
-    grid-template-columns:minmax(68px,.9fr) minmax(0,1.6fr) minmax(68px,.8fr) !important;
+    grid-template-columns:minmax(68px,1fr) minmax(104px,1.35fr) minmax(48px,.62fr) minmax(48px,.62fr) !important;
   }
 }
 @media(max-width:380px){
   #bossList .boss-actions{
-    grid-template-columns:minmax(62px,.85fr) minmax(0,1.6fr) minmax(62px,.75fr) !important;
+    grid-template-columns:minmax(64px,.95fr) minmax(96px,1.35fr) minmax(46px,.62fr) minmax(46px,.62fr) !important;
   }
 }
 </style>
