@@ -183,7 +183,11 @@ async function rollbackCut(bossId){
   overlay.style.cssText="position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.8);display:flex;align-items:center;justify-content:center;padding:12px";
   const panel=document.createElement("div");
   panel.style.cssText="width:100%;max-width:360px;max-height:85vh;overflow:auto;background:#171717;border:1px solid #b89452;border-radius:12px;padding:14px;color:#fff";
-  const title=document.createElement("h3");title.textContent=boss.name+" 보스";title.style.cssText="margin:0 0 8px;color:#e6c27a;font-size:14px";
+  const header=document.createElement("div");header.style.cssText="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px";
+  const title=document.createElement("h3");title.textContent=boss.name+" 보스";title.style.cssText="margin:0;color:#e6c27a;font-size:14px";
+  const close=document.createElement("button");close.type="button";close.textContent="닫기";close.style.cssText="padding:6px 11px;background:#444;color:white;border:1px solid #666;border-radius:7px;font-size:11px;white-space:nowrap";
+  close.addEventListener("click",()=>{overlay.remove();resolve(null);});
+  header.append(title,close);
   const desc=document.createElement("p");desc.textContent="복구할 컷 기록을 선택하세요.";desc.style.cssText="margin:0 0 12px;font-size:12px";
   const buttons=document.createElement("div");
   choices.forEach((choice,index)=>{
@@ -195,7 +199,7 @@ async function rollbackCut(bossId){
   const cancel=document.createElement("button");cancel.type="button";cancel.textContent="취소";
   cancel.style.cssText="width:100%;margin-top:8px;padding:10px;background:#444;color:white;border:0;border-radius:8px";
   cancel.addEventListener("click",()=>{overlay.remove();resolve(null);});
-  panel.append(title,desc,buttons,cancel);overlay.appendChild(panel);
+  panel.append(header,desc,buttons,cancel);overlay.appendChild(panel);
   overlay.addEventListener("click",e=>{if(e.target===overlay){overlay.remove();resolve(null);}});
   document.body.appendChild(overlay);
  });
