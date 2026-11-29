@@ -4545,6 +4545,9 @@ renderAll();
       `최신 기록 ${newerIds.length}개가 10분 삭제 대기 상태입니다.`
     );
 
+    // 이전 컷 기록 복구가 성공하면 메인 화면을 새로 열어 최신 상태로 표시합니다.
+    window.location.href = "./";
+
   } catch(e) {
     console.error("컷 기록 복구 실패:", e);
     alert("복구 처리 실패: " + e.message);
