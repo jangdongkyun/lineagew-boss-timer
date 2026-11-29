@@ -1177,8 +1177,9 @@ body {
   #bossList .boss-actions,
   #bossSearchModalCard .boss-actions{
     display:grid!important;
-    grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) minmax(54px,.7fr) minmax(54px,.7fr)!important;
-    grid-template-rows:32px!important;
+    /* 시간 입력칸은 화면이 좁아져도 최소 폭을 확보해 터치·입력이 쉽도록 합니다. */
+    grid-template-columns:minmax(68px,1fr) minmax(104px,1.35fr) minmax(48px,.62fr) minmax(48px,.62fr)!important;
+    grid-template-rows:34px!important;
     gap:4px!important;
     align-items:stretch!important;
   }
@@ -1193,9 +1194,10 @@ body {
   #bossList .boss-actions .cut-time input,
   #bossSearchModalCard .boss-actions .cut-time input{
     grid-column:2!important;grid-row:1!important;
-    width:100%!important;min-width:0!important;max-width:100%!important;
-    min-height:32px!important;height:32px!important;
-    padding:3px 4px!important;font-size:10px!important;
+    width:100%!important;min-width:104px!important;max-width:100%!important;
+    min-height:34px!important;height:34px!important;
+    padding:3px 7px!important;font-size:12px!important;
+    box-sizing:border-box!important;
   }
   #bossList .boss-actions .cut-time button,
   #bossSearchModalCard .boss-actions .cut-time button{
@@ -1215,7 +1217,7 @@ body {
 @media(max-width:380px){
   #bossList .boss-actions,
   #bossSearchModalCard .boss-actions{
-    grid-template-columns:minmax(0,1.5fr) minmax(0,.9fr) minmax(49px,.65fr) minmax(49px,.65fr)!important;
+    grid-template-columns:minmax(64px,.95fr) minmax(96px,1.35fr) minmax(46px,.62fr) minmax(46px,.62fr)!important;
     gap:3px!important;
   }
   #bossList .boss-actions [data-quick],
@@ -5276,7 +5278,7 @@ card.innerHTML = `
 
   <div class="boss-actions">
     <button class="good" data-quick>
-      현재 시각으로 등록
+      현재시각
     </button>
 
     <div class="cut-time">
