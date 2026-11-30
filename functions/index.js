@@ -656,14 +656,15 @@ exports.saveGameChatNicknameMapping = onCall({ region: "asia-northeast3" }, asyn
   const nickname = String(request.data?.game_nickname || "").trim().slice(0, 60);
   const normalized = normalizeGameNickname(nickname);
   if (!nickname || !normalized) throw new HttpsError("invalid-argument", "게임 닉네임을 입력해 주세요.");
-  const ref = db.collection("game_chat_member_mappings").doc(serverId + "_" + Buffer.from(normalized).toString("base64url"));
+  const rows = await db.collection("game_chat_member_mappings").where("server_id", "==", serverId).get();
+  const matched = rows.docs.find(d => normalizeGameNickname(d.data().normalized_game_nickname || d.data().game_nickname) === normalized);
+  if (matched && matched.data().user_id !== uid) {
+    throw new HttpsError("already-exists", "이미 다른 회원이 사용 중인 게임 닉네임입니다.");
+  }
+  const ref = matched ? matched.ref : db.collection("game_chat_member_mappings").doc();
   const now = new Date().toISOString();
-  await db.runTransaction(async tx => {
-    const snap = await tx.get(ref);
-    if (snap.exists && snap.data().user_id !== uid) throw new HttpsError("already-exists", "이미 다른 회원이 사용 중인 게임 닉네임입니다.");
-    tx.set(ref, { server_id: serverId, game_nickname: nickname, normalized_game_nickname: normalized,
-      user_id: uid, created_at: snap.exists ? (snap.data().created_at || now) : now, updated_at: now });
-  });
+  await ref.set({ server_id: serverId, game_nickname: nickname, normalized_game_nickname: normalized,
+    user_id: uid, created_at: matched ? (matched.data().created_at || now) : now, updated_at: now }, { merge: true });
   return { ok: true };
 });
 
