@@ -454,7 +454,6 @@ exports.submitAccountRecovery = onCall({ region: "asia-northeast3" }, async requ
 });
 
 
-const crypto = require("crypto");
 function hashRecoveryToken(token) {
   return crypto.createHash("sha256").update(String(token)).digest("hex");
 }
