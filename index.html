@@ -1855,7 +1855,6 @@ body {
   <p style="color:#e8c879;font-weight:bold">필드보스 푸시 알림 시점</p>
   <label><input type="checkbox" id="adminPush3m"> 3분 전</label><br>
   <label><input type="checkbox" id="adminPush1m"> 1분 전</label><br>
-  <label><input type="checkbox" id="adminPush30s"> 30초 전</label><br>
   <label><input type="checkbox" id="adminPush10s"> 10초 전</label><br>
   <label><input type="checkbox" id="adminPushSpawn"> 보스 출현</label>
 
@@ -2590,7 +2589,6 @@ async function loadAdminPushSettings(){
     "adminPushEnabled",
     "adminPush3m",
     "adminPush1m",
-    "adminPush30s",
     "adminPush10s",
     "adminPushSpawn",
     "adminPushBossOptions",
@@ -2620,7 +2618,6 @@ async function loadAdminPushSettings(){
   $("adminPushEnabled").checked = !!data.push_enabled;
   $("adminPush3m").checked = !!data.push_alert_3m;
   $("adminPush1m").checked = !!data.push_alert_1m;
-  $("adminPush30s").checked = !!data.push_alert_30s;
   $("adminPush10s").checked = !!data.push_alert_10s;
   $("adminPushSpawn").checked = !!data.push_alert_spawn;
 
@@ -2804,7 +2801,7 @@ async function saveAdminPushSettings(){
     push_enabled: $("adminPushEnabled").checked,
     push_alert_3m: $("adminPush3m").checked,
     push_alert_1m: $("adminPush1m").checked,
-    push_alert_30s: $("adminPush30s").checked,
+    push_alert_30s: false,
     push_alert_10s: $("adminPush10s").checked,
     push_alert_spawn: $("adminPushSpawn").checked,
     push_boss_settings: pushBossSettings,
