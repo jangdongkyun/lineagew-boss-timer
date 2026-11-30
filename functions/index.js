@@ -573,3 +573,51 @@ exports.adminSaveFixedBossSchedule = onCall({ region: "asia-northeast3" }, async
   });
   return { success: true, count: cleanRows.length };
 });
+
+
+// Admin-only boss create/update and soft-delete operations.
+exports.adminSaveBoss = onCall({ region: "asia-northeast3" }, async request => {
+  if (!request.auth) throw new HttpsError("unauthenticated", "로그인이 필요합니다.");
+  await requireAdmin(request.auth.uid);
+  const p = request.data || {};
+  const name = String(p.name || "").trim();
+  const base = Number(p.base_respawn_hours);
+  if (!name || name.length > 80 || !Number.isFinite(base) || base <= 0 || base > 10000) {
+    throw new HttpsError("invalid-argument", "보스 이름 또는 재출현 시간이 올바르지 않습니다.");
+  }
+  const multiplier = Number(p.respawn_multiplier || 1);
+  if (![0.5, 1, 2].includes(multiplier)) throw new HttpsError("invalid-argument", "배율이 올바르지 않습니다.");
+  const payload = {
+    name,
+    aliases: Array.isArray(p.aliases) ? p.aliases.map(x => String(x).trim()).filter(Boolean).slice(0, 30) : [],
+    base_respawn_hours: base,
+    respawn_hours: Number((base * multiplier).toFixed(2)),
+    respawn_multiplier: multiplier,
+    initial_spawn_at: p.initial_spawn_at || null,
+    is_active: true,
+    updated_at: new Date().toISOString()
+  };
+  const bossId = p.bossId ? String(p.bossId) : "";
+  const ref = bossId ? db.collection("bosses").doc(bossId) : db.collection("bosses").doc();
+  if (bossId) {
+    const snap = await ref.get();
+    if (!snap.exists) throw new HttpsError("not-found", "수정할 보스를 찾을 수 없습니다.");
+    await ref.update(payload);
+  } else {
+    payload.created_at = new Date().toISOString();
+    await ref.set(payload);
+  }
+  return { id: ref.id };
+});
+
+exports.adminSetBossActive = onCall({ region: "asia-northeast3" }, async request => {
+  if (!request.auth) throw new HttpsError("unauthenticated", "로그인이 필요합니다.");
+  await requireAdmin(request.auth.uid);
+  const bossId = String(request.data?.bossId || "");
+  if (!bossId) throw new HttpsError("invalid-argument", "보스 ID가 없습니다.");
+  const ref = db.collection("bosses").doc(bossId);
+  const snap = await ref.get();
+  if (!snap.exists) throw new HttpsError("not-found", "보스를 찾을 수 없습니다.");
+  await ref.update({ is_active: request.data?.isActive === true, updated_at: new Date().toISOString() });
+  return { success: true };
+});
