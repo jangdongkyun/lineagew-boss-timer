@@ -3,7 +3,7 @@
 // (admin operations, rollback, recovery, notifications) have Firebase server handlers.
 import { httpsCallable } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-functions.js";
 import {
-  collection, doc, getDoc, getDocs, query, where, orderBy, limit, onSnapshot, setDoc, updateDoc
+  collection, doc, getDoc, getDocs, query, where, orderBy, limit, onSnapshot, setDoc, updateDoc, writeBatch
 } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 
 function getDb() {
@@ -144,20 +144,144 @@ async function callAdminFunction(name, payload) {
   const result = await fn(payload);
   return result.data;
 }
-export const adminSetBossRespawnMultiplier = multiplier =>
-  callAdminFunction("adminSetBossRespawnMultiplier", { multiplier });
-export const adminSetSelectedBossMultipliers = updates =>
-  callAdminFunction("adminSetSelectedBossMultipliers", { updates });
-export const adminSaveBossBaseTimes = updates =>
-  callAdminFunction("adminSaveBossBaseTimes", { updates });
-export const adminResetAllBossTimes = () =>
-  callAdminFunction("adminResetAllBossTimes", {});
+async function requireAdminClient() {
+  const uid = window.botamFirebase?.auth?.currentUser?.uid;
+  if (!uid) throw new Error("로그인이 필요합니다.");
+  const profile = await getProfile(uid);
+  if (profile.account_status !== "active" || profile.role !== "admin") {
+    throw new Error("관리자만 실행할 수 있습니다.");
+  }
+  return uid;
+}
+
+function validBossMultiplier(value) {
+  const multiplier = Number(value);
+  if (![0.5, 1, 2].includes(multiplier)) throw new Error("배율은 0.5, 1, 2 중에서 선택해 주세요.");
+  return multiplier;
+}
+
+// Boss and schedule administration uses Firestore directly. Security rules independently
+// enforce the admin role, so changing browser code cannot grant administrator access.
+export const adminSetBossRespawnMultiplier = async value => {
+  await requireAdminClient();
+  const multiplier = validBossMultiplier(value);
+  const snap = await getDocs(collection(getDb(), "bosses"));
+  const batch = writeBatch(getDb());
+  const now = new Date().toISOString();
+  let count = 0;
+  for (const item of snap.docs) {
+    const data = item.data();
+    const base = Number(data.base_respawn_hours || data.respawn_hours);
+    if (!Number.isFinite(base) || base <= 0) continue;
+    batch.update(item.ref, {
+      respawn_multiplier: multiplier,
+      respawn_hours: Number((base * multiplier).toFixed(2)),
+      updated_at: now
+    });
+    count++;
+  }
+  await batch.commit();
+  return count;
+};
+
+export const adminSetSelectedBossMultipliers = async updates => {
+  await requireAdminClient();
+  if (!Array.isArray(updates) || updates.length > 100) throw new Error("보스 배율 저장 목록이 올바르지 않습니다.");
+  const db = getDb(), batch = writeBatch(db), now = new Date().toISOString();
+  const rows = await Promise.all(updates.map(async item => {
+    const id = String(item?.id || "");
+    const multiplier = validBossMultiplier(item?.multiplier);
+    if (!id) throw new Error("보스 ID가 없습니다.");
+    const ref = doc(db, "bosses", id), snap = await getDoc(ref);
+    if (!snap.exists()) throw new Error("보스를 찾을 수 없습니다: " + id);
+    const data = snap.data(), base = Number(data.base_respawn_hours || data.respawn_hours);
+    if (!Number.isFinite(base) || base <= 0) throw new Error("보스 기준 재출현 시간이 올바르지 않습니다: " + id);
+    return { ref, multiplier, base };
+  }));
+  rows.forEach(row => batch.update(row.ref, {
+    respawn_multiplier: row.multiplier,
+    respawn_hours: Number((row.base * row.multiplier).toFixed(2)),
+    updated_at: now
+  }));
+  await batch.commit();
+  return rows.length;
+};
+
+export const adminSaveBossBaseTimes = async updates => {
+  await requireAdminClient();
+  if (!Array.isArray(updates) || updates.length > 100) throw new Error("저장 목록이 올바르지 않습니다.");
+  const db = getDb(), batch = writeBatch(db), now = new Date().toISOString();
+  const rows = await Promise.all(updates.map(async item => {
+    const id = String(item?.id || ""), base = Number(item?.base_respawn_hours);
+    if (!id || !Number.isFinite(base) || base <= 0) throw new Error("기준 시간 입력이 올바르지 않습니다.");
+    const ref = doc(db, "bosses", id), snap = await getDoc(ref);
+    if (!snap.exists()) throw new Error("보스를 찾을 수 없습니다.");
+    return { ref, base, multiplier: Number(snap.data().respawn_multiplier || 1) };
+  }));
+  rows.forEach(row => batch.update(row.ref, {
+    base_respawn_hours: row.base,
+    respawn_hours: Number((row.base * row.multiplier).toFixed(2)),
+    updated_at: now
+  }));
+  await batch.commit();
+  return rows.length;
+};
+
+export const adminResetAllBossTimes = async () => {
+  await requireAdminClient();
+  const snap = await getDocs(collection(getDb(), "bosses"));
+  const batch = writeBatch(getDb()), now = new Date().toISOString();
+  snap.docs.forEach(item => batch.update(item.ref, { timer_reset_at: now, updated_at: now }));
+  await batch.commit();
+  return snap.size;
+};
+
+export const adminSaveWeeklyLootSchedule = async rows => {
+  const uid = await requireAdminClient();
+  if (!Array.isArray(rows) || rows.length > 200) throw new Error("시간표 항목이 올바르지 않습니다.");
+  const cleanRows = rows.map(row => {
+    const day = Number(row?.day_of_week), time = String(row?.spawn_time || "");
+    const name = String(row?.boss_name || "").trim();
+    if (!Number.isInteger(day) || day < 0 || day > 6 || !name ||
+        !/^(([01]\\d|2[0-3]):[0-5]\\d|24:00)$/.test(time)) {
+      throw new Error("요일, 보스 이름 또는 출현 시각이 올바르지 않습니다.");
+    }
+    return { day_of_week: day, boss_name: name.slice(0, 80), spawn_time: time,
+      sort_order: Number(row?.sort_order || 0), updated_at: new Date().toISOString() };
+  });
+  const db = getDb(), col = collection(db, "weekly_loot_schedule");
+  const old = await getDocs(col), batch = writeBatch(db);
+  old.docs.forEach(item => batch.delete(item.ref));
+  cleanRows.forEach(row => batch.set(doc(col), { ...row, updated_by: uid }));
+  await batch.commit();
+  return { count: cleanRows.length };
+};
+
+export const adminSaveFixedBossSchedule = async rows => {
+  const uid = await requireAdminClient();
+  if (!Array.isArray(rows) || rows.length > 200) throw new Error("고정보스 시간표 항목이 올바르지 않습니다.");
+  const cleanRows = rows.map(row => {
+    const time = String(row?.time || "").trim();
+    if (!/^(([01]\\d|2[0-3]):[0-5]\\d|24:00)$/.test(time)) throw new Error("고정보스 출현 시각이 올바르지 않습니다.");
+    return {
+      time,
+      days: Array.from({ length: 7 }, (_, i) => String(row?.days?.[i] || "").slice(0, 2000)),
+      defaultLocation: String(row?.defaultLocation || "").slice(0, 500),
+      locations: Array.from({ length: 7 }, (_, i) => String(row?.locations?.[i] || "").slice(0, 500)),
+      merges: Array.isArray(row?.merges) ? row.merges.slice(0, 7).map(m => ({
+        start: Math.max(0, Math.min(6, Number(m.start) || 0)),
+        end: Math.max(0, Math.min(6, Number(m.end) || 0))
+      })) : []
+    };
+  });
+  await setDoc(doc(getDb(), "fixed_boss_schedule", "1"), {
+    id: 1, schedule: cleanRows, updated_at: new Date().toISOString(), updated_by: uid
+  });
+  return { success: true, count: cleanRows.length };
+};
+
 export const adminSetMemberStatus = (userId, status) =>
   callAdminFunction("adminSetMemberStatus", { userId, status });
-export const adminSaveWeeklyLootSchedule = rows =>
-  callAdminFunction("adminSaveWeeklyLootSchedule", { rows });
-export const adminSaveFixedBossSchedule = rows =>
-  callAdminFunction("adminSaveFixedBossSchedule", { rows });
 
 export const adminSetMemberAccessStatus = (userId, status) =>
   callAdminFunction("adminSetMemberAccessStatus", { userId, status });
@@ -328,10 +452,44 @@ export function watchMemberActivity(callback, onError = console.error) {
   }, onError);
 }
 
-export const adminSaveBoss = payload =>
-  callAdminFunction("adminSaveBoss", payload);
-export const adminSetBossActive = (bossId, isActive) =>
-  callAdminFunction("adminSetBossActive", { bossId, isActive });
+export const adminSaveBoss = async payload => {
+  await requireAdminClient();
+  const name = String(payload?.name || "").trim();
+  const base = Number(payload?.base_respawn_hours);
+  const multiplier = validBossMultiplier(payload?.respawn_multiplier || 1);
+  if (!name || name.length > 80 || !Number.isFinite(base) || base <= 0 || base > 10000) {
+    throw new Error("보스 이름 또는 재출현 시간이 올바르지 않습니다.");
+  }
+  const data = {
+    name,
+    aliases: Array.isArray(payload?.aliases) ? payload.aliases.map(x => String(x).trim()).filter(Boolean).slice(0, 30) : [],
+    base_respawn_hours: base,
+    respawn_hours: Number((base * multiplier).toFixed(2)),
+    respawn_multiplier: multiplier,
+    initial_spawn_at: payload?.initial_spawn_at || null,
+    is_active: true,
+    updated_at: new Date().toISOString()
+  };
+  const db = getDb(), bossId = String(payload?.bossId || "");
+  if (bossId) {
+    const ref = doc(db, "bosses", bossId);
+    if (!(await getDoc(ref)).exists()) throw new Error("수정할 보스를 찾을 수 없습니다.");
+    await updateDoc(ref, data);
+    return { id: bossId };
+  }
+  const ref = doc(collection(db, "bosses"));
+  await setDoc(ref, { ...data, created_at: new Date().toISOString() });
+  return { id: ref.id };
+};
+
+export const adminSetBossActive = async (bossId, isActive) => {
+  await requireAdminClient();
+  if (!bossId) throw new Error("보스 ID가 없습니다.");
+  const ref = doc(getDb(), "bosses", String(bossId));
+  if (!(await getDoc(ref)).exists()) throw new Error("보스를 찾을 수 없습니다.");
+  await updateDoc(ref, { is_active: isActive === true, updated_at: new Date().toISOString() });
+  return { success: true };
+};
 
 
 export const registerGameChatDevice = payload => callAdminFunction("registerGameChatDevice", payload);
