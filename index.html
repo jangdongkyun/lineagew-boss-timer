@@ -1333,6 +1333,7 @@ body {
       <button class="ghost" id="nickToggle" type="button">닉네임 설정</button>
       <button class="ghost" id="clanMembersBtn" type="button">혈맹원 조회</button>
       <button class="alert-master-btn is-on" id="voiceMasterBtn" type="button" aria-pressed="true">음성 ON</button>
+      <button class="alert-master-btn is-off" id="pushMasterBtn" type="button" aria-pressed="false">푸시 OFF</button>
       <button class="danger" id="logoutBtn" type="button">로그아웃</button>
     </div>
 
@@ -5386,8 +5387,8 @@ function ensurePersonalAlertUI(){
       </div>
 
       <hr>
-      <div class="muted" style="margin:12px 0">푸시 알림은 무료 Firebase 운영을 위해 현재 중단되었습니다.</div>
-      <label style="display:none"><input type="checkbox" id="personalPushEnabled" disabled> 휴대폰 푸시 알림 사용</label>
+      <div class="muted" style="margin:12px 0">앱 푸시는 기기별로 등록됩니다. 푸시 ON을 누르면 이 기기의 알림 권한을 요청합니다.</div>
+      <label><input type="checkbox" id="personalPushEnabled"> 휴대폰 앱 푸시 알림 사용</label>
       <div id="personalPushAllOptions" style="display:none">
       <div id="personalPushOptions" style="margin-top:10px">
         <p>필드보스 알림 시점</p>
@@ -8463,6 +8464,7 @@ function stopKobot(){
 async function enterApp(currentUser, initialProfile=null){
   user = currentUser ? {...currentUser,id:currentUser.uid||currentUser.id} : null;
   loadVoiceMasterState();
+  loadPushMasterState();
   kobotLoadReplyMode();
 
   kobotReplyHistory = [];
@@ -8518,6 +8520,13 @@ async function leaveApp(){
   $("serverSelector").style.display = "none";
   if($("miniPopupBtn")) $("miniPopupBtn").style.display = "none";
 }
+
+["email","password"].forEach(id=>{
+  const field=$(id);
+  if(field)field.addEventListener("keydown",event=>{
+    if(event.key==="Enter"){event.preventDefault();$("loginBtn").click();}
+  });
+});
 
 $("loginBtn").addEventListener("click",async()=>{
   message("");
@@ -8584,6 +8593,48 @@ $("signupCancelBtn").addEventListener("click",()=>{
 
 
 $("voiceMasterBtn")?.addEventListener("click",toggleVoiceMaster);
+
+let pushMasterOn = false;
+function applyPushMasterState(){
+  const btn=$("pushMasterBtn");
+  if(!btn)return;
+  btn.textContent=pushMasterOn?"푸시 ON":"푸시 OFF";
+  btn.classList.toggle("is-on",pushMasterOn);
+  btn.classList.toggle("is-off",!pushMasterOn);
+  btn.setAttribute("aria-pressed",String(pushMasterOn));
+  const setting=$("personalPushEnabled");
+  if(setting) setting.checked=pushMasterOn;
+}
+function loadPushMasterState(){
+  let saved=null;
+  try{saved=localStorage.getItem("botam_push_master_"+user.id);}catch(_){}
+  pushMasterOn=saved==="true";
+  applyPushMasterState();
+}
+async function togglePushMaster(){
+  if(!user)return;
+  const api=window.botamFirebaseAPI;
+  const btn=$("pushMasterBtn");
+  if(btn)btn.disabled=true;
+  try{
+    if(!pushMasterOn){
+      if(!api?.enableAppPush)throw new Error("FCM 모듈이 아직 준비되지 않았습니다. 새로고침 후 다시 시도해 주세요.");
+      await api.enableAppPush(user.id);
+      pushMasterOn=true;
+    }else{
+      if(!api?.disableAppPush)throw new Error("FCM 모듈이 아직 준비되지 않았습니다.");
+      await api.disableAppPush(user.id);
+      pushMasterOn=false;
+    }
+    try{localStorage.setItem("botam_push_master_"+user.id,String(pushMasterOn));}catch(_){}
+    applyPushMasterState();
+    if($("personalPushMessage"))$("personalPushMessage").textContent=pushMasterOn?"이 기기의 FCM 등록이 완료되었습니다. 자동 보스 알림 발송은 발송 서버 연결 후 사용할 수 있습니다.":"이 기기의 FCM 등록을 해제했습니다.";
+  }catch(error){
+    alert("푸시 설정 실패: "+(error?.message||error));
+  }finally{if(btn)btn.disabled=false;}
+}
+
+$("pushMasterBtn")?.addEventListener("click",togglePushMaster);
 
 
 $("personalAlertBtn").addEventListener("click",async()=>{
