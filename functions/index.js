@@ -2,6 +2,7 @@ const { onCall, onRequest, HttpsError } = require("firebase-functions/v2/https")
 const { initializeApp } = require("firebase-admin/app");
 const { getFirestore, FieldValue } = require("firebase-admin/firestore");
 const { getAuth } = require("firebase-admin/auth");
+const { getMessaging } = require("firebase-admin/messaging");
 const crypto = require("node:crypto");
 
 initializeApp();
@@ -990,4 +991,57 @@ exports.gameChatIngest = onRequest({ region:"asia-northeast3", cors:false }, asy
     console.error("gameChatIngest error",error);
     res.status(500).json({error:"채팅 명령 처리 중 서버 오류가 발생했습니다."});
   }
+});
+
+
+// Firebase Cloud Messaging: tokens are written only through authenticated callables.
+function pushTokenId(uid, token) {
+  return crypto.createHash("sha256").update(uid + ":" + token).digest("hex");
+}
+exports.registerPushToken = onCall({ region: "asia-northeast3" }, async request => {
+  if (!request.auth) throw new HttpsError("unauthenticated", "로그인이 필요합니다.");
+  const uid = request.auth.uid;
+  await requireActiveUser(uid);
+  const token = String(request.data?.token || "").trim();
+  if (!token || token.length > 4096) throw new HttpsError("invalid-argument", "푸시 등록 토큰이 올바르지 않습니다.");
+  await db.collection("push_tokens").doc(pushTokenId(uid, token)).set({
+    user_id: uid, token, platform: "web", updated_at: new Date().toISOString()
+  }, { merge: true });
+  return { ok: true };
+});
+exports.removePushToken = onCall({ region: "asia-northeast3" }, async request => {
+  if (!request.auth) throw new HttpsError("unauthenticated", "로그인이 필요합니다.");
+  const uid = request.auth.uid;
+  await requireActiveUser(uid);
+  const token = String(request.data?.token || "").trim();
+  if (!token || token.length > 4096) return { ok: true };
+  await db.collection("push_tokens").doc(pushTokenId(uid, token)).delete();
+  return { ok: true };
+});
+exports.sendPersonalPushTest = onCall({ region: "asia-northeast3" }, async request => {
+  if (!request.auth) throw new HttpsError("unauthenticated", "로그인이 필요합니다.");
+  const uid = request.auth.uid;
+  await requireActiveUser(uid);
+  const snap = await db.collection("push_tokens").where("user_id", "==", uid).get();
+  const tokens = snap.docs.map(doc => ({ ref: doc.ref, token: String(doc.data().token || "") })).filter(x => x.token);
+  if (!tokens.length) throw new HttpsError("failed-precondition", "이 기기가 푸시 수신 기기로 등록되어 있지 않습니다.");
+  const response = await getMessaging().sendEachForMulticast({
+    tokens: tokens.map(x => x.token),
+    data: {
+      title: "보탐봇 푸시 테스트",
+      body: "이 휴대폰에서 Firebase 푸시 알림을 받을 수 있습니다.",
+      tag: "botam-push-test-" + Date.now(),
+      url: "https://botam-lineagew-staging.web.app/"
+    },
+    webpush: { headers: { Urgency: "high" } }
+  });
+  const invalid = [];
+  response.responses.forEach((result, index) => {
+    if (!result.success && ["messaging/registration-token-not-registered", "messaging/invalid-registration-token"].includes(result.error?.code)) {
+      invalid.push(tokens[index].ref.delete());
+    }
+  });
+  if (invalid.length) await Promise.all(invalid);
+  if (response.successCount < 1) throw new HttpsError("unavailable", "푸시 발송에 실패했습니다. Firebase Cloud Messaging 설정을 확인해 주세요.");
+  return { ok: true, successCount: response.successCount, failureCount: response.failureCount };
 });
