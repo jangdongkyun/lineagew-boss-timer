@@ -3,7 +3,7 @@
 // (admin operations, rollback, recovery, notifications) have Firebase server handlers.
 import { httpsCallable } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-functions.js";
 import {
-  collection, doc, getDoc, getDocs, query, where, onSnapshot, setDoc, updateDoc
+  collection, doc, getDoc, getDocs, query, where, orderBy, limit, onSnapshot, setDoc, updateDoc
 } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 
 function getDb() {
@@ -105,14 +105,14 @@ export function watchProfile(uid, callback, onError = console.error) {
 
 export async function getServerHistory(serverId, limit = 300) {
   if (![1, 2, 3].includes(Number(serverId))) throw new Error("잘못된 서버 번호입니다.");
+  const safeLimit = Math.max(1, Math.min(2000, Number(limit) || 300));
   const snap = await getDocs(query(
     collection(getDb(), "cut_record_history"),
-    where("server_id", "==", Number(serverId))
+    where("server_id", "==", Number(serverId)),
+    orderBy("created_at", "desc"),
+    limit(safeLimit)
   ));
-  return sortByDateDesc(
-    snap.docs.map(d => ({ id: d.id, ...d.data() })),
-    "created_at"
-  ).slice(0, limit);
+  return snap.docs.map(d => ({ id: d.id, ...d.data() }));
 }
 
 export async function getFixedBossSchedule() {
