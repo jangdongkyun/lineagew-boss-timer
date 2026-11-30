@@ -9401,22 +9401,16 @@ async function loadGameChatBridgeData(){
   if(!user) return;
   const serverId=Number(currentServerId)||1;
   $("gameChatCurrentServer").textContent=serverId+"번";
-  const [mappingResult,deviceResult,logResult]=await Promise.all([
-    db.from("game_chat_member_mappings").select("id,game_nickname,server_id").eq("user_id",user.id).eq("server_id",serverId).order("created_at",{ascending:true}),
-    db.from("chat_capture_devices").select("id,platform,device_name,server_id,enabled,last_seen_at,created_at").eq("owner_user_id",user.id).order("created_at",{ascending:false}),
-    db.from("game_chat_command_logs").select("id,game_nickname,action,cut_at,raw_message,status,result_detail,created_at").eq("owner_user_id",user.id).order("created_at",{ascending:false}).limit(10)
-  ]);
-  if(mappingResult.error) throw mappingResult.error;
-  if(deviceResult.error) throw deviceResult.error;
-  if(logResult.error) throw logResult.error;
-
-  const mappings=mappingResult.data||[];
+  const api=window.botamFirebaseAPI;
+  if(!api?.getGameChatBridgeData) throw new Error("Firebase 게임 채팅 연결 기능이 준비되지 않았습니다.");
+  const bridgeData=await api.getGameChatBridgeData(serverId);
+  const mappings=bridgeData.mappings||[];
   $("gameChatMappingsList").innerHTML=mappings.length
     ? "연결된 게임 닉네임: "+mappings.map(x=>"<b>"+escapeHtml(x.game_nickname)+"</b>").join(", ")
     : "아직 연결된 게임 닉네임이 없습니다.";
   if(mappings.length && !$("gameChatNicknameInput").value) $("gameChatNicknameInput").value=mappings[0].game_nickname;
 
-  const devices=deviceResult.data||[];
+  const devices=bridgeData.devices||[];
   $("gameChatDevicesList").innerHTML=devices.length
     ? "<b>등록 기기</b><br>"+devices.map(d=>
       (d.platform==="android"?"스마트폰":"PC")+" · "+escapeHtml(d.device_name||"이름 없음")+" · "+d.server_id+"번 서버 · "+(d.enabled?"사용 중":"중지")+
@@ -9430,7 +9424,7 @@ async function loadGameChatBridgeData(){
     unknown_boss:"보스 이름 확인 필요",ambiguous_boss:"별칭 중복",invalid_time:"시각 오류",
     cancel_not_found:"취소할 기록 없음",cancel_ambiguous:"일치 기록 여러 건"
   };
-  const logs=logResult.data||[];
+  const logs=bridgeData.logs||[];
   $("gameChatLogsList").innerHTML=logs.length
     ? logs.map(log=>"<div style='padding:7px 0;border-bottom:1px solid #46536a'><b>"+escapeHtml(log.raw_message)+"</b><br>"+
       escapeHtml(log.game_nickname||"닉네임 없음")+" · "+escapeHtml(statusNames[log.status]||log.status)+"<br>"+
@@ -9446,14 +9440,9 @@ async function saveGameChatNicknameMapping(){
   $("saveGameChatNicknameBtn").disabled=true;
   $("gameChatMappingMessage").textContent="저장 중...";
   try{
-    const {error}=await db.from("game_chat_member_mappings").upsert({
-      server_id:Number(currentServerId)||1,
-      game_nickname:nickname,
-      normalized_game_nickname:normalized,
-      user_id:user.id,
-      updated_at:new Date().toISOString()
-    },{onConflict:"server_id,normalized_game_nickname"});
-    if(error) throw error;
+    const api=window.botamFirebaseAPI;
+    if(!api?.saveGameChatNicknameMapping) throw new Error("Firebase 게임 닉네임 연결 기능이 준비되지 않았습니다.");
+    await api.saveGameChatNicknameMapping({server_id:Number(currentServerId)||1,game_nickname:nickname});
     $("gameChatMappingMessage").textContent="게임 닉네임을 연결했습니다.";
     await loadGameChatBridgeData();
   }catch(error){
@@ -9472,11 +9461,10 @@ async function registerGameChatDevice(platform){
   message.textContent="기기 인증키 발급 중...";
   try{
     const deviceName=$("gameChatDeviceNameInput").value.trim()||(platform==="android"?"갤럭시 스마트폰":"PC");
-    const {data,error}=await db.functions.invoke("game-chat-bridge",{
-      body:{action:"register_device",platform,device_name:deviceName,server_id:Number(currentServerId)||1}
-    });
-    if(error) throw error;
-    if(!data?.device_token) throw new Error(data?.error||"기기 인증키를 받지 못했습니다.");
+    const api=window.botamFirebaseAPI;
+    if(!api?.registerGameChatDevice) throw new Error("Firebase 기기 등록 기능이 준비되지 않았습니다.");
+    const data=await api.registerGameChatDevice({platform,device_name:deviceName,server_id:Number(currentServerId)||1});
+    if(!data?.device_token) throw new Error("기기 인증키를 발급받지 못했습니다.");
     $("gameChatDeviceToken").value=data.device_token;
     message.textContent="기기 등록 완료. 인증키를 복사해 해당 기기 앱에 입력하세요.";
     await loadGameChatBridgeData();
