@@ -325,3 +325,41 @@ exports.createMemberProfile = onCall({ region: "asia-northeast3" }, async reques
   try { await getAuth().updateUser(uid, { disabled: true }); } catch (e) {}
   return { ok: true, status: "pending" };
 });
+
+
+// Accept account recovery requests without exposing account existence to the requester.
+exports.submitAccountRecovery = onCall({ region: "asia-northeast3" }, async request => {
+  const type = String(request.data?.request_type || "");
+  const email = String(request.data?.email || "").trim().toLowerCase();
+  const nickname = String(request.data?.nickname || "").trim();
+  const newEmail = String(request.data?.new_email || "").trim().toLowerCase();
+  const emailPattern = /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/;
+  if (type === "password_reset") {
+    if (!emailPattern.test(email)) throw new HttpsError("invalid-argument", "가입 당시 이메일 주소를 올바르게 입력해 주세요.");
+  } else if (type === "email_recovery") {
+    if (!nickname || nickname.length > 24 || !emailPattern.test(newEmail)) {
+      throw new HttpsError("invalid-argument", "가입 당시 닉네임과 변경할 이메일 주소를 확인해 주세요.");
+    }
+  } else {
+    throw new HttpsError("invalid-argument", "계정 복구 유형이 올바르지 않습니다.");
+  }
+
+  const ref = db.collection("account_recovery_requests").doc();
+  const now = new Date().toISOString();
+  const record = {
+    request_type: type,
+    status: "pending_admin",
+    created_at: now,
+    updated_at: now
+  };
+  if (type === "password_reset") record.email = email;
+  if (type === "email_recovery") {
+    record.nickname = nickname;
+    record.new_email = newEmail;
+  }
+  await ref.set(record);
+  return {
+    success: true,
+    message: "계정 복구 신청이 접수되었습니다. 관리자 확인 후 안내를 기다려 주세요."
+  };
+});
