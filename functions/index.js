@@ -3,6 +3,8 @@ const { initializeApp } = require("firebase-admin/app");
 const { getFirestore, FieldValue } = require("firebase-admin/firestore");
 const { getAuth } = require("firebase-admin/auth");
 const { getMessaging } = require("firebase-admin/messaging");
+const { getFunctions } = require("firebase-admin/functions");
+const { onTaskDispatched } = require("firebase-functions/tasks");
 const crypto = require("node:crypto");
 
 initializeApp();
@@ -60,6 +62,116 @@ function timestampMillis(value) {
   const parsed = new Date(value || 0).getTime();
   return Number.isFinite(parsed) ? parsed : 0;
 }
+
+const FIELD_PUSH_OFFSETS = [
+  { ms: 5 * 60 * 1000, field: "push_alert_5m", label: "5분 후 출현 예정" },
+  { ms: 3 * 60 * 1000, field: "push_alert_3m", label: "3분 후 출현 예정" },
+  { ms: 60 * 1000, field: "push_alert_1m", label: "1분 후 출현 예정" },
+  { ms: 30 * 1000, field: "push_alert_30s", label: "30초 후 출현 예정" },
+  { ms: 10 * 1000, field: "push_alert_10s", label: "10초 후 출현 예정" },
+  { ms: 0, field: "push_alert_spawn", label: "보스 출현 시간입니다." }
+];
+
+async function enqueueBossPushTasks({ recordId, bossId, serverId, cutAt, boss }) {
+  const hours = Number(boss.respawn_hours);
+  if (!Number.isFinite(hours) || hours <= 0) return;
+  const spawnAt = new Date(new Date(cutAt).getTime() + hours * 60 * 60 * 1000);
+  if (!Number.isFinite(spawnAt.getTime())) return;
+  const queue = getFunctions().taskQueue("dispatchBossPush");
+  const tasks = FIELD_PUSH_OFFSETS
+    .map(offset => ({ ...offset, at: new Date(spawnAt.getTime() - offset.ms) }))
+    .filter(item => item.at.getTime() > Date.now() + 5000 && item.at.getTime() <= Date.now() + 30 * 24 * 60 * 60 * 1000);
+  await Promise.all(tasks.map(item => queue.enqueue({
+    recordId, bossId: String(bossId), serverId: Number(serverId),
+    cutAt: new Date(cutAt).toISOString(), expectedSpawnAt: spawnAt.toISOString(),
+    offsetMs: item.ms, settingField: item.field, message: item.label
+  }, { scheduleTime: item.at, dispatchDeadlineSeconds: 60 })));
+}
+
+function isInPushQuietHours(settings) {
+  if (!settings.push_quiet_hours_enabled) return false;
+  const now = new Date().toLocaleTimeString("en-GB", {
+    timeZone: "Asia/Seoul", hour: "2-digit", minute: "2-digit", hour12: false
+  });
+  const start = String(settings.push_quiet_hours_start || "22:00").slice(0, 5);
+  const end = String(settings.push_quiet_hours_end || "08:00").slice(0, 5);
+  if (start === end) return true;
+  return start < end ? now >= start && now < end : now >= start || now < end;
+}
+
+exports.dispatchBossPush = onTaskDispatched({
+  region: "asia-northeast3",
+  retryConfig: { maxAttempts: 5, minBackoffSeconds: 30, maxBackoffSeconds: 300 },
+  rateLimits: { maxConcurrentDispatches: 10 }
+}, async request => {
+  const task = request.data || {};
+  const recordId = String(task.recordId || "");
+  const bossId = String(task.bossId || "");
+  const serverId = Number(task.serverId);
+  const offsetMs = Number(task.offsetMs);
+  if (!recordId || !bossId || ![1, 2, 3].includes(serverId) ||
+      !FIELD_PUSH_OFFSETS.some(x => x.ms === offsetMs)) return;
+
+  const recordRef = db.collection("cut_records").doc(recordId);
+  const [recordSnap, bossSnap] = await Promise.all([
+    recordRef.get(), db.collection("bosses").doc(bossId).get()
+  ]);
+  if (!recordSnap.exists || !bossSnap.exists) return;
+  const record = recordSnap.data();
+  if (record.pending_delete_at || Number(record.server_id) !== serverId ||
+      String(record.boss_id) !== bossId ||
+      new Date(record.cut_at).toISOString() !== String(task.cutAt) ||
+      !Number.isFinite(Number(bossSnap.data().respawn_hours))) return;
+
+  const actualSpawn = new Date(new Date(record.cut_at).getTime() +
+    Number(bossSnap.data().respawn_hours) * 60 * 60 * 1000);
+  if (actualSpawn.toISOString() !== String(task.expectedSpawnAt)) return;
+
+  const settingsSnap = await db.collection("user_alert_settings").where("push_enabled", "==", true).get();
+  if (settingsSnap.empty) return;
+  const bossName = String(bossSnap.data().name || bossSnap.data().boss_name || "보스");
+  const tokens = [];
+  for (const settingDoc of settingsSnap.docs) {
+    const settings = settingDoc.data();
+    if (settings[task.settingField] !== true) continue;
+    const bossSettings = settings.push_boss_settings || {};
+    if (bossSettings[bossId] === false || isInPushQuietHours(settings)) continue;
+    const uid = String(settings.user_id || settingDoc.id);
+    const profileSnap = await db.collection("profiles").doc(uid).get();
+    if (!profileSnap.exists || profileSnap.data().account_status !== "active" ||
+        Number(profileSnap.data().last_server_id) !== serverId) continue;
+    const tokenSnap = await db.collection("push_tokens").where("user_id", "==", uid).get();
+    tokenSnap.docs.forEach(doc => {
+      const token = String(doc.data().token || "");
+      if (token) tokens.push({ token, ref: doc.ref });
+    });
+  }
+  if (!tokens.length) return;
+
+  const unique = [...new Map(tokens.map(x => [x.token, x])).values()];
+  for (let i = 0; i < unique.length; i += 500) {
+    const batch = unique.slice(i, i + 500);
+    const result = await getMessaging().sendEachForMulticast({
+      tokens: batch.map(x => x.token),
+      data: {
+        title: bossName + " 보스 알림",
+        body: String(task.message || "보스 출현 예정입니다."),
+        tag: "botam-" + recordId + "-" + offsetMs,
+        url: "https://botam-lineagew-staging.web.app/"
+      },
+      webpush: { headers: { Urgency: "high" } }
+    });
+    const invalid = [];
+    result.responses.forEach((response, index) => {
+      if (!response.success && [
+        "messaging/registration-token-not-registered",
+        "messaging/invalid-registration-token"
+      ].includes(response.error?.code)) invalid.push(batch[index].ref.delete());
+    });
+    if (invalid.length) await Promise.all(invalid);
+  }
+});
+
 function historyDoc(tx, payload) {
   const ref = db.collection("cut_record_history").doc();
   tx.set(ref, {
@@ -126,6 +238,11 @@ exports.registerCut = onCall({ region: "asia-northeast3" }, async request => {
       historyDoc(tx, { server_id: serverId, action: "UPDATE", record_id: row.id, old_data: row.data, new_data: { ...row.data, pending_delete_at: pendingAt }, changed_by: uid });
     }
   });
+  try {
+    await enqueueBossPushTasks({ recordId: newRef.id, bossId, serverId, cutAt: cutTimestamp, boss: bossSnap.data() });
+  } catch (error) {
+    console.error("보스 푸시 예약 등록 실패:", error);
+  }
   return { ok: true, id: newRef.id };
 });
 
@@ -177,6 +294,18 @@ exports.updateCutTime = onCall({ region: "asia-northeast3" }, async request => {
       }
     }
   });
+  try {
+    const bossSnap = await db.collection("bosses").doc(String((await recordRef.get()).data()?.boss_id || "")).get();
+    if (bossSnap.exists) {
+      const updatedSnap = await recordRef.get();
+      await enqueueBossPushTasks({
+        recordId, bossId: String(updatedSnap.data().boss_id), serverId,
+        cutAt: updatedSnap.data().cut_at, boss: bossSnap.data()
+      });
+    }
+  } catch (error) {
+    console.error("수정된 컷의 푸시 예약 등록 실패:", error);
+  }
   return { ok: true };
 });
 
