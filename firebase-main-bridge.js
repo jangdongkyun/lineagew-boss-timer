@@ -12,6 +12,7 @@ import {
   adminSetBossRespawnMultiplier, adminSetSelectedBossMultipliers,
   adminSaveBossBaseTimes, adminResetAllBossTimes, adminSetMemberStatus, adminSaveBoss, adminSetBossActive,
   adminSaveWeeklyLootSchedule, adminSaveFixedBossSchedule, adminSetMemberAccessStatus,
+  adminSaveBoss, adminSetBossActive,
   saveMyProfile, saveMyAlertSettings, watchCuts, watchProfile, watchMembers,
   watchPresence, watchBosses, watchFixedBossSchedule, watchWeeklyLootSchedule,
   watchAlertSettings, watchServerHistory, saveMyPresence,
