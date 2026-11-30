@@ -231,3 +231,37 @@ exports.adminSaveWeeklyLootSchedule = onCall({ region: "asia-northeast3" }, asyn
   await batch.commit();
   return rows.length;
 });
+
+
+exports.adminSetMemberAccessStatus = onCall({ region: "asia-northeast3" }, async request => {
+  if (!request.auth) throw new HttpsError("unauthenticated", "로그인이 필요합니다.");
+  await requireAdmin(request.auth.uid);
+  const userId = String(request.data?.userId || "");
+  const status = String(request.data?.status || "");
+  if (!userId || !["approved", "rejected"].includes(status)) {
+    throw new HttpsError("invalid-argument", "가입 승인 상태가 올바르지 않습니다.");
+  }
+  const accessQuery = await db.collection("member_access").where("user_id", "==", userId).get();
+  if (accessQuery.empty) throw new HttpsError("not-found", "가입 신청을 찾을 수 없습니다.");
+  const batch = db.batch();
+  accessQuery.docs.forEach(doc => batch.update(doc.ref, {
+    status, reviewed_by: request.auth.uid, reviewed_at: new Date().toISOString()
+  }));
+  if (status === "approved") {
+    const profileRef = db.collection("profiles").doc(userId);
+    const profileSnap = await profileRef.get();
+    if (!profileSnap.exists) throw new HttpsError("not-found", "회원 프로필을 찾을 수 없습니다.");
+    batch.update(profileRef, { account_status: "active", updated_at: new Date().toISOString() });
+  } else {
+    const profileRef = db.collection("profiles").doc(userId);
+    const profileSnap = await profileRef.get();
+    if (profileSnap.exists) batch.update(profileRef, { account_status: "pending", updated_at: new Date().toISOString() });
+  }
+  await batch.commit();
+  if (status === "approved") {
+    try { await getAuth().updateUser(userId, { disabled: false }); } catch (e) {}
+  } else {
+    try { await getAuth().updateUser(userId, { disabled: true }); } catch (e) {}
+  }
+  return { ok: true };
+});
