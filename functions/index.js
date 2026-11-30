@@ -321,7 +321,7 @@ exports.adminSaveWeeklyLootSchedule = onCall({ region: "asia-northeast3" }, asyn
   for (const row of rows) {
     const day = Number(row.day_of_week);
     const time = String(row.spawn_time || "");
-    if (!Number.isInteger(day) || day < 0 || day > 6 || !String(row.boss_name || "").trim() || !/^(([01]\\d|2[0-3]):[0-5]\\d|24:00)$/.test(time)) {
+    if (!Number.isInteger(day) || day < 0 || day > 6 || !String(row.boss_name || "").trim() || !/^(([01]\d|2[0-3]):[0-5]\d|24:00)$/.test(time)) {
       throw new HttpsError("invalid-argument", "요일, 보스 이름 또는 출현 시각이 올바르지 않습니다.");
     }
   }
@@ -422,7 +422,7 @@ exports.submitAccountRecovery = onCall({ region: "asia-northeast3" }, async requ
   const email = String(request.data?.email || "").trim().toLowerCase();
   const nickname = String(request.data?.nickname || "").trim();
   const newEmail = String(request.data?.new_email || "").trim().toLowerCase();
-  const emailPattern = /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/;
+  const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
   if (type === "password_reset") {
     if (!emailPattern.test(email)) throw new HttpsError("invalid-argument", "가입 당시 이메일 주소를 올바르게 입력해 주세요.");
   } else if (type === "email_recovery") {
@@ -530,7 +530,7 @@ exports.completeAccountRecovery = onCall({ region: "asia-northeast3" }, async re
   }
   const userId = String(data.matched_user_id);
   if (data.request_type === "email_recovery") {
-    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(newEmail)) {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(newEmail)) {
       throw new HttpsError("invalid-argument", "새 이메일 주소를 올바르게 입력해 주세요.");
     }
     await getAuth().updateUser(userId, { email: newEmail, emailVerified: false });
@@ -561,7 +561,7 @@ exports.adminSaveFixedBossSchedule = onCall({ region: "asia-northeast3" }, async
   }
   const cleanRows = rows.map(row => {
     const time = String(row?.time || "").trim();
-    if (!/^(([01]\\d|2[0-3]):[0-5]\\d|24:00)$/.test(time)) {
+    if (!/^(([01]\d|2[0-3]):[0-5]\d|24:00)$/.test(time)) {
       throw new HttpsError("invalid-argument", "고정보스 출현 시각이 올바르지 않습니다.");
     }
     const days = Array.from({ length: 7 }, (_, i) => String(row?.days?.[i] || "").slice(0, 2000));
@@ -637,7 +637,7 @@ exports.adminSetBossActive = onCall({ region: "asia-northeast3" }, async request
 
 
 function normalizeGameNickname(value) {
-  return String(value || "").normalize("NFKC").trim().replace(/\\s+/gu, "").toLocaleLowerCase("ko-KR");
+  return String(value || "").normalize("NFKC").trim().replace(/\s+/gu, "").toLocaleLowerCase("ko-KR");
 }
 
 exports.registerGameChatDevice = onCall({ region: "asia-northeast3" }, async request => {
@@ -702,7 +702,7 @@ exports.getGameChatBridgeData = onCall({ region: "asia-northeast3" }, async requ
 
 
 function normalizeChatKey(value) {
-  return String(value || "").normalize("NFKC").trim().replace(/\\s+/gu, "").toLocaleLowerCase("ko-KR");
+  return String(value || "").normalize("NFKC").trim().replace(/\s+/gu, "").toLocaleLowerCase("ko-KR");
 }
 function seoulDateParts(date) {
   const parts = new Intl.DateTimeFormat("en-US", { timeZone:"Asia/Seoul", year:"numeric", month:"2-digit", day:"2-digit" }).formatToParts(date);
@@ -716,8 +716,8 @@ function resolveChatCutAt(hour, minute, reference) {
   return new Date(candidates[0]).toISOString();
 }
 function parseChatCommand(message, bosses) {
-  const source=String(message||"").normalize("NFKC").trim().replace(/\\s+/gu," ");
-  const m=source.match(/^(컷|취소)\\s+(.+?)\\s+(\\d{1,2}):(\\d{2})$/u);
+  const source=String(message||"").normalize("NFKC").trim().replace(/\s+/gu," ");
+  const m=source.match(/^(컷|취소)\s+(.+?)\s+(\d{1,2}):(\d{2})$/u);
   if(!m) return {ok:false,reason:"not_command"};
   const hour=Number(m[3]),minute=Number(m[4]);
   if(hour<0||hour>23||minute<0||minute>59) return {ok:false,reason:"invalid_time"};
