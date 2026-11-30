@@ -1332,7 +1332,6 @@ body {
       <button class="ghost" id="personalAlertBtn" type="button">🔔 개인설정</button>
       <button class="ghost" id="nickToggle" type="button">닉네임 설정</button>
       <button class="ghost" id="clanMembersBtn" type="button">혈맹원 조회</button>
-      <button class="alert-master-btn is-off" id="pushMasterBtn" type="button" aria-pressed="false">푸시 OFF</button>
       <button class="alert-master-btn is-on" id="voiceMasterBtn" type="button" aria-pressed="true">음성 ON</button>
       <button class="danger" id="logoutBtn" type="button">로그아웃</button>
     </div>
@@ -2076,21 +2075,7 @@ function toggleVoiceMaster(){
   }
 }
 
-function applyPushMasterState(){
-  const btn=$("pushMasterBtn");
-  if(!btn) return;
-  const enabled=!!myAlertSettings?.push_enabled;
-  btn.textContent=enabled ? "푸시 ON" : "푸시 OFF";
-  btn.classList.toggle("is-on",enabled);
-  btn.classList.toggle("is-off",!enabled);
-  btn.setAttribute("aria-pressed",String(enabled));
-  // 기기 등록 상태까지 함께 반영합니다.
-  if(typeof window.bossPushRefresh === "function"){
-    window.bossPushRefresh();
-  }
-}
-
-async function togglePushMaster(){
+function togglePushMaster(){
   if(!user) return;
   if(!myAlertSettings) await loadMyAlertSettings();
   if(!myAlertSettings){
@@ -8631,7 +8616,6 @@ $("signupCancelBtn").addEventListener("click",()=>{
 
 
 $("voiceMasterBtn")?.addEventListener("click",toggleVoiceMaster);
-$("pushMasterBtn")?.addEventListener("click",togglePushMaster);
 
 
 $("personalAlertBtn").addEventListener("click",async()=>{
@@ -10226,7 +10210,6 @@ setInterval(()=>{
 fixedBossUpdateHighlight();
 </script>
 
-<script src="./push.js?v=20261130-fcm1"></script>
 <script>
 // PWA 실행 및 기존 푸시 알림이 같은 서비스 워커를 사용하도록 등록합니다.
 if ("serviceWorker" in navigator) {
