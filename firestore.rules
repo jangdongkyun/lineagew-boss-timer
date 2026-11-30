@@ -23,7 +23,10 @@ service cloud.firestore {
       allow read: if signedIn() && userId == request.auth.uid;
       allow create, delete: if false;
       allow update: if activeMember() && userId == request.auth.uid
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nickname', 'character_class', 'last_server_id', 'updated_at']);
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nickname', 'character_class', 'last_server_id', 'updated_at'])
+        && (!('nickname' in request.resource.data) || (request.resource.data.nickname is string && request.resource.data.nickname.size() <= 40))
+        && (!('last_server_id' in request.resource.data) || request.resource.data.last_server_id in [1, 2, 3])
+        && (!('character_class' in request.resource.data) || request.resource.data.character_class == null || request.resource.data.character_class is string);
     }
 
     match /bosses/{bossId} {
