@@ -21,7 +21,22 @@ service cloud.firestore {
       // A member may read only their own full profile. Other members are exposed
       // through getPublicMembers, which returns a strict public-field allowlist.
       allow read: if signedIn() && userId == request.auth.uid;
-      allow create, delete: if false;
+      allow create: if signedIn() && userId == request.auth.uid
+        && request.resource.data.keys().hasOnly([
+          'id', 'email', 'nickname', 'role', 'account_status',
+          'last_server_id', 'created_at', 'updated_at'
+        ])
+        && request.resource.data.id == request.auth.uid
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.nickname is string
+        && request.resource.data.nickname.size() >= 1
+        && request.resource.data.nickname.size() <= 24
+        && request.resource.data.role == 'member'
+        && request.resource.data.account_status == 'pending'
+        && request.resource.data.last_server_id == 1
+        && request.resource.data.created_at is string
+        && request.resource.data.updated_at is string;
+      allow delete: if false;
       allow update: if activeMember() && userId == request.auth.uid
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nickname', 'character_class', 'last_server_id', 'updated_at'])
         && (!('nickname' in request.resource.data) || (request.resource.data.nickname is string && request.resource.data.nickname.size() >= 1 && request.resource.data.nickname.size() <= 24))
@@ -58,7 +73,23 @@ service cloud.firestore {
 
     match /member_access/{requestId} {
       allow read: if admin();
-      allow write: if false;
+      // New members may submit only their own pending application. Profile and
+      // application are committed together, and the profile can never be self-approved.
+      allow create: if signedIn() && requestId == request.auth.uid
+        && request.resource.data.keys().hasOnly([
+          'user_id', 'email', 'nickname', 'status', 'requested_at', 'created_at'
+        ])
+        && request.resource.data.user_id == request.auth.uid
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.nickname is string
+        && request.resource.data.nickname.size() >= 1
+        && request.resource.data.nickname.size() <= 24
+        && request.resource.data.status == 'pending'
+        && request.resource.data.requested_at is string
+        && request.resource.data.created_at is string
+        && getAfter(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.account_status == 'pending'
+        && getAfter(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.nickname == request.resource.data.nickname;
+      allow update, delete: if false;
     }
 
     match /account_recovery_requests/{requestId} {
