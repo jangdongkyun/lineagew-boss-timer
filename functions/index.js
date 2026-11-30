@@ -379,25 +379,45 @@ exports.adminSetMemberAccessStatus = onCall({ region: "asia-northeast3" }, async
   if (accessQuery.empty) throw new HttpsError("not-found", "가입 신청을 찾을 수 없습니다.");
   const profileRef = db.collection("profiles").doc(userId);
   const now = new Date().toISOString();
+  const processingStatus = status === "approved" ? "processing_approved" : "processing_rejected";
 
-  // Set Auth first: if the Firestore transaction later fails, profile status remains pending
-  // and the application still denies access; the admin can safely retry the request.
-  try {
-    await getAuth().updateUser(userId, { disabled: status !== "approved" });
-  } catch (error) {
-    console.error("가입 승인 전 Firebase Auth 상태 변경 실패:", error);
-    throw new HttpsError("internal", "로그인 계정 상태 변경에 실패했습니다. 잠시 후 다시 시도해 주세요.");
-  }
-
+  // Claim the pending request before changing Firebase Auth, preventing concurrent admins
+  // from racing and leaving Auth enabled/disabled contrary to the final profile status.
   await db.runTransaction(async tx => {
     const accessSnaps = await Promise.all(accessQuery.docs.map(doc => tx.get(doc.ref)));
     const profileSnap = await tx.get(profileRef);
     if (!profileSnap.exists) throw new HttpsError("not-found", "회원 프로필을 찾을 수 없습니다.");
     if (accessSnaps.some(snap => !snap.exists || snap.data().status !== "pending")) {
-      throw new HttpsError("failed-precondition", "이미 처리된 가입 신청입니다. 목록을 새로고침해 주세요.");
+      throw new HttpsError("failed-precondition", "이미 처리 중이거나 완료된 가입 신청입니다. 목록을 새로고침해 주세요.");
+    }
+    for (const snap of accessSnaps) tx.update(snap.ref, { status: processingStatus, processing_by: request.auth.uid, processing_at: now });
+  });
+
+  try {
+    await getAuth().updateUser(userId, { disabled: status !== "approved" });
+  } catch (error) {
+    console.error("가입 승인 Firebase Auth 상태 변경 실패:", error);
+    await db.runTransaction(async tx => {
+      const snaps = await Promise.all(accessQuery.docs.map(doc => tx.get(doc.ref)));
+      for (const snap of snaps) {
+        if (snap.exists && snap.data().status === processingStatus && snap.data().processing_by === request.auth.uid) {
+          tx.update(snap.ref, { status: "pending", processing_by: FieldValue.delete(), processing_at: FieldValue.delete() });
+        }
+      }
+    });
+    throw new HttpsError("internal", "로그인 계정 상태 변경에 실패했습니다. 신청 상태를 복구했으니 다시 시도해 주세요.");
+  }
+
+  await db.runTransaction(async tx => {
+    const accessSnaps = await Promise.all(accessQuery.docs.map(doc => tx.get(doc.ref)));
+    const profileSnap = await tx.get(profileRef);
+    if (!profileSnap.exists || accessSnaps.some(snap =>
+      !snap.exists || snap.data().status !== processingStatus || snap.data().processing_by !== request.auth.uid
+    )) {
+      throw new HttpsError("aborted", "가입 신청 처리 상태가 변경되었습니다. 관리자에게 확인해 주세요.");
     }
     for (const snap of accessSnaps) {
-      tx.update(snap.ref, { status, reviewed_by: request.auth.uid, reviewed_at: now });
+      tx.update(snap.ref, { status, reviewed_by: request.auth.uid, reviewed_at: now, processing_by: FieldValue.delete(), processing_at: FieldValue.delete() });
     }
     tx.update(profileRef, {
       account_status: status === "approved" ? "active" : "rejected",
