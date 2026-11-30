@@ -832,7 +832,7 @@ exports.gameChatIngest = onRequest({ region:"asia-northeast3", cors:false }, asy
           updated_at:now,updated_by:device.owner_user_id,pending_delete_at:null,source:"game_chat"};
         tx.set(recordRef,record);
         historyDoc(tx,{server_id:Number(device.server_id),action:"INSERT",record_id:recordRef.id,new_data:{id:recordRef.id,...record},changed_by:device.owner_user_id});
-        const active=recordsDocs.filter(d=>!d.data().pending_delete_at).sort((a,b)=>new Date(b.data().updated_at||b.data().cut_at||0)-new Date(a.data().updated_at||a.data().cut_at||0));
+        const active=recordsDocs.filter(d=>!d.data().pending_delete_at).sort((a,b)=>timestampMillis(b.data().updated_at||b.data().cut_at)-timestampMillis(a.data().updated_at||a.data().cut_at));
         const pendingAt=new Date(Date.now()+10*60*1000).toISOString();
         active.slice(2).forEach(d=>{tx.update(d.ref,{pending_delete_at:pendingAt,updated_at:now,updated_by:device.owner_user_id});historyDoc(tx,{server_id:Number(device.server_id),action:"UPDATE",record_id:d.id,old_data:d.data(),new_data:{...d.data(),pending_delete_at:pendingAt},changed_by:device.owner_user_id});});
       } else {
