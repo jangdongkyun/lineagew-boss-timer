@@ -81,7 +81,7 @@ exports.registerCut = onCall({ region: "asia-northeast3" }, async request => {
         historyDoc(tx, { server_id: serverId, action: "UPDATE", record_id: row.id, old_data: row.data(), new_data: { ...row.data(), pending_delete_at: null }, changed_by: uid });
       }
     }
-    for (const row of rows.slice(2)) {
+    for (const row of rows.slice(3)) {
       tx.update(row.ref, { pending_delete_at: pendingAt, updated_at: now, updated_by: uid });
       historyDoc(tx, { server_id: serverId, action: "UPDATE", record_id: row.id, old_data: row.data, new_data: { ...row.data, pending_delete_at: pendingAt }, changed_by: uid });
     }
