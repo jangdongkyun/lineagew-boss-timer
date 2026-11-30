@@ -1,0 +1,33 @@
+name: Firebase staging validation
+
+on:
+  push:
+    branches:
+      - firebase-migration-staging
+    paths:
+      - "functions/**"
+      - "firestore.rules"
+      - "firestore.indexes.json"
+      - "firebase.json"
+  pull_request:
+    branches:
+      - firebase-migration-staging
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install function dependencies
+        working-directory: functions
+        run: npm install --ignore-scripts
+      - name: Check Cloud Functions syntax
+        working-directory: functions
+        run: node --check index.js
+      - name: Validate Firebase configuration JSON
+        run: |
+          node -e "JSON.parse(require('fs').readFileSync('firebase.json','utf8'))"
+          node -e "JSON.parse(require('fs').readFileSync('firestore.indexes.json','utf8'))"
