@@ -78,7 +78,7 @@ button:disabled{opacity:.45}
 </main>
 <script type="module">
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
-import { getBosses, getCuts, addCut, rollbackCut as firebaseRollbackCut, watchCuts } from "./firebase-data.js";
+import { getBosses, getCuts, addCut, rollbackCut as firebaseRollbackCut, cancelOwnCut, watchCuts } from "./firebase-data.js";
 let user=null,profile=null,bosses=[],cuts=[],serverId=1,busy=false,channel=null,selectedPopupBossId=null,showAllBosses=false;
 const $=id=>document.getElementById(id);
 const say=t=>{$("message").textContent=t||""};
@@ -191,14 +191,21 @@ async function rollbackCut(bossId){
  if(answer===null)return;
  const n=Number(answer.trim());if(!Number.isInteger(n)||n<1||n>choices.length){alert("올바른 번호를 입력해 주세요.");return;}
  const selected=choices[n-1],idx=bossCuts.findIndex(c=>String(c.id)===String(selected.id));
- const newerIds=bossCuts.slice(0,idx).map(c=>c.id),olderIds=bossCuts.slice(idx).map(c=>c.id);
- const deleteAt=new Date(Date.now()+10*60*1000).toISOString();
- try{
-  await firebaseRollbackCut({bossId:boss.id,serverId,selectedRecordId:selected.id});
-  await loadData();
-  alert(boss.name+" 복구 완료!\n\n선택한 기록: "+new Date(selected.cut_at).toLocaleString("ko-KR")+"\n\n최신 기록 "+newerIds.length+"개가 10분 삭제 대기 상태입니다.");
-  // 메인 화면으로 이동하지 않고 미니모드를 유지합니다.
- }catch(e){console.error("컷 기록 복구 실패:",e);alert("복구 처리 실패: "+(e.message||e));}
+  const newerIds=bossCuts.slice(0,idx).map(c=>c.id);
+  try{
+   if(String(selected.created_by||"")===String(user.uid)){
+    if(!confirm("내가 등록한 컷 기록을 취소할까요?\\n취소한 기록은 복구할 수 없습니다."))return;
+    await cancelOwnCut({recordId:selected.id,serverId});
+    await loadData();
+    alert("내 컷 기록을 취소했습니다.");
+   }else{
+    await firebaseRollbackCut({bossId:boss.id,serverId,selectedRecordId:selected.id});
+    await loadData();
+    alert(boss.name+" 복구 완료!\\n\\n선택한 기록: "+new Date(selected.cut_at).toLocaleString("ko-KR")+"\\n\\n최신 기록 "+newerIds.length+"개가 10분 삭제 대기 상태입니다.");
+   }
+   // 메인 화면으로 이동하지 않고 미니모드를 유지합니다.
+  }catch(e){console.error("컷 기록 복구 실패:",e);alert("복구 처리 실패: "+(e.message||e));}
+ 
 }
 
 async function start(){
