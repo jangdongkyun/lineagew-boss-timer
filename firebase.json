@@ -16,7 +16,6 @@
       "**/*.log",
       ".github/**",
       "docs/**",
-      "functions/**",
       "pc-chat-capture/**",
       "tests/**",
       "firestore.rules",
