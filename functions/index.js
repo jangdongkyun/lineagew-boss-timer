@@ -380,6 +380,15 @@ exports.adminSetMemberAccessStatus = onCall({ region: "asia-northeast3" }, async
   const profileRef = db.collection("profiles").doc(userId);
   const now = new Date().toISOString();
 
+  // Set Auth first: if the Firestore transaction later fails, profile status remains pending
+  // and the application still denies access; the admin can safely retry the request.
+  try {
+    await getAuth().updateUser(userId, { disabled: status !== "approved" });
+  } catch (error) {
+    console.error("가입 승인 전 Firebase Auth 상태 변경 실패:", error);
+    throw new HttpsError("internal", "로그인 계정 상태 변경에 실패했습니다. 잠시 후 다시 시도해 주세요.");
+  }
+
   await db.runTransaction(async tx => {
     const accessSnaps = await Promise.all(accessQuery.docs.map(doc => tx.get(doc.ref)));
     const profileSnap = await tx.get(profileRef);
@@ -396,13 +405,6 @@ exports.adminSetMemberAccessStatus = onCall({ region: "asia-northeast3" }, async
     });
   });
 
-  // Auth account enablement follows the committed Firestore approval state.
-  try {
-    await getAuth().updateUser(userId, { disabled: status !== "approved" });
-  } catch (error) {
-    console.error("가입 승인 후 Firebase Auth 상태 변경 실패:", error);
-    throw new HttpsError("internal", "가입 상태는 저장했지만 로그인 계정 상태 변경에 실패했습니다. 관리자에게 문의해 주세요.");
-  }
   return { ok: true };
 });
 
