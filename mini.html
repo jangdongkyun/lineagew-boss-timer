@@ -194,14 +194,14 @@ async function rollbackCut(bossId){
   const newerIds=bossCuts.slice(0,idx).map(c=>c.id);
   try{
    if(String(selected.created_by||"")===String(user.uid)){
-    if(!confirm("내가 등록한 컷 기록을 취소할까요?\\n취소한 기록은 복구할 수 없습니다."))return;
+    if(!confirm("내가 등록한 컷 기록을 취소할까요?\n취소한 기록은 복구할 수 없습니다."))return;
     await cancelOwnCut({recordId:selected.id,serverId});
     await loadData();
     alert("내 컷 기록을 취소했습니다.");
    }else{
     await firebaseRollbackCut({bossId:boss.id,serverId,selectedRecordId:selected.id});
     await loadData();
-    alert(boss.name+" 복구 완료!\\n\\n선택한 기록: "+new Date(selected.cut_at).toLocaleString("ko-KR")+"\\n\\n최신 기록 "+newerIds.length+"개가 10분 삭제 대기 상태입니다.");
+    alert(boss.name+" 복구 완료!\n\n선택한 기록: "+new Date(selected.cut_at).toLocaleString("ko-KR")+"\n\n최신 기록 "+newerIds.length+"개가 10분 삭제 대기 상태입니다.");
    }
    // 메인 화면으로 이동하지 않고 미니모드를 유지합니다.
   }catch(e){console.error("컷 기록 복구 실패:",e);alert("복구 처리 실패: "+(e.message||e));}
