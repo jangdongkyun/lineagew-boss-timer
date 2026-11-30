@@ -72,8 +72,17 @@ service cloud.firestore {
       allow write: if admin();
     }
 
-    // Audit logs, recovery requests, access-control records, chat bridge data,
-    // and all unspecified collections remain server-only until individually reviewed.
+    match /member_access/{requestId} {
+      allow read: if admin();
+      allow write: if false;
+    }
+
+    match /account_recovery_requests/{requestId} {
+      allow read: if admin();
+      allow write: if false;
+    }
+
+    // Chat bridge data and all unspecified collections remain server-only until individually reviewed.
     match /{document=**} {
       allow read, write: if false;
     }
