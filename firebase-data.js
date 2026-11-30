@@ -160,6 +160,8 @@ export const adminSetMemberStatus = (userId, status) =>
   callAdminFunction("adminSetMemberStatus", { userId, status });
 export const adminSaveWeeklyLootSchedule = rows =>
   callAdminFunction("adminSaveWeeklyLootSchedule", { rows });
+export const adminSaveFixedBossSchedule = rows =>
+  callAdminFunction("adminSaveFixedBossSchedule", { rows });
 
 export const adminSetMemberAccessStatus = (userId, status) =>
   callAdminFunction("adminSetMemberAccessStatus", { userId, status });
