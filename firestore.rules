@@ -67,13 +67,15 @@ service cloud.firestore {
 
     match /user_alert_settings/{userId} {
       allow read: if activeMember() && (userId == request.auth.uid || admin());
-      allow create, update: if activeMember() && userId == request.auth.uid;
+      allow create, update: if activeMember() && userId == request.auth.uid
+        && request.resource.data.user_id == request.auth.uid;
       allow delete: if false;
     }
 
     match /presence/{userId} {
       allow read: if activeMember();
-      allow create, update: if activeMember() && userId == request.auth.uid;
+      allow create, update: if activeMember() && userId == request.auth.uid
+        && request.resource.data.user_id == request.auth.uid;
       allow delete: if false;
     }
 
