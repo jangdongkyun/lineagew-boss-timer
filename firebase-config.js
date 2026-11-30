@@ -27,4 +27,7 @@ window.botamFirebase = Object.freeze({
   migrationStage: "bootstrap-only"
 });
 
+window.botamFirebaseReady = Promise.resolve(window.botamFirebase);
+window.dispatchEvent(new CustomEvent("botam-firebase-ready", { detail: { projectId: firebaseConfig.projectId } }));
+
 console.info("[보탐봇] Firebase 초기화 완료:", firebaseConfig.projectId);
