@@ -16,7 +16,7 @@ exports.getPublicMemberActivity = onCall({ region: "asia-northeast3" }, async re
   if (!request.auth) throw new HttpsError("unauthenticated", "로그인이 필요합니다.");
   await requireActiveUser(request.auth.uid);
   const limit = Math.max(1, Math.min(5000, Number(request.data?.limit) || 200));
-  const snap = await db.collection("member_activity_log").limit(limit).get();
+  const snap = await db.collection("member_activity_log").orderBy("cut_at", "desc").limit(limit).get();
   return snap.docs.map(d => {
     const row = d.data();
     return {
