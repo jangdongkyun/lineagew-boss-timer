@@ -233,7 +233,7 @@ export async function saveMyPresence(uid, presence) {
     user_id: uid,
     nickname: String(presence?.nickname || "").slice(0, 24),
     server_id: Number(presence?.server_id || 1),
-    last_seen_at: new Date().toISOString()
+    last_seen: new Date().toISOString()
   };
   if (![1, 2, 3].includes(allowed.server_id)) throw new Error("잘못된 서버 번호입니다.");
   await setDoc(doc(getDb(), "presence", uid), allowed, { merge: true });
