@@ -526,45 +526,71 @@ exports.adminReviewAccountRecovery = onCall({ region: "asia-northeast3" }, async
   if (!requestId || !["approve", "reject"].includes(action)) {
     throw new HttpsError("invalid-argument", "요청 또는 처리 유형이 올바르지 않습니다.");
   }
+
   const requestRef = db.collection("account_recovery_requests").doc(requestId);
   const requestSnap = await requestRef.get();
   if (!requestSnap.exists || requestSnap.data().status !== "pending_admin") {
-    throw new HttpsError("failed-precondition", "대기 중인 복구 요청을 찾을 수 없습니다.");
+    throw new HttpsError("failed-precondition", "이미 처리 중이거나 완료된 복구 요청입니다.");
   }
   const data = requestSnap.data();
   if (action === "reject") {
-    await requestRef.update({
-      status: "rejected", reviewed_by: request.auth.uid,
-      reviewed_at: new Date().toISOString(), admin_note: adminNote
+    await db.runTransaction(async tx => {
+      const snap = await tx.get(requestRef);
+      if (!snap.exists || snap.data().status !== "pending_admin") {
+        throw new HttpsError("failed-precondition", "이미 처리된 복구 요청입니다.");
+      }
+      tx.update(requestRef, {
+        status: "rejected", reviewed_by: request.auth.uid,
+        reviewed_at: new Date().toISOString(), admin_note: adminNote
+      });
     });
     return { success: true };
   }
+
   if (!matchedUserId) throw new HttpsError("invalid-argument", "본인 확인된 회원을 선택해 주세요.");
   const profileRef = db.collection("profiles").doc(matchedUserId);
   const profileSnap = await profileRef.get();
   if (!profileSnap.exists) throw new HttpsError("not-found", "선택한 회원 프로필을 찾을 수 없습니다.");
   const profile = profileSnap.data();
+
   if (data.request_type === "password_reset") {
     const requestedEmail = String(data.requested_email || data.email || "").trim().toLowerCase();
-    if (requestedEmail && String(profile.email || "").trim().toLowerCase() !== requestedEmail) {
+    if (!requestedEmail || String(profile.email || "").trim().toLowerCase() !== requestedEmail) {
       throw new HttpsError("failed-precondition", "신청 이메일과 선택한 회원의 이메일이 일치하지 않습니다.");
     }
   } else if (data.request_type === "email_recovery") {
     const requestedNickname = String(data.requested_nickname || data.nickname || "").trim();
-    if (requestedNickname && String(profile.nickname || "").trim() !== requestedNickname) {
+    if (!requestedNickname || String(profile.nickname || "").trim() !== requestedNickname) {
       throw new HttpsError("failed-precondition", "신청 닉네임과 선택한 회원의 닉네임이 일치하지 않습니다.");
     }
   } else {
     throw new HttpsError("failed-precondition", "지원하지 않는 복구 유형입니다.");
   }
+
   const token = crypto.randomBytes(24).toString("hex");
   const expiresAt = new Date(Date.now() + 15 * 60 * 1000).toISOString();
-  await requestRef.update({
-    status: "approved", matched_user_id: matchedUserId,
-    recovery_token_hash: hashRecoveryToken(token),
-    recovery_token_expires_at: expiresAt,
-    reviewed_by: request.auth.uid, reviewed_at: new Date().toISOString(),
-    admin_note: adminNote
+  await db.runTransaction(async tx => {
+    const [latestRequest, latestProfile] = await Promise.all([tx.get(requestRef), tx.get(profileRef)]);
+    if (!latestRequest.exists || latestRequest.data().status !== "pending_admin") {
+      throw new HttpsError("failed-precondition", "다른 관리자가 이미 처리한 복구 요청입니다.");
+    }
+    if (!latestProfile.exists) throw new HttpsError("not-found", "선택한 회원 프로필을 찾을 수 없습니다.");
+    const current = latestProfile.data();
+    if (data.request_type === "password_reset" &&
+        String(current.email || "").trim().toLowerCase() !== String(data.requested_email || data.email || "").trim().toLowerCase()) {
+      throw new HttpsError("failed-precondition", "회원 이메일이 변경되었습니다. 다시 확인해 주세요.");
+    }
+    if (data.request_type === "email_recovery" &&
+        String(current.nickname || "").trim() !== String(data.requested_nickname || data.nickname || "").trim()) {
+      throw new HttpsError("failed-precondition", "회원 닉네임이 변경되었습니다. 다시 확인해 주세요.");
+    }
+    tx.update(requestRef, {
+      status: "approved", matched_user_id: matchedUserId,
+      recovery_token_hash: hashRecoveryToken(token),
+      recovery_token_expires_at: expiresAt,
+      reviewed_by: request.auth.uid, reviewed_at: new Date().toISOString(),
+      admin_note: adminNote
+    });
   });
   return { success: true, recovery_token: token, expires_at: expiresAt };
 });
