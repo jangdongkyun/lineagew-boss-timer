@@ -419,8 +419,9 @@ export async function getMembers() {
   const snap = await getDocs(collection(getDb(), "profiles"));
   return snap.docs.map(d => {
     const data = d.data();
-    return { id: d.id, nickname: data.nickname || "", role: data.role || "member",
-      account_status: data.account_status || "active", created_at: data.created_at || null };
+    return { id: d.id, nickname: data.nickname || "", character_class: data.character_class || "",
+      role: data.role || "member", account_status: data.account_status || "active",
+      created_at: data.created_at || null };
   });
 }
 export async function getPresence() {
