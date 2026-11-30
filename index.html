@@ -4569,8 +4569,10 @@ document.getElementById("serverSelector")
     }
   });
   
-async function loadAll(){
-  await loadProfile();
+async function loadAll(initialProfile=null){
+  // 로그인 과정에서 이미 읽은 프로필을 재사용해 중복 Firestore 조회를 막습니다.
+  if(initialProfile) profile=initialProfile;
+  else await loadProfile();
 
   // 로그인한 회원에게 서버 선택 버튼 표시
   const serverSelector = document.getElementById("serverSelector");
@@ -4587,11 +4589,10 @@ async function loadAll(){
   });
 
 
+// 접속자 및 회원 목록은 실시간 구독의 첫 스냅샷으로 채웁니다.
 await Promise.all([
   loadBosses(),
-  loadCuts(),
-  loadPresence(),
-  loadMembers()
+  loadCuts()
 ]);
 
 // 관리자에게만 계정 복구 요청 목록 표시
@@ -8459,7 +8460,7 @@ function stopKobot(){
 }
 
 
-async function enterApp(currentUser){
+async function enterApp(currentUser, initialProfile=null){
   user = currentUser ? {...currentUser,id:currentUser.uid||currentUser.id} : null;
   loadVoiceMasterState();
   kobotLoadReplyMode();
@@ -8475,7 +8476,7 @@ async function enterApp(currentUser){
 
 
 try{
-await loadAll();
+await loadAll(initialProfile);
 try{await weeklyLootLoad();}catch(e){console.warn("주간 룻권 시간표 초기 로드 실패:",e.message);}
 await loadMyAlertSettings();
 await loadAdminPushSettings();
@@ -8527,7 +8528,7 @@ $("loginBtn").addEventListener("click",async()=>{
     const api=window.botamFirebaseAPI;
     if(!api?.signIn) throw new Error("Firebase 로그인 기능이 아직 준비되지 않았습니다.");
     const result=await api.signIn(email,password);
-    await enterApp(result.user);
+    await enterApp(result.user,result.profile);
   }catch(error){
     message("로그인 실패: "+(error.message||error));
   }
