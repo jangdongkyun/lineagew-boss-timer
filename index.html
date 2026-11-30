@@ -2075,39 +2075,6 @@ function toggleVoiceMaster(){
   }
 }
 
-function togglePushMaster(){
-  if(!user) return;
-  if(!myAlertSettings) await loadMyAlertSettings();
-  if(!myAlertSettings){
-    alert("푸시 설정을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.");
-    return;
-  }
-  const nextEnabled=!myAlertSettings.push_enabled;
-  const btn=$("pushMasterBtn");
-  if(btn) btn.disabled=true;
-  try{
-    // 하나의 푸시 버튼에서 이 기기 등록/해제와 계정 푸시 설정을 함께 처리합니다.
-    if(typeof window.bossPushToggleDevice === "function"){
-      const deviceResult = await window.bossPushToggleDevice(nextEnabled);
-      if(deviceResult === false) throw new Error("이 기기의 푸시 등록 상태를 변경하지 못했습니다.");
-    }
-    const updated={...myAlertSettings,user_id:user.id,push_enabled:nextEnabled,updated_at:new Date().toISOString()};
-    const api=window.botamFirebaseAPI;
-    if(!api?.saveMyAlertSettings) throw new Error("Firebase 알림 설정 저장 기능이 아직 준비되지 않았습니다.");
-    await api.saveMyAlertSettings(user.id,updated);
-    myAlertSettings=updated;
-    applyPushMasterState();
-    alert(nextEnabled
-      ? "푸시 수신 설정을 켰습니다. 컷 등록 시 선택한 알림 시각에만 서버가 푸시를 발송합니다."
-      : "푸시 수신 설정을 껐습니다.");
-  }catch(error){
-    console.error("푸시 ON/OFF 변경 실패:",error);
-    alert("푸시 설정 변경 실패: "+(error.message||"오류"));
-  }finally{
-    if(btn) btn.disabled=false;
-  }
-}
-
 // KOBOT 음성 비서 상태
 let kobotRecognition = null;
 let kobotActive = false;
@@ -8763,136 +8730,6 @@ setInterval(async()=>{
 /* Firebase 인증 상태는 아래 watchAuth에서 복구합니다. */
 
 
-function showPasswordRecoveryForm(){
-  if(document.getElementById("passwordRecoveryModal")) return;
-
-  const modal = document.createElement("div");
-  modal.id = "passwordRecoveryModal";
-  modal.style.cssText = `
-    position:fixed;
-    inset:0;
-    z-index:200000;
-    background:rgba(0,0,0,.92);
-    display:flex;
-    align-items:center;
-    justify-content:center;
-    padding:20px;
-    box-sizing:border-box;
-  `;
-
-  modal.innerHTML = `
-    <div style="
-      width:100%;
-      max-width:380px;
-      padding:22px;
-      background:#101a2b;
-      border:1px solid #806b3e;
-      border-radius:14px;
-      color:white;
-      box-sizing:border-box;
-    ">
-      <h2 style="color:#e8c879;margin-top:0">
-        비밀번호 재설정
-      </h2>
-
-      <p style="color:#bbb;font-size:13px">
-        새로 사용할 비밀번호를 입력해 주세요.
-      </p>
-
-      <input
-        id="recoveryNewPassword"
-        type="password"
-        placeholder="새 비밀번호 (6자 이상)"
-        minlength="6"
-        autocomplete="new-password"
-        style="width:100%;box-sizing:border-box;padding:13px;margin-bottom:10px"
-      >
-
-      <input
-        id="recoveryConfirmPassword"
-        type="password"
-        placeholder="새 비밀번호 다시 입력"
-        autocomplete="new-password"
-        style="width:100%;box-sizing:border-box;padding:13px;margin-bottom:12px"
-      >
-
-      <div id="recoveryMessage"
-        style="font-size:13px;margin-bottom:12px;color:#e8c879">
-      </div>
-
-      <button id="recoverySaveBtn"
-        class="primary" type="button"
-        style="width:100%">
-        새 비밀번호 저장
-      </button>
-    </div>
-  `;
-
-  document.body.appendChild(modal);
-
-  document.getElementById("recoverySaveBtn").addEventListener("click",async()=>{
-    const password = document.getElementById("recoveryNewPassword").value;
-    const confirmPassword = document.getElementById("recoveryConfirmPassword").value;
-    const status = document.getElementById("recoveryMessage");
-    const btn = document.getElementById("recoverySaveBtn");
-
-    if(password.length < 6){
-      status.textContent = "비밀번호는 6자 이상 입력해 주세요.";
-      return;
-    }
-
-    if(password !== confirmPassword){
-      status.textContent = "두 비밀번호가 서로 다릅니다.";
-      return;
-    }
-
-    btn.disabled = true;
-    status.textContent = "비밀번호를 변경하고 있어요.";
-
-    try{
-      const api=window.botamFirebaseAPI;
-      if(!api?.changePassword) throw new Error("Firebase 비밀번호 변경 기능이 아직 준비되지 않았습니다.");
-      await api.changePassword(password);
-
-      status.textContent = "비밀번호가 변경되었습니다. 다시 로그인해 주세요.";
-      alert("비밀번호가 변경되었습니다. 새 비밀번호로 다시 로그인해 주세요.");
-
-      modal.remove();
-      await window.botamFirebaseAPI.signOut();
-
-    }catch(error){
-      status.textContent = "오류: " + error.message;
-      btn.disabled = false;
-    }
-  });
-}
-
-  
-// Firebase 인증 상태를 복구해 새로고침 후에도 로그인 상태를 유지합니다.
-(async()=>{
-  try{
-    await window.botamFirebaseReady;
-    const api=window.botamFirebaseAPI;
-    if(!api?.watchAuth) throw new Error("Firebase 인증 상태 기능이 아직 준비되지 않았습니다.");
-    api.watchAuth(({user:authUser,error})=>{
-      if(authUser){
-        if(!user) enterApp(authUser);
-      }else if(user){
-        leaveApp();
-      }else if(error){
-        message("인증 상태 확인 실패: "+error.message);
-      }
-    });
-  }catch(error){
-    message("Firebase 인증 초기화 실패: "+error.message);
-  }
-})();
-
-
-// =========================================
-// 혈맹원 참여도 화면
-// =========================================
-
 function ensureParticipationUI(){
   const historyBtn = $("openCutHistoryBtn");
   if(!historyBtn) return;
@@ -10214,7 +10051,7 @@ fixedBossUpdateHighlight();
 // PWA 실행 및 기존 푸시 알림이 같은 서비스 워커를 사용하도록 등록합니다.
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("./sw.js?v=20261130-fcm1", { updateViaCache: "none" })
+    navigator.serviceWorker.register("./sw.js?v=20261201-spark-no-push", { updateViaCache: "none" })
       .catch(error => console.warn("서비스 워커 등록 실패:", error));
   });
 }
