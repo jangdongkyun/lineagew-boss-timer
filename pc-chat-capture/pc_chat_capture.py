@@ -27,7 +27,7 @@ def green_ratio(img,x,y,w,h):
     mask=cv2.inRange(hsv,np.array([32,55,65]),np.array([100,255,255]))
     return float(np.count_nonzero(mask))/float(mask.size)
 
-def extract_green_text(img):
+def extract_chat_text(img):
     rgb=cv2.cvtColor(img,cv2.COLOR_BGR2RGB)
     d=pytesseract.image_to_data(rgb,lang="kor+eng",config="--oem 3 --psm 6",output_type=pytesseract.Output.DICT)
     groups={}
@@ -41,9 +41,8 @@ def extract_green_text(img):
         words.sort(key=lambda a:a["x"])
         x1=min(a["x"] for a in words); y1=min(a["y"] for a in words)
         x2=max(a["x"]+a["w"] for a in words); y2=max(a["y"]+a["h"] for a in words)
-        ratio=green_ratio(img,x1,y1,x2-x1,y2-y1)
         line=" ".join(a["text"] for a in words).strip()
-        if ratio>=0.035:out.append((line,ratio))
+        if line:out.append((line,1.0))
     return out
 
 def parse_sender(line):
@@ -82,7 +81,7 @@ class App:
     def build(self):
         m=ttk.Frame(self.root,padding=12);m.pack(fill="both",expand=True)
         ttk.Label(m,text="LINEAGE W · PC 혈맹 채팅 인식기",font=("Malgun Gothic",16,"bold")).pack(anchor="w")
-        ttk.Label(m,text="초록색 채팅 줄만 판독합니다. 자동 전송은 기본 OFF이며, 먼저 미리보기로 확인하세요.",wraplength=700).pack(anchor="w",pady=(4,12))
+        ttk.Label(m,text="선택한 채팅창 영역의 글자를 판독합니다. 자동 전송은 기본 OFF이며, 먼저 미리보기로 확인하세요.",wraplength=700).pack(anchor="w",pady=(4,12))
         f=ttk.LabelFrame(m,text="연결 설정",padding=10);f.pack(fill="x")
         self.token=tk.StringVar();self.server=tk.StringVar(value="1");self.tess=tk.StringVar();self.auto=tk.BooleanVar(value=False)
         ttk.Label(f,text="기기 인증키").grid(row=0,column=0,sticky="w");ttk.Entry(f,textvariable=self.token,show="•",width=64).grid(row=0,column=1,sticky="ew",padx=8)
@@ -121,17 +120,17 @@ class App:
         p=self.tess.get().strip()
         if not Path(p).is_file():raise RuntimeError("Tesseract 경로가 올바르지 않습니다. tesseract.exe를 지정하세요.")
         pytesseract.pytesseract.tesseract_cmd=p
-        return extract_green_text(self.capture())
+        return extract_chat_text(self.capture())
     def preview(self):
         try:self.save_ui();self.show(self.ocr(),"미리보기 완료")
         except Exception as e:messagebox.showerror("OCR 미리보기 오류",str(e))
     def show(self,lines,status):
         self.out.configure(state="normal");self.out.delete("1.0","end")
-        if not lines:self.out.insert("end","초록색 글씨를 찾지 못했습니다. 선택 영역과 글자 색상을 확인하세요.\n")
+        if not lines:self.out.insert("end","채팅 글자를 찾지 못했습니다. 선택한 영역과 글자 크기를 확인하세요.\n")
         for line,ratio in lines:
             parsed=parse_sender(line);tag=f"작성자/명령 확인: {parsed[0]} / {parsed[1]}" if parsed else "미확인 형식 — 전송하지 않음"
             self.out.insert("end",f"초록색({ratio:.0%}): {line}\n  → {tag}\n\n")
-        self.out.configure(state="disabled");self.status.configure(text=f"상태: {status} · 초록색 줄 {len(lines)}개")
+        self.out.configure(state="disabled");self.status.configure(text=f"상태: {status} · 인식 줄 {len(lines)}개")
     def toggle(self):
         if self.running:self.running=False;self.startbtn.configure(text="인식 시작");self.status.configure(text="상태: 중지됨");return
         try:
