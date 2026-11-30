@@ -1,4 +1,5 @@
 import "./firebase-config.js";
+import { enableAppPush, disableAppPush } from "./firebase-messaging.js";
 import {
   firebaseSignIn, firebaseSignUp, firebaseSignOut, watchFirebaseAuth,
   firebaseChangePassword
@@ -25,6 +26,7 @@ const api = {
   signOut: firebaseSignOut,
   watchAuth: watchFirebaseAuth,
   changePassword: firebaseChangePassword,
+  enableAppPush, disableAppPush,
   getProfile, getMainScreenData, getBosses, getCuts, addCut, updateCutTime, cancelOwnCut, rollbackCut,
   getServerHistory, getFixedBossSchedule, getWeeklyLootSchedule,
   getAlertSettings, getMembers, getPresence, getParticipationSummary,
