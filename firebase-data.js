@@ -237,8 +237,11 @@ export async function getAlertSettings(uid) {
 
 export async function getMemberActivity(maxRows = 500) {
   const safeLimit = Math.max(1, Math.min(5000, Number(maxRows) || 500));
-  const snap = await getDocs(query(collection(getDb(), "member_activity_log"), orderBy("created_at", "desc"), limit(safeLimit)));
-  return snap.docs.map(item => ({ id: item.id, ...item.data() }));
+  const snap = await getDocs(query(collection(getDb(), "member_activity_log"), orderBy("cut_at", "desc"), limit(safeLimit)));
+  return snap.docs.map(item => {
+    const row = item.data();
+    return { id: item.id, user_id: String(row.user_id || ""), nickname: String(row.nickname || "혈맹원").slice(0, 24), server_id: Number(row.server_id || 0), cut_at: row.cut_at || null };
+  }).filter(row => [1, 2, 3].includes(row.server_id) && row.user_id && row.cut_at);
 }
 
 async function requireAdminClient() {
