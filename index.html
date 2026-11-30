@@ -6427,7 +6427,7 @@ async function openPersonalAlertSettings(){
   $("personalFixedPushEnabled").checked = pushSettings.__fixed_enabled === true;
   // 고정보스 선택 목록은 항상 표시하고, 위 체크박스가 알림 사용 여부를 제어합니다.
   $("personalFixedPushOptions").style.display = "block";
-  const pushTimingFallbacks={"5m":$("myPush5m").checked,"3m":$("myPush3m").checked,"1m":$("myPush1m").checked,"30s":$("myPush30s").checked,"spawn":$("myPushSpawn").checked};
+  const pushTimingFallbacks={"5m":$("myPush5m").checked,"1m":$("myPush1m").checked,"spawn":$("myPushSpawn").checked};
   $("personalFixedPushBossOptions").innerHTML = fixedPushItems.length
     ? fixedPushItems.map(item=>{
         const checked=item.keys.every(entry=>(pushSettings[entry.key]!==undefined?pushSettings[entry.key]:pushSettings[entry.legacyKey])!==false);
@@ -6671,7 +6671,7 @@ body {
 
 
   const fixedItems=getFixedBossAlertItems();
-  const voiceTimingFallbacks={"5m":$("myVoice5m").checked,"3m":$("myVoice3m").checked,"1m":$("myVoice1m").checked,"30s":$("myVoice30s").checked,"spawn":$("myVoiceSpawn").checked};
+  const voiceTimingFallbacks={"5m":$("myVoice5m").checked,"1m":$("myVoice1m").checked,"spawn":$("myVoiceSpawn").checked};
   $("personalFixedVoiceBossOptions").innerHTML = fixedItems.length
     ? fixedItems.map(item=>{
         const checked=item.keys.every(entry=>(bossSettings[entry.key]!==undefined?bossSettings[entry.key]:bossSettings[entry.legacyKey])!==false);
