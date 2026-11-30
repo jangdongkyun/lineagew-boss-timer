@@ -277,5 +277,6 @@ setInterval(()=>{if(user)render();},1000);
 setInterval(async()=>{if(user){try{await loadData();}catch(e){console.warn(e);}}},15000);
 start().catch(e=>{console.error(e);say("초기화 실패: "+e.message);$("loginBox").style.display="block";});
 </script>
+  <script type="module" src="./firebase-config.js"></script>
 </body>
 </html>
