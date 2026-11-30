@@ -16,6 +16,22 @@ function sortByDateDesc(rows, field) {
   return rows.sort((a, b) => new Date(b[field] || 0) - new Date(a[field] || 0));
 }
 
+export async function getMainScreenData(uid, serverId) {
+  if (!uid) throw new Error("로그인이 필요합니다.");
+  if (![1, 2, 3].includes(Number(serverId))) throw new Error("잘못된 서버 번호입니다.");
+  const [profile, bosses, cuts, presence, members] = await Promise.all([
+    getProfile(uid),
+    getBosses(),
+    getCuts(serverId, 150),
+    getPresence(),
+    getMembers()
+  ]);
+  if (profile.account_status !== "active") {
+    throw new Error("승인된 혈맹원 계정만 이용할 수 있습니다.");
+  }
+  return { profile, bosses, cuts, presence, members, serverId: Number(serverId) };
+}
+
 export async function getProfile(uid) {
   const snap = await getDoc(doc(getDb(), "profiles", uid));
   if (!snap.exists()) throw new Error("회원 프로필을 찾을 수 없습니다.");
