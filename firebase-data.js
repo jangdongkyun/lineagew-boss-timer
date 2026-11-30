@@ -63,6 +63,14 @@ export async function addCut({ bossId, serverId, cutAt }) {
 }
 
 
+export async function updateCutTime({ recordId, serverId, cutAt }) {
+  if (!recordId || ![1, 2, 3].includes(Number(serverId))) throw new Error("수정할 기록과 서버 번호를 확인해 주세요.");
+  const { getFunctions, httpsCallable } = await import("https://www.gstatic.com/firebasejs/11.10.0/firebase-functions.js");
+  const fn = httpsCallable(getFunctions(window.botamFirebase.app, "asia-northeast3"), "updateCutTime");
+  const result = await fn({ recordId: String(recordId), serverId: Number(serverId), cutAt });
+  return result.data;
+}
+
 export async function cancelOwnCut({ recordId, serverId }) {
   const { getFunctions, httpsCallable } = await import("https://www.gstatic.com/firebasejs/11.10.0/firebase-functions.js");
   const fn = httpsCallable(getFunctions(window.botamFirebase.app, "asia-northeast3"), "cancelOwnCut");
