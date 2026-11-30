@@ -9,6 +9,9 @@ on:
       - "firestore.rules"
       - "firestore.indexes.json"
       - "firebase.json"
+      - "firebase-data.js"
+      - "firebase-auth.js"
+      - "firebase-main-bridge.js"
   pull_request:
     branches:
       - firebase-migration-staging
@@ -27,6 +30,11 @@ jobs:
       - name: Check Cloud Functions syntax
         working-directory: functions
         run: node --check index.js
+      - name: Check Firebase client module syntax
+        run: |
+          node --input-type=module --check < firebase-data.js
+          node --input-type=module --check < firebase-auth.js
+          node --input-type=module --check < firebase-main-bridge.js
       - name: Validate Firebase configuration JSON
         run: |
           node -e "JSON.parse(require('fs').readFileSync('firebase.json','utf8'))"
