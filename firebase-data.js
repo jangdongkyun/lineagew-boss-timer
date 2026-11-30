@@ -132,11 +132,7 @@ export async function getAlertSettings(uid) {
 }
 
 export async function getMemberActivity(limit = 200) {
-  const snap = await getDocs(collection(getDb(), "member_activity_log"));
-  return sortByDateDesc(
-    snap.docs.map(d => ({ id: d.id, ...d.data() })),
-    "created_at"
-  ).slice(0, limit);
+  return callAdminFunction("getPublicMemberActivity", { limit: Number(limit) || 200 });
 }
 
 
