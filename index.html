@@ -2300,20 +2300,20 @@ async function loadMyAlertSettings() {
       myAlertSettings = defaultSettings;
       window.personalAlertLoadWarning = "개인 알림 기본 설정을 서버에 처음 저장하지 못했습니다. 화면에서 설정한 뒤 ‘개인설정 저장’을 눌러 다시 시도해 주세요.";
       applyVoiceMasterState();
-      applyPushMasterState();
+
       return;
     }
 
     myAlertSettings = savedData;
     applyVoiceMasterState();
-    applyPushMasterState();
+
     return;
   }
 
   // 기존 설정이 있으면 그대로 사용
   myAlertSettings = data;
   applyVoiceMasterState();
-  applyPushMasterState();
+
 }
 // =========================================
 // 관리자 주간 룻권 푸시: 요일별 전체/개별 선택
@@ -5385,8 +5385,8 @@ function ensurePersonalAlertUI(){
       </div>
 
       <hr>
-      <h3>② 푸시 설정</h3>
-      <label><input type="checkbox" id="personalPushEnabled"> 휴대폰 푸시 알림 사용</label>
+      <div class="muted" style="margin:12px 0">푸시 알림은 무료 Firebase 운영을 위해 현재 중단되었습니다.</div>
+      <label style="display:none"><input type="checkbox" id="personalPushEnabled" disabled> 휴대폰 푸시 알림 사용</label>
       <div id="personalPushAllOptions" style="display:none">
       <div id="personalPushOptions" style="margin-top:10px">
         <p>필드보스 알림 시점</p>
@@ -6257,7 +6257,7 @@ async function savePersonalAlertSettings(){
 
   myAlertSettings = updated;
   applyVoiceMasterState();
-  applyPushMasterState();
+
   closeBackPopup("personalAlertModal");
   $("personalAlertModal").style.display = "none";
   alert("개인 알림 설정이 저장되었습니다.");
