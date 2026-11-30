@@ -95,6 +95,29 @@ export async function submitFirebaseAccountRecovery(payload) {
   return result.data;
 }
 
+
+export async function reviewFirebaseAccountRecovery(payload) {
+  const { getFunctions, httpsCallable } = await import("https://www.gstatic.com/firebasejs/11.10.0/firebase-functions.js");
+  const review = httpsCallable(
+    getFunctions(window.botamFirebase.app, "asia-northeast3"),
+    "adminReviewAccountRecovery"
+  );
+  const result = await review(payload);
+  if (!result.data?.success) throw new Error(result.data?.error || "복구 요청 처리에 실패했습니다.");
+  return result.data;
+}
+
+export async function completeFirebaseAccountRecovery(payload) {
+  const { getFunctions, httpsCallable } = await import("https://www.gstatic.com/firebasejs/11.10.0/firebase-functions.js");
+  const complete = httpsCallable(
+    getFunctions(window.botamFirebase.app, "asia-northeast3"),
+    "completeAccountRecovery"
+  );
+  const result = await complete(payload);
+  if (!result.data?.success) throw new Error(result.data?.error || "계정 복구에 실패했습니다.");
+  return result.data;
+}
+
 export async function firebaseChangePassword(newPassword) {
   if (String(newPassword || "").length < 6) throw new Error("비밀번호는 6자 이상 입력해 주세요.");
   const user = getAuth().currentUser;
