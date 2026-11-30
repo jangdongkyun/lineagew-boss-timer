@@ -219,6 +219,17 @@ service cloud.firestore {
       allow write: if admin();
     }
 
+    match /fcm_tokens/{deviceId} {
+      allow read: if activeMember() && resource.data.user_id == request.auth.uid;
+      allow create, update: if activeMember()
+        && request.resource.data.user_id == request.auth.uid
+        && request.resource.data.keys().hasOnly(['user_id', 'token', 'platform', 'enabled', 'updated_at'])
+        && request.resource.data.token is string && request.resource.data.token.size() >= 20
+        && request.resource.data.platform == 'web-pwa' && request.resource.data.enabled == true
+        && request.resource.data.updated_at is string;
+      allow delete: if activeMember() && resource.data.user_id == request.auth.uid;
+    }
+
     // Chat bridge data and all unspecified collections remain server-only until individually reviewed.
     match /{document=**} {
       allow read, write: if false;
