@@ -14,7 +14,7 @@ import {
   saveMyProfile, saveMyAlertSettings, watchCuts, watchProfile, watchMembers,
   watchPresence, watchBosses, watchFixedBossSchedule, watchWeeklyLootSchedule,
   watchAlertSettings, watchServerHistory, saveMyPresence,
-  watchParticipationSummary, watchMemberActivity
+  watchParticipationSummary
 } from "./firebase-data.js";
 
 await window.botamFirebaseReady;
@@ -36,7 +36,7 @@ const api = {
   saveMyProfile, saveMyAlertSettings, watchCuts, watchProfile, watchMembers,
   watchPresence, watchBosses, watchFixedBossSchedule, watchWeeklyLootSchedule,
   watchAlertSettings, watchServerHistory, saveMyPresence,
-  watchParticipationSummary, watchMemberActivity
+  watchParticipationSummary
 };
 window.botamFirebaseAPI = api;
 window.dispatchEvent(new CustomEvent("botam-firebase-api-ready", { detail: api }));
