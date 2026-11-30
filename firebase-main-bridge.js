@@ -5,7 +5,7 @@ import {
   reviewFirebaseAccountRecovery, completeFirebaseAccountRecovery
 } from "./firebase-auth.js";
 import {
-  getProfile, getMainScreenData, getBosses, getCuts, addCut, cancelOwnCut, rollbackCut,
+  getProfile, getMainScreenData, getBosses, getCuts, addCut, updateCutTime, cancelOwnCut, rollbackCut,
   getServerHistory, getFixedBossSchedule, getWeeklyLootSchedule,
   getAlertSettings, getMembers, getPresence, getParticipationSummary,
   getMemberAccessRequests, getAccountRecoveryRequests, getMemberActivity,
