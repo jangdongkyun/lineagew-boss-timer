@@ -5194,11 +5194,9 @@ async function loadAdminPendingTasks(){
           const buttons=approvalList.querySelectorAll("[data-member-access-action]");
           buttons.forEach(x=>x.disabled=true);
           try{
-            const {error}=await db.rpc("admin_set_member_access_status",{
-              p_user_id:userId,
-              p_status:status
-            });
-            if(error) throw error;
+            const api=window.botamFirebaseAPI;
+            if(!api?.adminSetMemberAccessStatus) throw new Error("Firebase 관리자 기능이 아직 준비되지 않았습니다.");
+            await api.adminSetMemberAccessStatus(userId,status);
             await loadAdminPendingTasks();
             alert("신규 회원 가입 신청을 "+label+"했습니다.");
           }catch(error){
@@ -7926,9 +7924,9 @@ async function resetAllBossTimes(){
   if(btn) btn.disabled = true;
 
   try{
-    const {data,error} = await db.rpc("admin_reset_all_boss_times");
-
-    if(error) throw error;
+    const api=window.botamFirebaseAPI;
+    if(!api?.adminResetAllBossTimes) throw new Error("Firebase 관리자 기능이 아직 준비되지 않았습니다.");
+    const data=await api.adminResetAllBossTimes();
 
     await Promise.all([loadBosses(),loadCuts()]);
     alerted.clear();
@@ -11674,10 +11672,11 @@ $("weeklyLootSaveBtn").addEventListener("click",async()=>{
       const order=dayOrder[day]||0;dayOrder[day]=order+1;
       return {day_of_week:day,boss_name:r.boss_name.trim(),spawn_time:r.spawn_time,sort_order:order};
     });
-    const {data,error}=await db.rpc("admin_save_weekly_loot_schedule",{p_rows:payload});
-    if(error) throw error;
+    const api=window.botamFirebaseAPI;
+    if(!api?.adminSaveWeeklyLootSchedule) throw new Error("Firebase 관리자 기능이 아직 준비되지 않았습니다.");
+    const result=await api.adminSaveWeeklyLootSchedule(payload);
     await weeklyLootLoad();weeklyLootEditMode=false;weeklyLootRender();
-    alert(`주간 룻권 시간표가 저장되었습니다. (${data ?? payload.length}개 항목)`);
+    alert(`주간 룻권 시간표가 저장되었습니다. (${result?.count ?? payload.length}개 항목)`);
   }catch(e){
     alert("주간 룻권 저장 실패: "+e.message);
   }finally{btn.disabled=false;btn.textContent="저장";}
