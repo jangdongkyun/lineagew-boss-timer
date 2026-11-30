@@ -1,0 +1,47 @@
+{
+  "indexes": [
+    {
+      "collectionGroup": "cut_records",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "boss_id",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "server_id",
+          "order": "ASCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "game_chat_member_mappings",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "server_id",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "normalized_game_nickname",
+          "order": "ASCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "game_chat_member_mappings",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "user_id",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "server_id",
+          "order": "ASCENDING"
+        }
+      ]
+    }
+  ],
+  "fieldOverrides": []
+}
