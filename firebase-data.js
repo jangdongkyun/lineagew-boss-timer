@@ -169,9 +169,7 @@ export const adminSetMemberAccessStatus = (userId, status) =>
 
 // Read helpers for the existing main and mini screens.
 export async function getMembers() {
-  const snap = await getDocs(collection(getDb(), "profiles"));
-  return snap.docs.map(d => ({ id: d.id, ...d.data() }))
-    .sort((a, b) => String(a.created_at || "").localeCompare(String(b.created_at || "")));
+  return callAdminFunction("getPublicMembers", {});
 }
 export async function getPresence() {
   const snap = await getDocs(collection(getDb(), "presence"));
@@ -222,7 +220,8 @@ export async function saveMyAlertSettings(uid, settings) {
   await setDoc(doc(getDb(), "user_alert_settings", uid), { ...settings, user_id: uid, updated_at: new Date().toISOString() }, { merge: true });
 }
 export function watchMembers(callback, onError = console.error) {
-  return onSnapshot(collection(getDb(), "profiles"), snap => callback(snap.docs.map(d => ({ id: d.id, ...d.data() }))), onError);
+  getMembers().then(callback).catch(onError);
+  return () => {};
 }
 export function watchPresence(callback, onError = console.error) {
   return onSnapshot(collection(getDb(), "presence"), snap => callback(snap.docs.map(d => ({ id: d.id, ...d.data() }))), onError);
