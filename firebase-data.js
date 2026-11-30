@@ -106,3 +106,25 @@ export async function getMemberActivity(limit = 200) {
     "created_at"
   ).slice(0, limit);
 }
+
+
+async function callAdminFunction(name, payload) {
+  const auth = window.botamFirebase?.auth;
+  if (!auth?.currentUser) throw new Error("로그인이 필요합니다.");
+  const { getFunctions, httpsCallable } = await import("https://www.gstatic.com/firebasejs/11.10.0/firebase-functions.js");
+  const fn = httpsCallable(getFunctions(window.botamFirebase.app, "asia-northeast3"), name);
+  const result = await fn(payload);
+  return result.data;
+}
+export const adminSetBossRespawnMultiplier = multiplier =>
+  callAdminFunction("adminSetBossRespawnMultiplier", { multiplier });
+export const adminSetSelectedBossMultipliers = updates =>
+  callAdminFunction("adminSetSelectedBossMultipliers", { updates });
+export const adminSaveBossBaseTimes = updates =>
+  callAdminFunction("adminSaveBossBaseTimes", { updates });
+export const adminResetAllBossTimes = () =>
+  callAdminFunction("adminResetAllBossTimes", {});
+export const adminSetMemberStatus = (userId, status) =>
+  callAdminFunction("adminSetMemberStatus", { userId, status });
+export const adminSaveWeeklyLootSchedule = rows =>
+  callAdminFunction("adminSaveWeeklyLootSchedule", { rows });
