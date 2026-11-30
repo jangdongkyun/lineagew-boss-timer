@@ -36,7 +36,7 @@ const api = {
   getMemberAccessRequests, getAccountRecoveryRequests, watchMemberAccessRequests, watchAccountRecoveryRequests, getMemberActivity,
   adminSetBossRespawnMultiplier, adminSetSelectedBossMultipliers,
   adminSaveBossBaseTimes, adminResetAllBossTimes, adminSetMemberStatus,
-  adminSaveWeeklyLootSchedule, adminSetMemberAccessStatus,
+  adminSaveWeeklyLootSchedule, adminSaveFixedBossSchedule, adminSetMemberAccessStatus,
   adminSaveBoss, adminSetBossActive,
   saveMyProfile, saveMyAlertSettings, watchCuts, watchProfile, watchMembers,
   watchPresence, watchBosses, watchFixedBossSchedule, watchWeeklyLootSchedule,
