@@ -7538,14 +7538,10 @@ renderRespawnBulkManager();
 
       // 컷 기록의 외래키 제약과 관계없이 관리자가 보스를 삭제할 수 있도록
       // 실제 행과 기록은 보존하고 비활성 상태로 전환합니다.
-      const {data,error} = await db.from("bosses")
-        .update({is_active:false,updated_at:new Date().toISOString()})
-        .eq("id",b.id)
-        .select("id");
-      if(error){
-        alert("삭제 실패: "+error.message);
-        return;
-      }
+      const api=window.botamFirebaseAPI;
+      if(!api?.adminSetBossActive) throw new Error("Firebase 보스 관리 기능이 준비되지 않았습니다.");
+      await api.adminSetBossActive(b.id,false);
+      const data=[{id:b.id}];
       if(!data || data.length===0){
         alert("삭제 실패: 관리자 권한이 없거나 보스를 찾을 수 없습니다.");
         return;
@@ -7629,17 +7625,12 @@ async function saveBoss(){
     updated_at: new Date().toISOString()
   };
 
-  let result;
-
-  if(editingBossId){
-    result = await db.from("bosses")
-      .update(payload).eq("id",editingBossId);
-  }else{
-    result = await db.from("bosses").insert(payload);
-  }
-
-  if(result.error){
-    alert("저장 실패: "+result.error.message);
+  try{
+    const api=window.botamFirebaseAPI;
+    if(!api?.adminSaveBoss) throw new Error("Firebase 보스 관리 기능이 준비되지 않았습니다.");
+    await api.adminSaveBoss({...payload,bossId:editingBossId || null});
+  }catch(error){
+    alert("저장 실패: "+(error.message || error));
     return;
   }
 
