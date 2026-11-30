@@ -9124,22 +9124,13 @@ $("forgotAccountSubmitBtn").addEventListener("click",async()=>{
   $("forgotAccountMessage").textContent = "신청을 전송하고 있습니다...";
 
   try{
-    const {data,error} = await db.functions.invoke(
-      "submit-account-recovery",
-      {
-        body:{
-          request_type:"email_recovery",
-          nickname,
-          new_email:newEmail
-        }
-      }
-    );
-
-    if(error) throw error;
-
-    if(!data || !data.success){
-      throw new Error(data?.error || "신청 접수에 실패했습니다.");
-    }
+    const api=window.botamFirebaseAPI;
+    if(!api?.submitAccountRecovery) throw new Error("Firebase 계정 복구 기능이 아직 준비되지 않았습니다.");
+    await api.submitAccountRecovery({
+      request_type:"email_recovery",
+      requested_nickname:nickname,
+      new_email:newEmail
+    });
 
     $("forgotAccountMessage").textContent =
       "아이디 찾기 신청이 접수되었습니다. 관리자 확인 후 승인 결과를 안내받으세요.";
@@ -9231,21 +9222,12 @@ $("forgotPasswordSubmitBtn").addEventListener("click",async()=>{
   $("forgotPasswordMessage").textContent = "신청을 전송하고 있습니다...";
 
   try{
-    const {data,error} = await db.functions.invoke(
-      "submit-account-recovery",
-      {
-        body:{
-          request_type:"password_reset",
-          email
-        }
-      }
-    );
-
-    if(error) throw error;
-
-    if(!data || !data.success){
-      throw new Error(data?.error || "신청 접수에 실패했습니다.");
-    }
+    const api=window.botamFirebaseAPI;
+    if(!api?.submitAccountRecovery) throw new Error("Firebase 계정 복구 기능이 아직 준비되지 않았습니다.");
+    await api.submitAccountRecovery({
+      request_type:"password_reset",
+      requested_email:email
+    });
 
     $("forgotPasswordMessage").textContent =
       "비밀번호 찾기 신청이 접수되었습니다. 관리자 확인 후 승인 결과를 안내받으세요.";
@@ -9364,24 +9346,15 @@ $("recoveryCompleteBtn").addEventListener("click",async()=>{
   $("recoveryMessage").textContent = "계정 복구를 처리하고 있습니다...";
 
   try{
-    const {data,error} = await db.functions.invoke(
-      "complete-account-recovery",
-      {
-        body:{
-          token,
-          new_email: isEmailRecovery ? newEmail : null,
-          new_password: isPasswordRecovery ? newPassword : null
-        }
-      }
-    );
+    const api=window.botamFirebaseAPI;
+    if(!api?.completeAccountRecovery) throw new Error("Firebase 계정 복구 기능이 아직 준비되지 않았습니다.");
+    const result=await api.completeAccountRecovery({
+      token,
+      new_email:isEmailRecovery ? newEmail : null,
+      new_password:isPasswordRecovery ? newPassword : null
+    });
 
-    if(error) throw error;
-
-    if(!data || !data.success){
-      throw new Error(data?.error || "계정 복구에 실패했습니다.");
-    }
-
-    $("recoveryMessage").textContent = data.message;
+    $("recoveryMessage").textContent = result?.message || "계정 복구가 완료되었습니다.";
 
     $("recoveryToken").value = "";
     $("recoveryNewEmail").value = "";
@@ -9767,16 +9740,7 @@ setInterval(async()=>{
   }
 },300000);
 
-/* 인증 상태 복구 */
-db.auth.getSession().then(async({data,error})=>{
-  if(error){
-    message("인증 상태 확인 실패: "+error.message);
-    return;
-  }
-  if(data.session?.user){
-    await enterApp(data.session.user);
-  }
-});
+/* Firebase 인증 상태는 아래 watchAuth에서 복구합니다. */
 
 
 function showPasswordRecoveryForm(){
@@ -9874,7 +9838,7 @@ function showPasswordRecoveryForm(){
       alert("비밀번호가 변경되었습니다. 새 비밀번호로 다시 로그인해 주세요.");
 
       modal.remove();
-      await db.auth.signOut();
+      await window.botamFirebaseAPI.signOut();
 
     }catch(error){
       status.textContent = "오류: " + error.message;
