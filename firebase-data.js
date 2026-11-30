@@ -1,6 +1,5 @@
 // Firebase Firestore data layer for the staging migration.
-// Existing Supabase-backed screens are intentionally not switched until all workflows
-// (admin operations, rollback, recovery, notifications) have Firebase server handlers.
+// Firebase Firestore data layer for the Spark-compatible migration staging branch.
 import { httpsCallable } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-functions.js";
 import {
   collection, doc, getDoc, getDocs, query, where, orderBy, limit, onSnapshot, setDoc, updateDoc, writeBatch, runTransaction
@@ -50,7 +49,7 @@ export async function getCuts(serverId, limit = 150) {
   if (![1, 2, 3].includes(Number(serverId))) throw new Error("잘못된 서버 번호입니다.");
   const q = query(collection(getDb(), "cut_records"), where("server_id", "==", Number(serverId)));
   const snap = await getDocs(q);
-  return sortByDateDesc(snap.docs.map(d => ({ id: d.id, ...d.data() })), "cut_at").slice(0, limit);
+  return sortByDateDesc(snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(row => !row.pending_delete_at), "cut_at").slice(0, limit);
 }
 
 function cutTimestamp(value) {
@@ -64,6 +63,8 @@ function cutHistoryRef(db) {
 }
 
 async function readBossCutDocs(tx, db, bossId, serverId) {
+  // The Web SDK transaction API reads document references, not query snapshots.
+  // Discover matching refs first, then re-read each document inside the transaction.
   const records = collection(db, "cut_records");
   const stringQuery = query(records, where("boss_id", "==", String(bossId)), where("server_id", "==", serverId));
   const numericId = Number(bossId);
@@ -71,12 +72,15 @@ async function readBossCutDocs(tx, db, bossId, serverId) {
     ? query(records, where("boss_id", "==", numericId), where("server_id", "==", serverId))
     : null;
   const [stringSnap, numericSnap] = await Promise.all([
-    tx.get(stringQuery),
-    numericQuery ? tx.get(numericQuery) : Promise.resolve(null)
+    getDocs(stringQuery),
+    numericQuery ? getDocs(numericQuery) : Promise.resolve(null)
   ]);
-  return [...stringSnap.docs, ...(numericSnap ? numericSnap.docs : [])]
+  const refs = [...stringSnap.docs, ...(numericSnap ? numericSnap.docs : [])]
     .filter((item, index, all) => all.findIndex(other => other.id === item.id) === index)
-    .map(item => ({ ref: item.ref, id: item.id, data: item.data() }));
+    .map(item => item.ref);
+  const snapshots = await Promise.all(refs.map(ref => tx.get(ref)));
+  return snapshots.filter(snap => snap.exists())
+    .map(snap => ({ ref: snap.ref, id: snap.id, data: snap.data() }));
 }
 
 function writeCutHistory(tx, db, payload) {
@@ -192,7 +196,7 @@ export function watchCuts(serverId, callback, onError = console.error) {
   if (![1, 2, 3].includes(Number(serverId))) throw new Error("잘못된 서버 번호입니다.");
   const q = query(collection(getDb(), "cut_records"), where("server_id", "==", Number(serverId)));
   return onSnapshot(q, snap => {
-    const rows = sortByDateDesc(snap.docs.map(d => ({ id: d.id, ...d.data() })), "cut_at");
+    const rows = sortByDateDesc(snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(row => !row.pending_delete_at), "cut_at");
     callback(rows);
   }, onError);
 }
