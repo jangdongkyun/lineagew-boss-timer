@@ -12,6 +12,7 @@ on:
       - "firebase-data.js"
       - "firebase-auth.js"
       - "firebase-main-bridge.js"
+      - ".github/workflows/firebase-staging-check.yml"
   pull_request:
     branches:
       - firebase-migration-staging
