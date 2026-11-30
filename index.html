@@ -4644,7 +4644,6 @@ await Promise.all([
 
 // 관리자에게만 계정 복구 요청 목록 표시
 if(profile && profile.role === "admin"){
-  await loadRecoveryRequests();
   await loadAdminPendingTasks();
 }
 
@@ -5562,21 +5561,16 @@ function ensurePersonalAlertUI(){
     if(pushQuietLabel)pushQuietCard.appendChild(pushQuietLabel);
     if(pushQuietRow)pushQuietCard.appendChild(pushQuietRow);
     pushTimingCard.insertAdjacentElement("afterend",pushQuietCard);
-    const addTestControls=(container,type)=>{
+    const addVoiceTestControl=(container)=>{
       const wrap=document.createElement("div");
       wrap.style.cssText="margin-top:14px;padding-top:12px;border-top:1px solid #526078";
       const btn=document.createElement("button");btn.type="button";btn.className="ghost";btn.style.cssText="width:100%;padding:11px";
-      if(type==="voice"){btn.textContent="이 항목 음성 테스트";btn.dataset.personalVoiceTest="1";}
-      else{btn.textContent="이 항목 푸시 테스트";btn.dataset.personalPushTest="1";}
+      btn.textContent="이 항목 음성 테스트";btn.dataset.personalVoiceTest="1";
       const msg=document.createElement("div");msg.className="muted";msg.style.cssText="margin-top:7px;line-height:1.5";
-      if(type==="push")msg.dataset.personalPushTestMessage="1";
       wrap.append(btn,msg);container.appendChild(wrap);
     };
-    [vf,vx,vw].forEach(container=>addTestControls(container,"voice"));
-    [pf,px,pw].forEach(container=>addTestControls(container,"push"));
+    [vf,vx,vw].forEach(addVoiceTestControl);
     const oldVoiceTest=$("previewPersonalVoice");if(oldVoiceTest)oldVoiceTest.remove();
-    const oldPushTest=$("personalPushTestBtn");if(oldPushTest)oldPushTest.remove();
-    const oldPushMessage=$("personalPushMessage");if(oldPushMessage)oldPushMessage.remove();
     // 세부 설정창도 독립된 화면 이력으로 관리합니다.
     // 휴대폰 뒤로가기/상단 닫기 모두 직전 개인설정 화면으로 복귀합니다.
     modal.addEventListener("click",event=>{
