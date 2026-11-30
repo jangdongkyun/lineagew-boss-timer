@@ -1,4 +1,4 @@
-const { onCall, HttpsError } = require("firebase-functions/v2/https");
+const { onCall, onRequest, HttpsError } = require("firebase-functions/v2/https");
 const { initializeApp } = require("firebase-admin/app");
 const { getFirestore } = require("firebase-admin/firestore");
 const { getAuth } = require("firebase-admin/auth");
@@ -684,4 +684,117 @@ exports.getGameChatBridgeData = onCall({ region: "asia-northeast3" }, async requ
     cut_at:x.cut_at, raw_message:x.raw_message, status:x.status, result_detail:x.result_detail, created_at:x.created_at }; })
     .sort((a,b)=>String(b.created_at||"").localeCompare(String(a.created_at||""))).slice(0,10);
   return { mappings:mappingSnap.docs.map(d=>({id:d.id,...d.data()})), devices, logs };
+});
+
+
+function normalizeChatKey(value) {
+  return String(value || "").normalize("NFKC").trim().replace(/\\s+/gu, "").toLocaleLowerCase("ko-KR");
+}
+function seoulDateParts(date) {
+  const parts = new Intl.DateTimeFormat("en-US", { timeZone:"Asia/Seoul", year:"numeric", month:"2-digit", day:"2-digit" }).formatToParts(date);
+  const get = k => Number(parts.find(p=>p.type===k)?.value);
+  return { year:get("year"), month:get("month"), day:get("day") };
+}
+function resolveChatCutAt(hour, minute, reference) {
+  const d=seoulDateParts(reference);
+  const candidates=[-1,0,1].map(offset=>Date.UTC(d.year,d.month-1,d.day+offset,hour-9,minute));
+  candidates.sort((a,b)=>Math.abs(a-reference.getTime())-Math.abs(b-reference.getTime()));
+  return new Date(candidates[0]).toISOString();
+}
+function parseChatCommand(message, bosses) {
+  const source=String(message||"").normalize("NFKC").trim().replace(/\\s+/gu," ");
+  const m=source.match(/^(컷|취소)\\s+(.+?)\\s+(\\d{1,2}):(\\d{2})$/u);
+  if(!m) return {ok:false,reason:"not_command"};
+  const hour=Number(m[3]),minute=Number(m[4]);
+  if(hour<0||hour>23||minute<0||minute>59) return {ok:false,reason:"invalid_time"};
+  const key=normalizeChatKey(m[2]);
+  const found=bosses.filter(b=>b.is_active!==false&&[b.name,...(Array.isArray(b.aliases)?b.aliases:[])].some(n=>typeof n==="string"&&normalizeChatKey(n)===key));
+  const unique=[...new Map(found.map(b=>[String(b.id),b])).values()];
+  if(!unique.length)return {ok:false,reason:"unknown_boss"};
+  if(unique.length>1)return {ok:false,reason:"ambiguous_boss",candidates:unique.map(b=>b.name)};
+  return {ok:true,action:m[1]==="컷"?"cut":"cancel",bossId:String(unique[0].id),bossName:unique[0].name,hour,minute,time:m[3].padStart(2,"0")+":"+m[4]};
+}
+
+exports.gameChatIngest = onRequest({ region:"asia-northeast3", cors:false }, async (req,res) => {
+  res.set("Access-Control-Allow-Origin","*");
+  res.set("Access-Control-Allow-Headers","content-type,x-device-token");
+  res.set("Access-Control-Allow-Methods","POST,OPTIONS");
+  if(req.method==="OPTIONS"){res.status(204).send("");return;}
+  if(req.method!=="POST"){res.status(405).json({error:"POST only"});return;}
+  try {
+    const token=String(req.get("x-device-token")||"");
+    if(token.length<32||token.length>256){res.status(401).json({error:"기기 인증키가 필요합니다."});return;}
+    const tokenHash=crypto.createHash("sha256").update(token).digest("hex");
+    const deviceSnap=await db.collection("chat_capture_devices").where("token_hash","==",tokenHash).limit(1).get();
+    if(deviceSnap.empty||deviceSnap.docs[0].data().enabled===false){res.status(401).json({error:"등록되지 않았거나 비활성화된 기기입니다."});return;}
+    const deviceRef=deviceSnap.docs[0].ref, device=deviceSnap.docs[0].data();
+    const message=String(req.body?.message||"").trim().slice(0,300);
+    const gameNickname=String(req.body?.game_nickname||"").trim().slice(0,60);
+    const sourceId=String(req.body?.source_message_id||"").trim().slice(0,180);
+    if(!message||!gameNickname||!sourceId){res.status(400).json({error:"필수 채팅 정보가 없습니다."});return;}
+    const logId=crypto.createHash("sha256").update(deviceSnap.docs[0].id+"|"+sourceId).digest("hex");
+    const logRef=db.collection("game_chat_command_logs").doc(logId);
+    const prior=await logRef.get();
+    if(prior.exists){res.json({ok:true,status:"duplicate"});return;}
+    const messageAt=typeof req.body?.message_at==="string"?new Date(req.body.message_at):new Date();
+    if(!Number.isFinite(messageAt.getTime())||messageAt.getTime()>Date.now()+300000||messageAt.getTime()<Date.now()-7*86400000){
+      res.status(400).json({error:"채팅 메시지 시각이 올바르지 않습니다."});return;
+    }
+    const [bossSnap,mappingSnap]=await Promise.all([
+      db.collection("bosses").where("is_active","==",true).get(),
+      db.collection("game_chat_member_mappings").where("server_id","==",Number(device.server_id)).where("normalized_game_nickname","==",normalizeChatKey(gameNickname)).limit(1).get()
+    ]);
+    const bosses=bossSnap.docs.map(d=>({id:d.id,...d.data()}));
+    const parsed=parseChatCommand(message,bosses);
+    const mapping=mappingSnap.empty?null:mappingSnap.docs[0].data();
+    let mappedUserId=null;
+    if(mapping?.user_id){
+      const [profileSnap,accessSnap]=await Promise.all([
+        db.collection("profiles").doc(mapping.user_id).get(),
+        db.collection("member_access").doc(mapping.user_id).get()
+      ]);
+      if(profileSnap.exists&&profileSnap.data().account_status==="active"&&accessSnap.exists&&accessSnap.data().status==="approved") mappedUserId=mapping.user_id;
+    }
+    const baseLog={device_id:deviceSnap.docs[0].id,owner_user_id:device.owner_user_id,server_id:Number(device.server_id),
+      game_nickname:gameNickname,raw_message:message,source_message_id:sourceId,created_at:new Date().toISOString()};
+    if(!parsed.ok){
+      const detail=parsed.reason==="not_command"?"등록 명령어가 아닌 일반 채팅입니다.":parsed.reason==="invalid_time"?"시각 형식이 잘못되었습니다.":parsed.reason==="ambiguous_boss"?"별칭이 여러 보스와 겹쳐 자동 처리하지 않았습니다.":"등록된 보스 이름 또는 별칭이 아닙니다.";
+      await db.runTransaction(async tx=>{const existing=await tx.get(logRef);if(!existing.exists)tx.set(logRef,{...baseLog,action:"ignored",status:parsed.reason,result_detail:{message:detail,candidates:parsed.candidates||[]}});});
+      res.json({ok:true,status:parsed.reason});return;
+    }
+    const cutAt=resolveChatCutAt(parsed.hour,parsed.minute,messageAt);
+    let resultStatus="processed";
+    await db.runTransaction(async tx=>{
+      const [existing,profileSnap,recordsSnap]=await Promise.all([
+        tx.get(logRef),
+        mappedUserId?tx.get(db.collection("profiles").doc(mappedUserId)):Promise.resolve(null),
+        tx.get(db.collection("cut_records").where("boss_id","==",parsed.bossId).where("server_id","==",Number(device.server_id)))
+      ]);
+      if(existing.exists){resultStatus="duplicate";return;}
+      const now=new Date().toISOString();
+      if(parsed.action==="cut"){
+        const recordRef=db.collection("cut_records").doc();
+        const record={boss_id:parsed.bossId,server_id:Number(device.server_id),cut_at:cutAt,
+          created_by:mappedUserId||device.owner_user_id,created_by_nickname:profileSnap?.exists?(profileSnap.data().nickname||gameNickname):gameNickname,
+          updated_at:now,updated_by:device.owner_user_id,pending_delete_at:null,source:"game_chat"};
+        tx.set(recordRef,record);
+        historyDoc(tx,{server_id:Number(device.server_id),action:"INSERT",record_id:recordRef.id,new_data:{id:recordRef.id,...record},changed_by:device.owner_user_id});
+        const active=recordsSnap.docs.filter(d=>!d.data().pending_delete_at).sort((a,b)=>new Date(b.data().updated_at||b.data().cut_at||0)-new Date(a.data().updated_at||a.data().cut_at||0));
+        const pendingAt=new Date(Date.now()+10*60*1000).toISOString();
+        active.slice(2).forEach(d=>{tx.update(d.ref,{pending_delete_at:pendingAt,updated_at:now,updated_by:device.owner_user_id});historyDoc(tx,{server_id:Number(device.server_id),action:"UPDATE",record_id:d.id,old_data:d.data(),new_data:{...d.data(),pending_delete_at:pendingAt},changed_by:device.owner_user_id});});
+      } else {
+        const candidates=recordsSnap.docs.filter(d=>!d.data().pending_delete_at).sort((a,b)=>new Date(b.data().updated_at||b.data().cut_at||0)-new Date(a.data().updated_at||a.data().cut_at||0));
+        if(candidates.length){
+          const target=candidates[0];tx.delete(target.ref);
+          historyDoc(tx,{server_id:Number(device.server_id),action:"DELETE",record_id:target.id,old_data:target.data(),changed_by:device.owner_user_id});
+        } else resultStatus="no_record_to_cancel";
+      }
+      tx.set(logRef,{...baseLog,action:parsed.action,status:resultStatus,boss_id:parsed.bossId,boss_name:parsed.bossName,cut_at:cutAt,mapped_user_id:mappedUserId});
+      tx.update(deviceRef,{last_seen_at:now});
+    });
+    res.json({ok:true,status:resultStatus,action:parsed.action,boss_name:parsed.bossName,cut_time:parsed.time,mapped_member:Boolean(mappedUserId)});
+  } catch(error) {
+    console.error("gameChatIngest error",error);
+    res.status(500).json({error:"채팅 명령 처리 중 서버 오류가 발생했습니다."});
+  }
 });
