@@ -552,6 +552,20 @@ exports.adminReviewAccountRecovery = onCall({ region: "asia-northeast3" }, async
   const profileSnap = await profileRef.get();
   if (!profileSnap.exists) throw new HttpsError("not-found", "선택한 회원 프로필을 찾을 수 없습니다.");
   const profile = profileSnap.data();
+  let authUser;
+  try {
+    authUser = await getAuth().getUser(matchedUserId);
+  } catch (error) {
+    throw new HttpsError("not-found", "선택한 회원의 Firebase 로그인 계정을 찾을 수 없습니다.");
+  }
+  if (authUser.disabled || profile.account_status !== "active") {
+    throw new HttpsError("failed-precondition", "현재 로그인할 수 없는 회원 계정은 복구할 수 없습니다.");
+  }
+  const authEmail = String(authUser.email || "").trim().toLowerCase();
+  const profileEmail = String(profile.email || "").trim().toLowerCase();
+  if (authEmail && profileEmail && authEmail !== profileEmail) {
+    throw new HttpsError("failed-precondition", "Firebase 로그인 이메일과 회원 프로필 이메일이 달라 관리자 확인이 필요합니다.");
+  }
 
   if (data.request_type === "password_reset") {
     const requestedEmail = String(data.requested_email || data.email || "").trim().toLowerCase();
