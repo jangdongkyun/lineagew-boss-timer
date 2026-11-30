@@ -8781,6 +8781,26 @@ setInterval(async()=>{
 
 /* Firebase 인증 상태는 아래 watchAuth에서 복구합니다. */
 
+// 미니모드에서 메인 화면으로 돌아오거나 새로고침해도
+// Firebase에 저장된 기존 로그인 상태를 최초 1회 복원합니다.
+// 로그인 버튼을 통한 로그인은 기존 signIn 처리에서 enterApp()을 실행하므로
+// 초기 인증 확인에서만 복원해 중복 초기화를 방지합니다.
+let firebaseInitialAuthRestored = false;
+firebaseApiReady.then(api=>{
+  if(!api?.watchAuth) throw new Error("Firebase 인증 상태 감시 기능이 준비되지 않았습니다.");
+  api.watchAuth(({user:authUser,profile:authProfile})=>{
+    if(firebaseInitialAuthRestored) return;
+    firebaseInitialAuthRestored = true;
+    if(authUser && !user){
+      enterApp(authUser,authProfile).catch(error=>{
+        console.error("기존 Firebase 로그인 상태 복원 실패:",error);
+        message("로그인 상태 복원 실패: "+(error.message||error));
+      });
+    }
+  });
+}).catch(error=>console.error("Firebase 최초 로그인 상태 확인 실패:",error));
+
+
 
 function ensureParticipationUI(){
   const historyBtn = $("openCutHistoryBtn");
