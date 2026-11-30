@@ -203,8 +203,8 @@ exports.rollbackCut = onCall({ region: "asia-northeast3" }, async request => {
       .filter((d, i, all) => all.findIndex(x => x.id === d.id) === i);
     const rows = snapDocs.map(d => ({ ref: d.ref, id: d.id, data: d.data() }))
       .filter(x => !x.data.pending_delete_at)
-      .sort((a,b) => new Date(b.data.updated_at?.toDate?.() || b.data.cut_at?.toDate?.() || 0) -
-                      new Date(a.data.updated_at?.toDate?.() || a.data.cut_at?.toDate?.() || 0));
+      .sort((a,b) => timestampMillis(b.data.updated_at || b.data.cut_at) -
+                      timestampMillis(a.data.updated_at || a.data.cut_at));
     const selectedIndex = rows.findIndex(x => x.id === selectedId);
     if (selectedIndex < 0 || rows.length < 2) throw new HttpsError("failed-precondition", "복구할 컷 기록을 찾을 수 없습니다.");
     const now = new Date().toISOString();
