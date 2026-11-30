@@ -152,8 +152,10 @@ export async function getMemberAccessRequests() {
   return snap.docs.map(d => ({ id: d.id, ...d.data() }));
 }
 export async function getAccountRecoveryRequests() {
-  const snap = await getDocs(query(collection(getDb(), "account_recovery_requests"), where("status", "==", "pending_admin")));
-  return snap.docs.map(d => ({ id: d.id, ...d.data() }));
+  const snap = await getDocs(query(collection(getDb(), "account_recovery_requests")));
+  return snap.docs
+    .map(d => ({ id: d.id, ...d.data() }))
+    .sort((a, b) => String(b.created_at || "").localeCompare(String(a.created_at || "")));
 }
 export async function saveMyProfile(uid, changes) {
   if (!uid || uid !== window.botamFirebase?.auth?.currentUser?.uid) throw new Error("본인 프로필만 수정할 수 있습니다.");
