@@ -2266,7 +2266,7 @@ async function togglePushMaster(){
     myAlertSettings=updated;
     applyPushMasterState();
     alert(nextEnabled
-      ? "푸시 수신 설정을 켰습니다. 실제 푸시 발송은 사용량과 안정성 확인이 끝날 때까지 잠정 중지되어 있습니다."
+      ? "푸시 수신 설정을 켰습니다. 컷 등록 시 선택한 알림 시각에만 서버가 푸시를 발송합니다."
       : "푸시 수신 설정을 껐습니다.");
   }catch(error){
     console.error("푸시 ON/OFF 변경 실패:",error);
@@ -2838,17 +2838,19 @@ async function sendAdminPushTest(){
     alert("관리자만 테스트 푸시를 발송할 수 있습니다.");
     return;
   }
-
   const btn=$("adminPushTestBtn");
   const message=$("adminPushMessage");
   if(!btn || btn.disabled) return;
-
   btn.disabled=true;
   btn.textContent="테스트 푸시 발송 중...";
-  message.textContent="관리자 본인의 푸시 등록 기기로 테스트 알림을 보내고 있습니다.";
-
+  message.textContent="관리자 본인의 등록 기기로 테스트 알림을 보내고 있습니다.";
   try{
-    message.textContent="푸시 발송 기능은 Firebase 이전 및 사용량 안정화가 끝날 때까지 잠정 중지되어 있습니다.";
+    if(typeof window.bossPushSendTest!=="function") throw new Error("Firebase 푸시 기능이 아직 준비되지 않았습니다.");
+    const result=await window.bossPushSendTest();
+    message.textContent="테스트 푸시 발송 완료 ("+(result.successCount||1)+"대)";
+  }catch(error){
+    console.error("관리자 테스트 푸시 실패:",error);
+    message.textContent="테스트 실패: "+(error.message||error);
   }finally{
     btn.disabled=false;
     btn.textContent="푸시 테스트 발송 (내 기기만)";
