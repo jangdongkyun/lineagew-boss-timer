@@ -89,6 +89,31 @@ exports.registerCut = onCall({ region: "asia-northeast3" }, async request => {
   return { ok: true, id: newRef.id };
 });
 
+
+exports.cancelOwnCut = onCall({ region: "asia-northeast3" }, async request => {
+  if (!request.auth) throw new HttpsError("unauthenticated", "로그인이 필요합니다.");
+  const uid = request.auth.uid;
+  await requireActiveUser(uid);
+  const recordId = String(request.data?.recordId || "");
+  const serverId = requireServerId(request.data?.serverId);
+  if (!recordId) throw new HttpsError("invalid-argument", "취소할 컷 기록을 지정해 주세요.");
+  const ref = db.collection("cut_records").doc(recordId);
+  await db.runTransaction(async tx => {
+    const snap = await tx.get(ref);
+    if (!snap.exists) throw new HttpsError("not-found", "취소할 컷 기록이 없습니다.");
+    const row = snap.data();
+    if (Number(row.server_id) !== serverId || row.created_by !== uid) {
+      throw new HttpsError("permission-denied", "본인이 현재 서버에 등록한 컷 기록만 취소할 수 있습니다.");
+    }
+    tx.delete(ref);
+    historyDoc(tx, {
+      server_id: serverId, action: "DELETE", record_id: recordId,
+      old_data: row, changed_by: uid
+    });
+  });
+  return { ok: true };
+});
+
 exports.rollbackCut = onCall({ region: "asia-northeast3" }, async request => {
   if (!request.auth) throw new HttpsError("unauthenticated", "로그인이 필요합니다.");
   const uid = request.auth.uid;
