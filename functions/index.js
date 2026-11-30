@@ -641,8 +641,32 @@ exports.completeAccountRecovery = onCall({ region: "asia-northeast3" }, async re
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(newEmail) || !approvedEmail || newEmail !== approvedEmail) {
         throw new HttpsError("permission-denied", "관리자가 승인한 이메일 주소와 일치하지 않습니다. 다시 신청해 주세요.");
       }
+      // Keep Firebase Auth and the public profile email aligned. If the profile
+      // write fails after Auth succeeds, compensate by restoring the prior Auth email.
+      const authUserBefore = await getAuth().getUser(userId);
       await getAuth().updateUser(userId, { email: approvedEmail, emailVerified: false });
-      await db.collection("profiles").doc(userId).update({ email: newEmail, updated_at: new Date().toISOString() });
+      try {
+        await db.collection("profiles").doc(userId).update({
+          email: approvedEmail,
+          updated_at: new Date().toISOString()
+        });
+      } catch (profileUpdateError) {
+        const previousEmail = String(authUserBefore.email || "").trim().toLowerCase();
+        if (previousEmail && previousEmail !== approvedEmail) {
+          try {
+            await getAuth().updateUser(userId, {
+              email: previousEmail,
+              emailVerified: authUserBefore.emailVerified === true
+            });
+          } catch (rollbackError) {
+            console.error("계정 복구 이메일 변경 보상 처리 실패:", {
+              uid: userId,
+              message: rollbackError.message
+            });
+          }
+        }
+        throw profileUpdateError;
+      }
     } else if (data.request_type === "password_reset") {
       if (newPassword.length < 8 || newPassword.length > 72) {
         throw new HttpsError("invalid-argument", "새 비밀번호는 8~72자로 입력해 주세요.");
