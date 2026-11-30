@@ -3,7 +3,7 @@ import fs from "node:fs";
 const html = fs.readFileSync("index.html", "utf8");
 const bridge = fs.readFileSync("firebase-main-bridge.js", "utf8");
 
-const importMatch = bridge.match(/import\s*\{([\s\S]*?)\}\s*from\s*["']\.\/firebase-data\.js["']/);
+const importMatch = bridge.match(/import\s*\{([^}]*)\}\s*from\s*["']\.\/firebase-data\.js["']/);
 const apiMatch = bridge.match(/const\s+api\s*=\s*\{([\s\S]*?)\n\};/);
 if (!importMatch || !apiMatch) throw new Error("Firebase data import/API block not found");
 
