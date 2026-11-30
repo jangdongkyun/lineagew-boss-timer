@@ -1,0 +1,39 @@
+import "./firebase-config.js";
+import {
+  firebaseSignIn, firebaseSignUp, firebaseSignOut, watchFirebaseAuth,
+  firebaseChangePassword, submitFirebaseAccountRecovery,
+  reviewFirebaseAccountRecovery, completeFirebaseAccountRecovery
+} from "./firebase-auth.js";
+import {
+  getProfile, getBosses, getCuts, addCut, cancelOwnCut, rollbackCut,
+  getServerHistory, getFixedBossSchedule, getWeeklyLootSchedule,
+  getAlertSettings, getMembers, getPresence, getParticipationSummary,
+  getMemberAccessRequests, getAccountRecoveryRequests, getMemberActivity,
+  saveMyProfile, saveMyAlertSettings, watchCuts, watchProfile, watchMembers,
+  watchPresence, watchBosses, watchFixedBossSchedule, watchWeeklyLootSchedule,
+  watchAlertSettings, watchServerHistory, saveMyPresence,
+  watchParticipationSummary, watchMemberActivity
+} from "./firebase-data.js";
+
+await window.botamFirebaseReady;
+
+const api = {
+  signIn: firebaseSignIn,
+  signUp: firebaseSignUp,
+  signOut: firebaseSignOut,
+  watchAuth: watchFirebaseAuth,
+  changePassword: firebaseChangePassword,
+  submitAccountRecovery: submitFirebaseAccountRecovery,
+  reviewAccountRecovery: reviewFirebaseAccountRecovery,
+  completeAccountRecovery: completeFirebaseAccountRecovery,
+  getProfile, getBosses, getCuts, addCut, cancelOwnCut, rollbackCut,
+  getServerHistory, getFixedBossSchedule, getWeeklyLootSchedule,
+  getAlertSettings, getMembers, getPresence, getParticipationSummary,
+  getMemberAccessRequests, getAccountRecoveryRequests, getMemberActivity,
+  saveMyProfile, saveMyAlertSettings, watchCuts, watchProfile, watchMembers,
+  watchPresence, watchBosses, watchFixedBossSchedule, watchWeeklyLootSchedule,
+  watchAlertSettings, watchServerHistory, saveMyPresence,
+  watchParticipationSummary, watchMemberActivity
+};
+window.botamFirebaseAPI = api;
+window.dispatchEvent(new CustomEvent("botam-firebase-api-ready", { detail: api }));
