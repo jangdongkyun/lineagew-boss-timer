@@ -2430,8 +2430,8 @@ async function loadMyAlertSettings() {
     myAlertSettings = {
       user_id: user.id,
       voice_enabled: true,
-      voice_alert_5m: true, voice_alert_3m: true,
-      voice_alert_1m: true, voice_alert_30s: true,
+      voice_alert_5m: true, voice_alert_3m: false,
+      voice_alert_1m: true, voice_alert_30s: false,
       voice_alert_10s: true, voice_alert_spawn: true,
       push_enabled: false,
       push_alert_5m: false, push_alert_3m: false,
@@ -2457,9 +2457,9 @@ async function loadMyAlertSettings() {
 
       voice_enabled: true,
       voice_alert_5m: true,
-      voice_alert_3m: true,
+      voice_alert_3m: false,
       voice_alert_1m: true,
-      voice_alert_30s: true,
+      voice_alert_30s: false,
       voice_alert_10s: true,
       voice_alert_spawn: true,
 
@@ -5676,9 +5676,7 @@ function checkVoice(boss, at, ms) {
 
   const thresholds = [
     { ms: 300000, text: "5분 전", enabled: settings.voice_alert_5m !== false },
-    { ms: 180000, text: "3분 전", enabled: settings.voice_alert_3m },
     { ms: 60000, text: "1분 전", enabled: settings.voice_alert_1m },
-    { ms: 30000, text: "30초 전", enabled: settings.voice_alert_30s },
   ];
 
   thresholds.forEach(t => {
@@ -5736,9 +5734,7 @@ function checkWeeklyLootVoice(nowMs=Date.now()){
     const ms=at-nowMs;
     const points=[
       {ms:300000,text:"5분 전",enabled:settings.voice_alert_5m!==false},
-      {ms:180000,text:"3분 전",enabled:settings.voice_alert_3m},
       {ms:60000,text:"1분 전",enabled:settings.voice_alert_1m},
-      {ms:30000,text:"30초 전",enabled:settings.voice_alert_30s}
     ];
     points.forEach(t=>{
       if(!t.enabled||ms<=0||ms>t.ms) return;
@@ -5776,9 +5772,7 @@ function checkFixedBossVoice(nowMs=Date.now()){
     const at=atDate.getTime(),ms=at-nowMs;
     [
       {key:"5m",ms:300000,text:"5분 전",fallback:settings.voice_alert_5m!==false},
-      {key:"3m",ms:180000,text:"3분 전",fallback:settings.voice_alert_3m!==false},
       {key:"1m",ms:60000,text:"1분 전",fallback:settings.voice_alert_1m!==false},
-      {key:"30s",ms:30000,text:"30초 전",fallback:settings.voice_alert_30s!==false},
     ].forEach(t=>{
       if(!t.fallback||ms<=0||ms>t.ms)return;
       const alertKey=user.id+"-"+rowIndex+"-"+scheduleDayIndex+"-"+at+"-"+t.key;
@@ -5964,7 +5958,7 @@ function installPersonalDayFilter(containerId, itemSelector, getDay){
 }
 
 function getFixedAlertTimingOptions(){
-  return [{key:"5m",label:"5분 전"},{key:"3m",label:"3분 전"},{key:"1m",label:"1분 전"},{key:"30s",label:"30초 전"},{key:"10s",label:"10초 전"},{key:"spawn",label:"출현"}];
+  return [{key:"5m",label:"5분 전"},{key:"1m",label:"1분 전"},{key:"spawn",label:"출현"}];
 }
 function renderFixedAlertTimingDetails(){ return ""; }
 
@@ -6079,9 +6073,7 @@ function ensurePersonalAlertUI(){
       <div id="personalVoiceOptions">
         <p>알림 시점</p>
         <label><input type="checkbox" id="myVoice5m"> 5분 전</label><br>
-        <label><input type="checkbox" id="myVoice3m"> 3분 전</label><br>
         <label><input type="checkbox" id="myVoice1m"> 1분 전</label><br>
-        <label><input type="checkbox" id="myVoice30s"> 30초 전</label><br>
         <label><input type="checkbox" id="myVoiceSpawn"> 출현</label>
 
 
@@ -6133,9 +6125,7 @@ function ensurePersonalAlertUI(){
       <div id="personalPushOptions" style="margin-top:10px">
         <p>필드보스 알림 시점</p>
         <label><input type="checkbox" id="myPush5m"> 5분 전</label><br>
-        <label><input type="checkbox" id="myPush3m"> 3분 전</label><br>
         <label><input type="checkbox" id="myPush1m"> 1분 전</label><br>
-        <label><input type="checkbox" id="myPush30s"> 30초 전</label><br>
         <label><input type="checkbox" id="myPushSpawn"> 출현</label>
         <p style="margin:8px 0 6px">푸시 받을 필드보스 선택</p>
         <div id="personalPushBossOptions" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px"></div>
@@ -6206,7 +6196,7 @@ function ensurePersonalAlertUI(){
       ids.forEach(id=>{const label=$(id)?.closest("label");if(label){label.style.cssText="margin:0;min-height:36px;padding:7px 8px";row.appendChild(label);}});
       return card;
     };
-    const voiceTimingCard=makeTimingCard("personalVoiceTimingCard","알림 시각 설정",["myVoice5m","myVoice3m","myVoice1m","myVoice30s","myVoiceSpawn"]);
+    const voiceTimingCard=makeTimingCard("personalVoiceTimingCard","알림 시각 설정",["myVoice5m","myVoice1m","myVoiceSpawn"]);
     voiceRow.insertAdjacentElement("afterend",voiceTimingCard);
     $("personalVoiceOptions").querySelector("p")?.remove();
     const voiceQuietCard=$("personalVoiceQuiet").closest("div");
@@ -6224,7 +6214,7 @@ function ensurePersonalAlertUI(){
     const pushRow=makeRow("personalPushCategoryButtons");
     addButtons(pushRow,[{id:"personalPushFieldPopup",label:"필드보스"},{id:"personalPushFixedPopup",label:"고정보스"},{id:"personalPushWeeklyPopup",label:"주간 룻권보스"}]);
     $("personalPushAllOptions").insertBefore(pushRow,$("personalPushAllOptions").firstChild);
-    const pushTimingCard=makeTimingCard("personalPushTimingCard","알림 시각 설정",["myPush5m","myPush3m","myPush1m","myPush30s","myPushSpawn"]);
+    const pushTimingCard=makeTimingCard("personalPushTimingCard","알림 시각 설정",["myPush5m","myPush1m","myPushSpawn"]);
     pushRow.insertAdjacentElement("afterend",pushTimingCard);
     $("personalPushOptions").querySelector("p")?.remove();
     const pf=makePopup("personalPushFieldPopup","필드보스 푸시 설정");
@@ -6400,9 +6390,7 @@ async function openPersonalAlertSettings(){
   }
   $("personalVoiceEnabled").checked = !!s.voice_enabled;
   $("myVoice5m").checked = s.voice_alert_5m !== false;
-  $("myVoice3m").checked = !!s.voice_alert_3m;
   $("myVoice1m").checked = !!s.voice_alert_1m;
-  $("myVoice30s").checked = !!s.voice_alert_30s;
   $("myVoiceSpawn").checked = !!s.voice_alert_spawn;
 
   $("personalVoiceQuiet").checked =
@@ -6420,9 +6408,7 @@ async function openPersonalAlertSettings(){
   const pushSettings = s.push_boss_settings || {};
   $("personalPushEnabled").checked = !!s.push_enabled;
   $("myPush5m").checked = s.push_alert_5m !== false;
-  $("myPush3m").checked = s.push_alert_3m !== false;
   $("myPush1m").checked = s.push_alert_1m !== false;
-  $("myPush30s").checked = s.push_alert_30s !== false;
   $("myPushSpawn").checked = s.push_alert_spawn !== false;
   $("personalWeeklyPushEnabled").checked = pushSettings.__weekly_enabled === true;
   $("personalPushQuiet").checked = !!s.push_quiet_hours_enabled;
@@ -7001,9 +6987,9 @@ async function savePersonalAlertSettings(){
 
     voice_enabled: $("personalVoiceEnabled").checked,
     voice_alert_5m: $("myVoice5m").checked,
-    voice_alert_3m: $("myVoice3m").checked,
+    voice_alert_3m: false,
     voice_alert_1m: $("myVoice1m").checked,
-    voice_alert_30s: $("myVoice30s").checked,
+    voice_alert_30s: false,
     voice_alert_10s: false,
     voice_alert_spawn: $("myVoiceSpawn").checked,
 
@@ -7016,9 +7002,9 @@ async function savePersonalAlertSettings(){
 
     push_enabled: $("personalPushEnabled").checked,
     push_alert_5m: $("myPush5m").checked,
-    push_alert_3m: $("myPush3m").checked,
+    push_alert_3m: false,
     push_alert_1m: $("myPush1m").checked,
-    push_alert_30s: $("myPush30s").checked,
+    push_alert_30s: false,
     push_alert_10s: false,
     push_alert_spawn: $("myPushSpawn").checked,
     push_boss_settings: (() => {
