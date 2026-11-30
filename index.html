@@ -7686,8 +7686,9 @@ async function setMemberStatus(memberId,status){
   const label = status==="banned" ? "영구 추방" : status==="active" ? "추방 해제" : "탈퇴 처리";
   if(!confirm(`${target.nickname || "해당 회원"} 회원을 ${label}할까요?`)) return;
   try{
-    const {error} = await db.rpc("admin_set_member_status",{p_user_id:memberId,p_status:status});
-    if(error) throw error;
+    const api=window.botamFirebaseAPI;
+    if(!api?.adminSetMemberStatus) throw new Error("Firebase 관리자 기능이 아직 준비되지 않았습니다.");
+    await api.adminSetMemberStatus(memberId,status);
     await loadMembers();
     renderOnline();
     renderAdminMembers();
