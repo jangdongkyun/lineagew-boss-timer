@@ -220,8 +220,22 @@ export async function saveMyAlertSettings(uid, settings) {
   await setDoc(doc(getDb(), "user_alert_settings", uid), { ...settings, user_id: uid, updated_at: new Date().toISOString() }, { merge: true });
 }
 export function watchMembers(callback, onError = console.error) {
-  getMembers().then(callback).catch(onError);
-  return () => {};
+  let stopped = false;
+  let timer = null;
+  const refresh = async () => {
+    try {
+      const rows = await getMembers();
+      if (!stopped) callback(rows);
+    } catch (error) {
+      if (!stopped) onError(error);
+    }
+  };
+  refresh();
+  timer = setInterval(refresh, 30000);
+  return () => {
+    stopped = true;
+    if (timer) clearInterval(timer);
+  };
 }
 export function watchPresence(callback, onError = console.error) {
   return onSnapshot(collection(getDb(), "presence"), snap => callback(snap.docs.map(d => ({ id: d.id, ...d.data() }))), onError);
