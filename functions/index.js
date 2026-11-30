@@ -33,6 +33,11 @@ async function requireActiveUser(uid) {
   }
   return { ref, data: snap.data() };
 }
+function timestampMillis(value) {
+  if (value && typeof value.toDate === "function") return value.toDate().getTime();
+  const parsed = new Date(value || 0).getTime();
+  return Number.isFinite(parsed) ? parsed : 0;
+}
 function historyDoc(tx, payload) {
   const ref = db.collection("cut_record_history").doc();
   tx.set(ref, {
@@ -75,8 +80,7 @@ exports.registerCut = onCall({ region: "asia-northeast3" }, async request => {
       .filter((d, i, all) => all.findIndex(x => x.id === d.id) === i);
     const rows = existingDocs.map(d => ({ ref: d.ref, data: d.data(), id: d.id }))
       .filter(x => !x.data.pending_delete_at)
-      .sort((a,b) => new Date(b.data.updated_at?.toDate?.() || b.data.cut_at?.toDate?.() || 0) -
-                      new Date(a.data.updated_at?.toDate?.() || a.data.cut_at?.toDate?.() || 0));
+      .sort((a,b) => timestampMillis(b.data.updated_at || b.data.cut_at) - timestampMillis(a.data.updated_at || a.data.cut_at));
     const record = {
       boss_id: bossId,
       server_id: serverId,
