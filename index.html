@@ -2612,17 +2612,15 @@ async function loadAdminPushSettings(){
     return;
   }
 
-  const {data,error} = await db
-    .from("user_alert_settings")
-    .select("*")
-    .eq("user_id",user.id)
-    .maybeSingle();
-
-  if(error){
+  let data=null;
+  try{
+    const api=window.botamFirebaseAPI;
+    if(!api?.getAlertSettings) throw new Error("Firebase 알림 설정 기능이 준비되지 않았습니다.");
+    data=await api.getAlertSettings(user.id);
+  }catch(error){
     console.error("관리자 푸시 설정 불러오기 실패:",error);
     return;
   }
-
   if(!data) return;
 
   $("adminPushEnabled").checked = !!data.push_enabled;
@@ -2774,9 +2772,10 @@ async function saveAdminVoiceSettings(){
       boss_settings:{...(myAlertSettings?.boss_settings||{})},updated_at:new Date().toISOString()};
     updated.boss_settings.__admin_field_voice_enabled=$("adminFieldVoiceEnabled").checked;
     updated.boss_settings.__admin_weekly_voice_enabled=$("adminWeeklyVoiceEnabled").checked;
-    const {data,error}=await db.from("user_alert_settings").upsert(updated,{onConflict:"user_id"}).select().single();
-    if(error) throw error;
-    myAlertSettings=data;$("adminVoiceMessage").textContent="관리자 음성 알림 설정을 저장했습니다.";
+    const api=window.botamFirebaseAPI;
+    if(!api?.saveMyAlertSettings) throw new Error("Firebase 알림 저장 기능이 준비되지 않았습니다.");
+    await api.saveMyAlertSettings(user.id,updated);
+    myAlertSettings=updated;$("adminVoiceMessage").textContent="관리자 음성 알림 설정을 저장했습니다.";
   }catch(e){console.error("관리자 음성 설정 저장 실패:",e);$("adminVoiceMessage").textContent="저장 실패: "+e.message;}
   finally{btn.disabled=false;}
 }
@@ -2819,18 +2818,10 @@ async function saveAdminPushSettings(){
   };
 
   try{
-    const {data,error} = await db
-      .from("user_alert_settings")
-      .upsert(updated,{onConflict:"user_id"})
-      .select()
-      .single();
-
-    if(error) throw error;
-
-    myAlertSettings = {
-      ...myAlertSettings,
-      ...data
-    };
+    const api=window.botamFirebaseAPI;
+    if(!api?.saveMyAlertSettings) throw new Error("Firebase 알림 저장 기능이 준비되지 않았습니다.");
+    await api.saveMyAlertSettings(user.id,updated);
+    myAlertSettings = { ...myAlertSettings, ...updated };
 
     $("adminPushMessage").textContent =
       "푸시 설정값을 저장했습니다. 주간 룻권 푸시는 서버에서 설정된 시각에 발송됩니다. 기기 알림 권한과 푸시 등록 상태를 확인해 주세요.";
