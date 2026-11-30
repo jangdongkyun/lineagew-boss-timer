@@ -48,8 +48,8 @@ export async function addCut({ bossId, serverId, cutAt }) {
 
 
 export async function cancelOwnCut({ recordId, serverId }) {
-  const { httpsCallable } = await import("https://www.gstatic.com/firebasejs/11.10.0/firebase-functions.js");
-  const fn = httpsCallable(getFunctions(), "cancelOwnCut");
+  const { getFunctions, httpsCallable } = await import("https://www.gstatic.com/firebasejs/11.10.0/firebase-functions.js");
+  const fn = httpsCallable(getFunctions(window.botamFirebase.app, "asia-northeast3"), "cancelOwnCut");
   const result = await fn({ recordId, serverId: Number(serverId) });
   return result.data;
 }
@@ -181,4 +181,45 @@ export function watchMembers(callback, onError = console.error) {
 }
 export function watchPresence(callback, onError = console.error) {
   return onSnapshot(collection(getDb(), "presence"), snap => callback(snap.docs.map(d => ({ id: d.id, ...d.data() }))), onError);
+}
+
+
+export function watchBosses(callback, onError = console.error) {
+  return onSnapshot(collection(getDb(), "bosses"), snap => {
+    const rows = snap.docs
+      .map(d => ({ id: d.id, ...d.data() }))
+      .filter(b => b.is_active == null || b.is_active === true)
+      .sort((a, b) => String(a.name || "").localeCompare(String(b.name || ""), "ko"));
+    callback(rows);
+  }, onError);
+}
+
+export function watchFixedBossSchedule(callback, onError = console.error) {
+  return onSnapshot(collection(getDb(), "fixed_boss_schedule"), snap => {
+    callback(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+  }, onError);
+}
+
+export function watchWeeklyLootSchedule(callback, onError = console.error) {
+  return onSnapshot(collection(getDb(), "weekly_loot_schedule"), snap => {
+    callback(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+  }, onError);
+}
+
+export function watchAlertSettings(uid, callback, onError = console.error) {
+  if (!uid) throw new Error("로그인이 필요합니다.");
+  return onSnapshot(doc(getDb(), "user_alert_settings", uid), snap => {
+    callback(snap.exists() ? { id: snap.id, ...snap.data() } : null);
+  }, onError);
+}
+
+export function watchServerHistory(serverId, callback, onError = console.error) {
+  if (![1, 2, 3].includes(Number(serverId))) throw new Error("잘못된 서버 번호입니다.");
+  const q = query(collection(getDb(), "cut_record_history"), where("server_id", "==", Number(serverId)));
+  return onSnapshot(q, snap => {
+    callback(sortByDateDesc(
+      snap.docs.map(d => ({ id: d.id, ...d.data() })),
+      "created_at"
+    ));
+  }, onError);
 }
