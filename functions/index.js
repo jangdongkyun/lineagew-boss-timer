@@ -193,7 +193,7 @@ async function enqueueSchedulePushOccurrence(data, occurrence) {
   if (at.getTime() <= Date.now() + 5000) return;
   await getFunctions().taskQueue("dispatchSchedulePush").enqueue(
     { ...data, occurrenceAt: occurrence.toISOString() },
-    { scheduleTime: at, dispatchDeadlineSeconds: 60 }
+    { scheduleDelaySeconds: Math.max(1, Math.ceil((at.getTime() - Date.now()) / 1000)), dispatchDeadlineSeconds: 60 }
   );
 }
 async function enqueueWeeklyLootPushes() {
