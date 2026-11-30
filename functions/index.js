@@ -363,3 +363,101 @@ exports.submitAccountRecovery = onCall({ region: "asia-northeast3" }, async requ
     message: "계정 복구 신청이 접수되었습니다. 관리자 확인 후 안내를 기다려 주세요."
   };
 });
+
+
+const crypto = require("crypto");
+function hashRecoveryToken(token) {
+  return crypto.createHash("sha256").update(String(token)).digest("hex");
+}
+
+// Admin approves/rejects a recovery request and issues a one-time 15-minute token.
+exports.adminReviewAccountRecovery = onCall({ region: "asia-northeast3" }, async request => {
+  if (!request.auth) throw new HttpsError("unauthenticated", "로그인이 필요합니다.");
+  await requireAdmin(request.auth.uid);
+  const requestId = String(request.data?.request_id || "");
+  const action = String(request.data?.action || "");
+  const matchedUserId = String(request.data?.matched_user_id || "");
+  const adminNote = String(request.data?.admin_note || "").slice(0, 300);
+  if (!requestId || !["approve", "reject"].includes(action)) {
+    throw new HttpsError("invalid-argument", "요청 또는 처리 유형이 올바르지 않습니다.");
+  }
+  const requestRef = db.collection("account_recovery_requests").doc(requestId);
+  const requestSnap = await requestRef.get();
+  if (!requestSnap.exists || requestSnap.data().status !== "pending_admin") {
+    throw new HttpsError("failed-precondition", "대기 중인 복구 요청을 찾을 수 없습니다.");
+  }
+  const data = requestSnap.data();
+  if (action === "reject") {
+    await requestRef.update({
+      status: "rejected", reviewed_by: request.auth.uid,
+      reviewed_at: new Date().toISOString(), admin_note: adminNote
+    });
+    return { success: true };
+  }
+  if (!matchedUserId) throw new HttpsError("invalid-argument", "본인 확인된 회원을 선택해 주세요.");
+  const profileRef = db.collection("profiles").doc(matchedUserId);
+  const profileSnap = await profileRef.get();
+  if (!profileSnap.exists) throw new HttpsError("not-found", "선택한 회원 프로필을 찾을 수 없습니다.");
+  const profile = profileSnap.data();
+  if (data.request_type === "password_reset") {
+    const requestedEmail = String(data.requested_email || data.email || "").trim().toLowerCase();
+    if (requestedEmail && String(profile.email || "").trim().toLowerCase() !== requestedEmail) {
+      throw new HttpsError("failed-precondition", "신청 이메일과 선택한 회원의 이메일이 일치하지 않습니다.");
+    }
+  } else if (data.request_type === "email_recovery") {
+    const requestedNickname = String(data.requested_nickname || data.nickname || "").trim();
+    if (requestedNickname && String(profile.nickname || "").trim() !== requestedNickname) {
+      throw new HttpsError("failed-precondition", "신청 닉네임과 선택한 회원의 닉네임이 일치하지 않습니다.");
+    }
+  } else {
+    throw new HttpsError("failed-precondition", "지원하지 않는 복구 유형입니다.");
+  }
+  const token = crypto.randomBytes(24).toString("hex");
+  const expiresAt = new Date(Date.now() + 15 * 60 * 1000).toISOString();
+  await requestRef.update({
+    status: "approved", matched_user_id: matchedUserId,
+    recovery_token_hash: hashRecoveryToken(token),
+    recovery_token_expires_at: expiresAt,
+    reviewed_by: request.auth.uid, reviewed_at: new Date().toISOString(),
+    admin_note: adminNote
+  });
+  return { success: true, recovery_token: token, expires_at: expiresAt };
+});
+
+// Redeem a one-time token without requiring an existing login session.
+exports.completeAccountRecovery = onCall({ region: "asia-northeast3" }, async request => {
+  const token = String(request.data?.token || "").trim();
+  const newEmail = String(request.data?.new_email || "").trim().toLowerCase();
+  const newPassword = String(request.data?.new_password || "");
+  if (!/^[a-f0-9]{48}$/i.test(token)) throw new HttpsError("invalid-argument", "복구 토큰이 올바르지 않습니다.");
+  const tokenHash = hashRecoveryToken(token);
+  const matches = await db.collection("account_recovery_requests")
+    .where("recovery_token_hash", "==", tokenHash).limit(1).get();
+  if (matches.empty) throw new HttpsError("permission-denied", "복구 토큰이 유효하지 않거나 이미 사용되었습니다.");
+  const ref = matches.docs[0].ref;
+  const data = matches.docs[0].data();
+  if (data.status !== "approved" || !data.matched_user_id ||
+      !data.recovery_token_expires_at || new Date(data.recovery_token_expires_at).getTime() < Date.now()) {
+    throw new HttpsError("deadline-exceeded", "복구 토큰이 만료되었거나 사용할 수 없습니다.");
+  }
+  const userId = String(data.matched_user_id);
+  if (data.request_type === "email_recovery") {
+    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(newEmail)) {
+      throw new HttpsError("invalid-argument", "새 이메일 주소를 올바르게 입력해 주세요.");
+    }
+    await getAuth().updateUser(userId, { email: newEmail, emailVerified: false });
+    await db.collection("profiles").doc(userId).update({ email: newEmail, updated_at: new Date().toISOString() });
+  } else if (data.request_type === "password_reset") {
+    if (newPassword.length < 8 || newPassword.length > 72) {
+      throw new HttpsError("invalid-argument", "새 비밀번호는 8~72자로 입력해 주세요.");
+    }
+    await getAuth().updateUser(userId, { password: newPassword });
+  } else {
+    throw new HttpsError("failed-precondition", "지원하지 않는 복구 유형입니다.");
+  }
+  await ref.update({
+    status: "completed", completed_at: new Date().toISOString(),
+    recovery_token_hash: null, recovery_token_expires_at: null
+  });
+  return { success: true, message: "계정 복구가 완료되었습니다. 변경된 계정 정보로 로그인해 주세요." };
+});
