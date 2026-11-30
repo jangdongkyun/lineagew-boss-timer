@@ -7,7 +7,7 @@ import cv2, mss, numpy as np, pytesseract, requests
 
 APP_DIR=Path(__file__).resolve().parent
 CONFIG_PATH=APP_DIR/"config.json"
-BRIDGE_URL="https://jswekbrsjkylrwhgvvre.supabase.co/functions/v1/game-chat-bridge"
+BRIDGE_URL="https://asia-northeast3-lineagew-boss-timer-seoul.cloudfunctions.net/gameChatIngest"
 DEFAULT={"tesseract_path":r"C:\Program Files\Tesseract-OCR\tesseract.exe","device_token":"","server_id":1,"region":None,"poll_seconds":1.2,"auto_send":False}
 COMMAND_RE=re.compile(r"^(컷|취소)\s+(.+?)\s+([0-2]?\d):([0-5]\d)$")
 
