@@ -637,10 +637,11 @@ exports.completeAccountRecovery = onCall({ region: "asia-northeast3" }, async re
   const userId = String(data.matched_user_id);
   try {
     if (data.request_type === "email_recovery") {
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(newEmail)) {
-        throw new HttpsError("invalid-argument", "새 이메일 주소를 올바르게 입력해 주세요.");
+      const approvedEmail = String(data.new_email || "").trim().toLowerCase();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(newEmail) || !approvedEmail || newEmail !== approvedEmail) {
+        throw new HttpsError("permission-denied", "관리자가 승인한 이메일 주소와 일치하지 않습니다. 다시 신청해 주세요.");
       }
-      await getAuth().updateUser(userId, { email: newEmail, emailVerified: false });
+      await getAuth().updateUser(userId, { email: approvedEmail, emailVerified: false });
       await db.collection("profiles").doc(userId).update({ email: newEmail, updated_at: new Date().toISOString() });
     } else if (data.request_type === "password_reset") {
       if (newPassword.length < 8 || newPassword.length > 72) {
