@@ -5322,31 +5322,15 @@ async function updatePresence(){
   const now = new Date().toISOString();
 
   try{
-    const {data,error} = await db.from("presence")
-      .select("user_id")
-      .eq("user_id",user.id)
-      .maybeSingle();
+    // 접속 상태 확인 SELECT 후 UPDATE/INSERT 하던 2회 요청을
+    // user_id 기준 UPSERT 1회로 통합합니다.
+    const {error} = await db.from("presence").upsert({
+      user_id:user.id,
+      last_seen:now,
+      server_id:currentServerId
+    },{onConflict:"user_id"});
 
     if(error) throw error;
-
-    if(data){
-      const result = await db.from("presence")
-        .update({
-          last_seen:now,
-          server_id:currentServerId
-        })
-        .eq("user_id",user.id);
-
-      if(result.error) throw result.error;
-    }else{
-      const result = await db.from("presence").insert({
-        user_id:user.id,
-        last_seen:now,
-        server_id:currentServerId
-      });
-
-      if(result.error) throw result.error;
-    }
 
     lastPresenceUpdate = Date.now();
 
@@ -10143,12 +10127,27 @@ setInterval(async()=>{
   }
 },60000);
 
-/* 온라인 상태는 1분마다 다시 확인 */
+/* 온라인 상태는 1분마다 presence만 갱신합니다.
+   회원 프로필은 실시간 구독으로 반영하고, 5분마다 안전 갱신합니다. */
 setInterval(async()=>{
   if(!user) return;
-  await Promise.all([loadPresence(),loadMembers()]);
-  renderOnline();
+  try{
+    await loadPresence();
+    renderOnline();
+  }catch(error){
+    console.warn("온라인 상태 갱신 실패:",error);
+  }
 },60000);
+
+setInterval(async()=>{
+  if(!user) return;
+  try{
+    await loadMembers();
+    renderOnline();
+  }catch(error){
+    console.warn("회원 목록 안전 갱신 실패:",error);
+  }
+},300000);
 
 /* 인증 상태 복구 */
 db.auth.getSession().then(async({data,error})=>{
