@@ -1,6 +1,5 @@
 // Firebase Authentication adapter for the staged migration.
-// This module is intentionally not wired into index.html until profile creation,
-// account recovery, and every existing Supabase workflow have Firebase equivalents.
+// Firebase-only email/password authentication for the standalone migration app.
 import {
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
