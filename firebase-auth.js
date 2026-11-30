@@ -3,16 +3,40 @@
 // account recovery, and every existing Supabase workflow have Firebase equivalents.
 import {
   signInWithEmailAndPassword,
+  createUserWithEmailAndPassword,
   signOut,
   onAuthStateChanged,
   updatePassword
 } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
 import { getProfile } from "./firebase-data.js";
+import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-functions.js";
 
 function getAuth() {
   const auth = window.botamFirebase?.auth;
   if (!auth) throw new Error("Firebase 인증이 아직 초기화되지 않았습니다.");
   return auth;
+}
+
+export async function firebaseSignUp(email, password, nickname) {
+  const normalizedEmail = String(email || "").trim().toLowerCase();
+  const cleanNickname = String(nickname || "").trim();
+  if (!normalizedEmail || !password || String(password).length < 6 || !cleanNickname) {
+    throw new Error("이메일, 6자 이상 비밀번호, 닉네임을 확인해 주세요.");
+  }
+  const credential = await createUserWithEmailAndPassword(getAuth(), normalizedEmail, password);
+  try {
+    const createProfile = httpsCallable(
+      getFunctions(window.botamFirebase.app, "asia-northeast3"),
+      "createMemberProfile"
+    );
+    await createProfile({ nickname: cleanNickname });
+    await signOut(getAuth());
+    return { email: normalizedEmail, status: "pending" };
+  } catch (error) {
+    // Avoid leaving an Auth-only account if profile creation fails.
+    try { await (await import("https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js")).deleteUser(credential.user); } catch (_) {}
+    throw error;
+  }
 }
 
 export async function firebaseSignIn(email, password) {
