@@ -11226,12 +11226,13 @@ let weeklyLootSelectedDay = 3;
 function weeklyLootEscape(v){ return escapeHtml(v); }
 
 async function weeklyLootLoad(){
-  const {data,error} = await db.from("weekly_loot_schedule")
-    .select("id,day_of_week,boss_name,spawn_time,sort_order")
-    .order("day_of_week",{ascending:true}).order("sort_order",{ascending:true});
-  if(error) throw error;
-  weeklyLootRows = (data || []).map(r=>({...r,spawn_time:String(r.spawn_time||"").slice(0,5)}));
-  weeklyLootOriginalRows = JSON.parse(JSON.stringify(weeklyLootRows));
+  const api=window.botamFirebaseAPI;
+  if(!api?.getWeeklyLootSchedule) throw new Error("Firebase 주간 룻권 시간표 기능이 아직 준비되지 않았습니다.");
+  const rows=await api.getWeeklyLootSchedule();
+  weeklyLootRows=(rows||[])
+    .sort((a,b)=>Number(a.day_of_week)-Number(b.day_of_week)||Number(a.sort_order)-Number(b.sort_order))
+    .map(r=>({...r,spawn_time:String(r.spawn_time||"").slice(0,5)}));
+  weeklyLootOriginalRows=JSON.parse(JSON.stringify(weeklyLootRows));
   weeklyLootRender();
 }
 
