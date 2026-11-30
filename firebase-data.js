@@ -193,6 +193,7 @@ export async function saveMyProfile(uid, changes) {
   if (!uid || uid !== window.botamFirebase?.auth?.currentUser?.uid) throw new Error("본인 프로필만 수정할 수 있습니다.");
   const allowed = {};
   if (Object.hasOwn(changes, "nickname")) allowed.nickname = String(changes.nickname).trim();
+  if (Object.hasOwn(changes, "character_class")) allowed.character_class = changes.character_class || null;
   if (Object.hasOwn(changes, "updated_at")) allowed.updated_at = changes.updated_at;
   await updateDoc(doc(getDb(), "profiles", uid), allowed);
 }
