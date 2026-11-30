@@ -10135,20 +10135,20 @@ setInterval(()=>{
   }
 },1000);
 
-/* 접속 상태는 30초마다 갱신 */
+/* 접속 상태는 1분마다 갱신 */
 setInterval(async()=>{
   if(!user) return;
-  if(Date.now()-lastPresenceUpdate>=25000){
+  if(Date.now()-lastPresenceUpdate>=60000){
     await updatePresence();
   }
-},10000);
+},60000);
 
-/* 온라인 상태 다시 확인 */
+/* 온라인 상태는 1분마다 다시 확인 */
 setInterval(async()=>{
   if(!user) return;
   await Promise.all([loadPresence(),loadMembers()]);
   renderOnline();
-},30000);
+},60000);
 
 /* 인증 상태 복구 */
 db.auth.getSession().then(async({data,error})=>{
