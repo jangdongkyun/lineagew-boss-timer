@@ -223,3 +223,33 @@ export function watchServerHistory(serverId, callback, onError = console.error) 
     ));
   }, onError);
 }
+
+
+export async function saveMyPresence(uid, presence) {
+  if (!uid || uid !== window.botamFirebase?.auth?.currentUser?.uid) {
+    throw new Error("본인 접속 정보만 수정할 수 있습니다.");
+  }
+  const allowed = {
+    user_id: uid,
+    nickname: String(presence?.nickname || "").slice(0, 24),
+    server_id: Number(presence?.server_id || 1),
+    last_seen_at: new Date().toISOString()
+  };
+  if (![1, 2, 3].includes(allowed.server_id)) throw new Error("잘못된 서버 번호입니다.");
+  await setDoc(doc(getDb(), "presence", uid), allowed, { merge: true });
+}
+
+export function watchParticipationSummary(callback, onError = console.error) {
+  return onSnapshot(collection(getDb(), "monthly_participation_summary"), snap => {
+    callback(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+  }, onError);
+}
+
+export function watchMemberActivity(callback, onError = console.error) {
+  return onSnapshot(collection(getDb(), "member_activity_log"), snap => {
+    callback(sortByDateDesc(
+      snap.docs.map(d => ({ id: d.id, ...d.data() })),
+      "created_at"
+    ));
+  }, onError);
+}
