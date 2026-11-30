@@ -8998,8 +8998,7 @@ function stopKobot(){
 
 
 async function enterApp(currentUser){
-  user = currentUser;
-  if(user && !user.id) user.id = user.uid;
+  user = currentUser ? {...currentUser,id:currentUser.uid||currentUser.id} : null;
   loadVoiceMasterState();
   kobotLoadReplyMode();
 
