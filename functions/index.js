@@ -621,3 +621,67 @@ exports.adminSetBossActive = onCall({ region: "asia-northeast3" }, async request
   await ref.update({ is_active: request.data?.isActive === true, updated_at: new Date().toISOString() });
   return { success: true };
 });
+
+
+function normalizeGameNickname(value) {
+  return String(value || "").normalize("NFKC").trim().replace(/\\s+/gu, "").toLocaleLowerCase("ko-KR");
+}
+
+exports.registerGameChatDevice = onCall({ region: "asia-northeast3" }, async request => {
+  if (!request.auth) throw new HttpsError("unauthenticated", "로그인이 필요합니다.");
+  const uid = request.auth.uid;
+  const { data: profile } = await requireActiveUser(uid);
+  const membership = await db.collection("member_access").doc(uid).get();
+  if (!membership.exists || membership.data().status !== "approved") {
+    throw new HttpsError("permission-denied", "승인된 혈맹원 계정만 기기를 등록할 수 있습니다.");
+  }
+  const platform = String(request.data?.platform || "");
+  if (!["android", "windows"].includes(platform)) throw new HttpsError("invalid-argument", "지원하지 않는 기기 종류입니다.");
+  const serverId = requireServerId(request.data?.server_id ?? profile.last_server_id ?? 1);
+  const deviceName = String(request.data?.device_name || platform).trim().slice(0, 80);
+  const token = crypto.randomBytes(32).toString("hex");
+  const tokenHash = crypto.createHash("sha256").update(token).digest("hex");
+  const ref = db.collection("chat_capture_devices").doc();
+  const now = new Date().toISOString();
+  await ref.set({ owner_user_id: uid, platform, device_name: deviceName, server_id: serverId,
+    token_hash: tokenHash, enabled: true, created_at: now, last_seen_at: null });
+  return { ok: true, device: { id: ref.id, platform, device_name: deviceName, server_id: serverId, created_at: now }, device_token: token };
+});
+
+exports.saveGameChatNicknameMapping = onCall({ region: "asia-northeast3" }, async request => {
+  if (!request.auth) throw new HttpsError("unauthenticated", "로그인이 필요합니다.");
+  const uid = request.auth.uid;
+  await requireActiveUser(uid);
+  const serverId = requireServerId(request.data?.server_id);
+  const nickname = String(request.data?.game_nickname || "").trim().slice(0, 60);
+  const normalized = normalizeGameNickname(nickname);
+  if (!nickname || !normalized) throw new HttpsError("invalid-argument", "게임 닉네임을 입력해 주세요.");
+  const ref = db.collection("game_chat_member_mappings").doc(serverId + "_" + Buffer.from(normalized).toString("base64url"));
+  const now = new Date().toISOString();
+  await db.runTransaction(async tx => {
+    const snap = await tx.get(ref);
+    if (snap.exists && snap.data().user_id !== uid) throw new HttpsError("already-exists", "이미 다른 회원이 사용 중인 게임 닉네임입니다.");
+    tx.set(ref, { server_id: serverId, game_nickname: nickname, normalized_game_nickname: normalized,
+      user_id: uid, created_at: snap.exists ? (snap.data().created_at || now) : now, updated_at: now });
+  });
+  return { ok: true };
+});
+
+exports.getGameChatBridgeData = onCall({ region: "asia-northeast3" }, async request => {
+  if (!request.auth) throw new HttpsError("unauthenticated", "로그인이 필요합니다.");
+  const uid = request.auth.uid;
+  await requireActiveUser(uid);
+  const serverId = requireServerId(request.data?.server_id);
+  const [mappingSnap, deviceSnap, logSnap] = await Promise.all([
+    db.collection("game_chat_member_mappings").where("user_id", "==", uid).where("server_id", "==", serverId).get(),
+    db.collection("chat_capture_devices").where("owner_user_id", "==", uid).get(),
+    db.collection("game_chat_command_logs").where("owner_user_id", "==", uid).get()
+  ]);
+  const devices = deviceSnap.docs.map(d => { const x=d.data(); return { id:d.id, platform:x.platform, device_name:x.device_name,
+    server_id:x.server_id, enabled:x.enabled !== false, last_seen_at:x.last_seen_at || null, created_at:x.created_at || null }; })
+    .sort((a,b)=>String(b.created_at||"").localeCompare(String(a.created_at||"")));
+  const logs = logSnap.docs.map(d => { const x=d.data(); return { id:d.id, game_nickname:x.game_nickname, action:x.action,
+    cut_at:x.cut_at, raw_message:x.raw_message, status:x.status, result_detail:x.result_detail, created_at:x.created_at }; })
+    .sort((a,b)=>String(b.created_at||"").localeCompare(String(a.created_at||""))).slice(0,10);
+  return { mappings:mappingSnap.docs.map(d=>({id:d.id,...d.data()})), devices, logs };
+});
