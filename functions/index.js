@@ -444,8 +444,9 @@ exports.createMemberProfile = onCall({ region: "asia-northeast3" }, async reques
 // Accept account recovery requests without exposing account existence to the requester.
 exports.submitAccountRecovery = onCall({ region: "asia-northeast3" }, async request => {
   const type = String(request.data?.request_type || "");
-  const email = String(request.data?.email || "").trim().toLowerCase();
-  const nickname = String(request.data?.nickname || "").trim();
+  // Accept the field names used by the current main-page recovery forms.
+  const email = String(request.data?.email || request.data?.requested_email || "").trim().toLowerCase();
+  const nickname = String(request.data?.nickname || request.data?.requested_nickname || "").trim();
   const newEmail = String(request.data?.new_email || "").trim().toLowerCase();
   const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
   if (type === "password_reset") {
