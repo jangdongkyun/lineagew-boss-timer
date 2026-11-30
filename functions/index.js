@@ -12,6 +12,19 @@ function requireServerId(value) {
   if (![1, 2, 3].includes(n)) throw new HttpsError("invalid-argument", "서버 번호가 올바르지 않습니다.");
   return n;
 }
+exports.getPublicMembers = onCall({ region: "asia-northeast3" }, async request => {
+  if (!request.auth) throw new HttpsError("unauthenticated", "로그인이 필요합니다.");
+  await requireActiveUser(request.auth.uid);
+  const snap = await db.collection("profiles").get();
+  const publicFields = ["nickname", "role", "account_status", "created_at", "last_server_id", "character_class", "class_name"];
+  return snap.docs.map(d => {
+    const data = d.data();
+    const safe = { id: d.id };
+    for (const key of publicFields) if (data[key] !== undefined) safe[key] = data[key];
+    return safe;
+  }).sort((a,b)=>String(a.created_at||"").localeCompare(String(b.created_at||"")));
+});
+
 async function requireActiveUser(uid) {
   const ref = db.collection("profiles").doc(uid);
   const snap = await ref.get();
