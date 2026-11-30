@@ -303,3 +303,9 @@ export const adminSaveBoss = payload =>
   callAdminFunction("adminSaveBoss", payload);
 export const adminSetBossActive = (bossId, isActive) =>
   callAdminFunction("adminSetBossActive", { bossId, isActive });
+
+
+export const registerGameChatDevice = payload => callAdminFunction("registerGameChatDevice", payload);
+export const saveGameChatNicknameMapping = payload => callAdminFunction("saveGameChatNicknameMapping", payload);
+export const getGameChatBridgeData = serverId => callAdminFunction("getGameChatBridgeData", { server_id: Number(serverId) });
+
