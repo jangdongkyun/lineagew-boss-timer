@@ -8372,32 +8372,14 @@ async function kobotRollbackLastCut(boss){
       throw new Error("이전 컷 기록이 없어 시간을 되돌릴 수 없어요.");
     }
 
-    // 방금 등록된 최신 기록은 10분 삭제 대기로 보내고,
-    // 직전 기록은 다시 활성화해 타이머가 이전 시간부터 계산되게 합니다.
-    const deleteAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
-
-    const {error:latestError} = await db
-      .from("cut_records")
-      .update({pending_delete_at:deleteAt})
-      .eq("id",latest.id)
-      .eq("server_id",currentServerId);
-
-    if(latestError) throw latestError;
-
-    const {error:previousError} = await db
-      .from("cut_records")
-      .update({pending_delete_at:null})
-      .eq("id",previous.id)
-      .eq("server_id",currentServerId);
-
-    if(previousError){
-      // 이전 기록 복구에 실패하면 최신 기록의 삭제 대기도 원상 복구합니다.
-      await db.from("cut_records")
-        .update({pending_delete_at:latest.pending_delete_at || null})
-        .eq("id",latest.id)
-        .eq("server_id",currentServerId);
-      throw previousError;
-    }
+    // Firebase 서버 함수에서 최신 기록을 삭제 대기로 보내고 이전 기록을 복구합니다.
+    const api=window.botamFirebaseAPI;
+    if(!api?.rollbackCut) throw new Error("Firebase 컷 복구 기능이 준비되지 않았습니다.");
+    await api.rollbackCut({
+      bossId: boss.id,
+      serverId: currentServerId,
+      selectedRecordId: latest.id
+    });
 
     await loadCuts();
     renderAll();
