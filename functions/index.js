@@ -281,3 +281,47 @@ exports.adminSetMemberAccessStatus = onCall({ region: "asia-northeast3" }, async
   }
   return { ok: true };
 });
+
+
+// Create the initial Firestore records after Firebase email/password sign-up.
+exports.createMemberProfile = onCall({ region: "asia-northeast3" }, async request => {
+  if (!request.auth) throw new HttpsError("unauthenticated", "회원가입 인증이 필요합니다.");
+  const uid = request.auth.uid;
+  const email = String(request.auth.token.email || "").trim().toLowerCase();
+  const nickname = String(request.data?.nickname || "").trim();
+  if (!email || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) {
+    throw new HttpsError("invalid-argument", "이메일 주소를 확인할 수 없습니다.");
+  }
+  if (nickname.length < 1 || nickname.length > 24) {
+    throw new HttpsError("invalid-argument", "닉네임은 1~24자로 입력해 주세요.");
+  }
+  const profileRef = db.collection("profiles").doc(uid);
+  const accessRef = db.collection("member_access").doc(uid);
+  await db.runTransaction(async tx => {
+    const [profileSnap, accessSnap] = await Promise.all([tx.get(profileRef), tx.get(accessRef)]);
+    if (profileSnap.exists || accessSnap.exists) {
+      throw new HttpsError("already-exists", "이미 회원 정보가 등록되어 있습니다.");
+    }
+    const now = new Date().toISOString();
+    tx.create(profileRef, {
+      id: uid,
+      email,
+      nickname,
+      role: "member",
+      account_status: "pending",
+      last_server_id: 1,
+      created_at: now,
+      updated_at: now
+    });
+    tx.create(accessRef, {
+      user_id: uid,
+      email,
+      nickname,
+      status: "pending",
+      requested_at: now,
+      created_at: now
+    });
+  });
+  try { await getAuth().updateUser(uid, { disabled: true }); } catch (e) {}
+  return { ok: true, status: "pending" };
+});
