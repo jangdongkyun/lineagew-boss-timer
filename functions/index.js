@@ -90,6 +90,56 @@ exports.registerCut = onCall({ region: "asia-northeast3" }, async request => {
 });
 
 
+exports.updateCutTime = onCall({ region: "asia-northeast3" }, async request => {
+  if (!request.auth) throw new HttpsError("unauthenticated", "로그인이 필요합니다.");
+  const uid = request.auth.uid;
+  await requireActiveUser(uid);
+  const recordId = String(request.data?.recordId || "");
+  const serverId = requireServerId(request.data?.serverId);
+  const cutAt = new Date(request.data?.cutAt);
+  if (!recordId || !Number.isFinite(cutAt.getTime())) {
+    throw new HttpsError("invalid-argument", "수정할 기록 또는 컷 시각이 올바르지 않습니다.");
+  }
+  const recordRef = db.collection("cut_records").doc(recordId);
+  await db.runTransaction(async tx => {
+    const snap = await tx.get(recordRef);
+    if (!snap.exists) throw new HttpsError("not-found", "수정할 컷 기록이 없습니다.");
+    const old = snap.data();
+    if (Number(old.server_id) !== serverId) {
+      throw new HttpsError("permission-denied", "선택한 서버의 기록이 아닙니다.");
+    }
+    const bossId = String(old.boss_id);
+    const recordsRef = db.collection("cut_records");
+    const [stringSnap, numericSnap] = await Promise.all([
+      tx.get(recordsRef.where("boss_id", "==", bossId).where("server_id", "==", serverId)),
+      Number.isFinite(Number(bossId))
+        ? tx.get(recordsRef.where("boss_id", "==", Number(bossId)).where("server_id", "==", serverId))
+        : Promise.resolve(null)
+    ]);
+    const now = new Date().toISOString();
+    const updates = { cut_at: cutAt.toISOString(), updated_at: now, updated_by: uid, pending_delete_at: null };
+    tx.update(recordRef, updates);
+    historyDoc(tx, {
+      server_id: serverId, action: "UPDATE", record_id: recordId,
+      old_data: old, new_data: { ...old, ...updates }, changed_by: uid
+    });
+    const docs = [...stringSnap.docs, ...(numericSnap ? numericSnap.docs : [])]
+      .filter((d, i, all) => all.findIndex(x => x.id === d.id) === i);
+    for (const row of docs) {
+      if (row.id !== recordId && row.data().pending_delete_at) {
+        tx.update(row.ref, { pending_delete_at: null, updated_at: now, updated_by: uid });
+        historyDoc(tx, {
+          server_id: serverId, action: "UPDATE", record_id: row.id,
+          old_data: row.data(),
+          new_data: { ...row.data(), pending_delete_at: null, updated_at: now, updated_by: uid },
+          changed_by: uid
+        });
+      }
+    }
+  });
+  return { ok: true };
+});
+
 exports.cancelOwnCut = onCall({ region: "asia-northeast3" }, async request => {
   if (!request.auth) throw new HttpsError("unauthenticated", "로그인이 필요합니다.");
   const uid = request.auth.uid;
