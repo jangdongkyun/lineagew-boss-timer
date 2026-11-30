@@ -8,13 +8,13 @@ const apiMatch = bridge.match(/const\s+api\s*=\s*\{([\s\S]*?)\n\};/);
 if (!importMatch || !apiMatch) throw new Error("Firebase data import/API block not found");
 
 const imported = new Set(importMatch[1].split(",").map(x => x.trim()).filter(Boolean));
-const used = new Set([...html.matchAll(/(?:api|window\.botamFirebaseAPI)\.([A-Za-z_$][\w$]*)/g)].map(m => m[1]));
+const exposed = new Set();
 for (const item of apiMatch[1].split(",")) {
-  const key = item.trim().match(/^([A-Za-z_$][\\w$]*)/);
+  const key = item.trim().match(/^([A-Za-z_$][\w$]*)/);
   if (key) exposed.add(key[1]);
 }
 
-const used = new Set([...html.matchAll(/(?:api|window\\.botamFirebaseAPI)\\.([A-Za-z_$][\\w$]*)/g)].map(m => m[1]));
+const used = new Set([...html.matchAll(/(?:api|window\.botamFirebaseAPI)\.([A-Za-z_$][\w$]*)/g)].map(m => m[1]));
 const missing = [...used].filter(name => !exposed.has(name));
 const unimported = [...exposed].filter(name => !["signIn","signUp","signOut","watchAuth","changePassword","submitAccountRecovery","reviewAccountRecovery","completeAccountRecovery"].includes(name) && !imported.has(name));
 if (missing.length || unimported.length) {
