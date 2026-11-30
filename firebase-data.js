@@ -280,16 +280,48 @@ export const adminSaveFixedBossSchedule = async rows => {
   return { success: true, count: cleanRows.length };
 };
 
-export const adminSetMemberStatus = (userId, status) =>
-  callAdminFunction("adminSetMemberStatus", { userId, status });
+// Member administration runs directly against Firestore; rules enforce admin privileges.
+export const adminSetMemberStatus = async (userId, status) => {
+  await requireAdminClient();
+  const id = String(userId || "");
+  if (!id || !["active", "banned", "withdrawn"].includes(status)) {
+    throw new Error("회원 상태 값이 올바르지 않습니다.");
+  }
+  const ref = doc(getDb(), "profiles", id);
+  const snap = await getDoc(ref);
+  if (!snap.exists()) throw new Error("회원을 찾을 수 없습니다.");
+  await updateDoc(ref, { account_status: status, updated_at: new Date().toISOString() });
+  return { success: true };
+};
 
-export const adminSetMemberAccessStatus = (userId, status) =>
-  callAdminFunction("adminSetMemberAccessStatus", { userId, status });
+export const adminSetMemberAccessStatus = async (userId, status) => {
+  await requireAdminClient();
+  const id = String(userId || "");
+  if (!id || !["approved", "rejected"].includes(status)) {
+    throw new Error("가입 승인 상태가 올바르지 않습니다.");
+  }
+  const db = getDb(), profileRef = doc(db, "profiles", id), accessRef = doc(db, "member_access", id);
+  const [profileSnap, accessSnap] = await Promise.all([getDoc(profileRef), getDoc(accessRef)]);
+  if (!profileSnap.exists() || !accessSnap.exists() || accessSnap.data().status !== "pending") {
+    throw new Error("승인 대기 중인 가입 신청을 찾을 수 없습니다.");
+  }
+  const batch = writeBatch(db), now = new Date().toISOString();
+  batch.update(profileRef, { account_status: status === "approved" ? "active" : "banned", updated_at: now });
+  batch.update(accessRef, { status, reviewed_at: now, reviewed_by: window.botamFirebase.auth.currentUser.uid });
+  await batch.commit();
+  return { success: true, status };
+};
 
 
 // Read helpers for the existing main and mini screens.
 export async function getMembers() {
-  return callAdminFunction("getPublicMembers", {});
+  await requireAdminClient();
+  const snap = await getDocs(collection(getDb(), "profiles"));
+  return snap.docs.map(d => {
+    const data = d.data();
+    return { id: d.id, nickname: data.nickname || "", role: data.role || "member",
+      account_status: data.account_status || "active", created_at: data.created_at || null };
+  });
 }
 export async function getPresence() {
   const snap = await getDocs(collection(getDb(), "presence"));
