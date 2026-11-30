@@ -243,7 +243,7 @@ export const adminSaveWeeklyLootSchedule = async rows => {
     const day = Number(row?.day_of_week), time = String(row?.spawn_time || "");
     const name = String(row?.boss_name || "").trim();
     if (!Number.isInteger(day) || day < 0 || day > 6 || !name ||
-        !/^(([01]\\d|2[0-3]):[0-5]\\d|24:00)$/.test(time)) {
+        !/^(([01]\d|2[0-3]):[0-5]\d|24:00)$/.test(time)) {
       throw new Error("요일, 보스 이름 또는 출현 시각이 올바르지 않습니다.");
     }
     return { day_of_week: day, boss_name: name.slice(0, 80), spawn_time: time,
@@ -262,7 +262,7 @@ export const adminSaveFixedBossSchedule = async rows => {
   if (!Array.isArray(rows) || rows.length > 200) throw new Error("고정보스 시간표 항목이 올바르지 않습니다.");
   const cleanRows = rows.map(row => {
     const time = String(row?.time || "").trim();
-    if (!/^(([01]\\d|2[0-3]):[0-5]\\d|24:00)$/.test(time)) throw new Error("고정보스 출현 시각이 올바르지 않습니다.");
+    if (!/^(([01]\d|2[0-3]):[0-5]\d|24:00)$/.test(time)) throw new Error("고정보스 출현 시각이 올바르지 않습니다.");
     return {
       time,
       days: Array.from({ length: 7 }, (_, i) => String(row?.days?.[i] || "").slice(0, 2000)),
