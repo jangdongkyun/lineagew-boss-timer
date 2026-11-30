@@ -28,7 +28,7 @@ self.addEventListener("push", event => {
     icon: iconUrl,
     badge: iconUrl,
     data: {
-      url: payload.url || "https://jangdongkyun.github.io/lineagew-boss-timer/"
+      url: payload.url || new URL("./", self.registration.scope).href
     }
   };
 
@@ -42,7 +42,7 @@ self.addEventListener("notificationclick", event => {
   event.notification.close();
 
   const targetUrl = event.notification.data?.url ||
-    "https://jangdongkyun.github.io/lineagew-boss-timer/";
+    new URL("./", self.registration.scope).href;
 
   event.waitUntil((async () => {
     const windows = await clients.matchAll({
