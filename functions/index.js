@@ -1,6 +1,7 @@
 const { onCall, HttpsError } = require("firebase-functions/v2/https");
 const { initializeApp } = require("firebase-admin/app");
 const { getFirestore } = require("firebase-admin/firestore");
+const { getAuth } = require("firebase-admin/auth");
 
 initializeApp();
 const db = getFirestore();
@@ -106,4 +107,127 @@ exports.rollbackCut = onCall({ region: "asia-northeast3" }, async request => {
     });
   });
   return { ok: true };
+});
+
+
+// Shared administrator authorization for all privileged operations.
+async function requireAdmin(uid) {
+  const result = await requireActiveUser(uid);
+  if (result.data.role !== "admin") {
+    throw new HttpsError("permission-denied", "관리자만 사용할 수 있습니다.");
+  }
+  return result;
+}
+function validMultiplier(value) {
+  const n = Number(value);
+  if (![0.5, 1, 2].includes(n)) throw new HttpsError("invalid-argument", "배율은 0.5, 1, 2 중 하나여야 합니다.");
+  return n;
+}
+async function updateBossMultipliers(updates) {
+  if (!Array.isArray(updates) || updates.length > 100) throw new HttpsError("invalid-argument", "보스 변경 목록이 올바르지 않습니다.");
+  const refs = updates.map(u => ({ id: String(u.id || ""), multiplier: validMultiplier(u.multiplier) }));
+  if (refs.some(x => !x.id)) throw new HttpsError("invalid-argument", "보스 ID가 없습니다.");
+  const batch = db.batch();
+  for (const item of refs) {
+    const ref = db.collection("bosses").doc(item.id);
+    const snap = await ref.get();
+    if (!snap.exists) throw new HttpsError("not-found", "보스를 찾을 수 없습니다: " + item.id);
+    const data = snap.data();
+    const base = Number(data.base_respawn_hours || data.respawn_hours);
+    if (!Number.isFinite(base) || base <= 0) throw new HttpsError("failed-precondition", "보스 기준 시간이 올바르지 않습니다.");
+    batch.update(ref, { respawn_multiplier: item.multiplier, respawn_hours: Number((base * item.multiplier).toFixed(2)), updated_at: new Date().toISOString() });
+  }
+  await batch.commit();
+  return refs.length;
+}
+
+exports.adminSetBossRespawnMultiplier = onCall({ region: "asia-northeast3" }, async request => {
+  if (!request.auth) throw new HttpsError("unauthenticated", "로그인이 필요합니다.");
+  await requireAdmin(request.auth.uid);
+  const multiplier = validMultiplier(request.data?.multiplier);
+  const snap = await db.collection("bosses").get();
+  const batch = db.batch();
+  snap.docs.forEach(d => {
+    const data = d.data();
+    const base = Number(data.base_respawn_hours || data.respawn_hours);
+    if (Number.isFinite(base) && base > 0) batch.update(d.ref, { respawn_multiplier: multiplier, respawn_hours: Number((base * multiplier).toFixed(2)), updated_at: new Date().toISOString() });
+  });
+  await batch.commit();
+  return snap.size;
+});
+
+exports.adminSetSelectedBossMultipliers = onCall({ region: "asia-northeast3" }, async request => {
+  if (!request.auth) throw new HttpsError("unauthenticated", "로그인이 필요합니다.");
+  await requireAdmin(request.auth.uid);
+  return updateBossMultipliers(request.data?.updates);
+});
+
+exports.adminSaveBossBaseTimes = onCall({ region: "asia-northeast3" }, async request => {
+  if (!request.auth) throw new HttpsError("unauthenticated", "로그인이 필요합니다.");
+  await requireAdmin(request.auth.uid);
+  const updates = request.data?.updates;
+  if (!Array.isArray(updates) || updates.length > 100) throw new HttpsError("invalid-argument", "저장 목록이 올바르지 않습니다.");
+  const batch = db.batch();
+  for (const item of updates) {
+    const id = String(item.id || "");
+    const base = Number(item.base_respawn_hours);
+    if (!id || !Number.isFinite(base) || base <= 0) throw new HttpsError("invalid-argument", "기준 시간 입력이 올바르지 않습니다.");
+    const ref = db.collection("bosses").doc(id);
+    const snap = await ref.get();
+    if (!snap.exists) throw new HttpsError("not-found", "보스를 찾을 수 없습니다.");
+    const multiplier = Number(snap.data().respawn_multiplier || 1);
+    batch.update(ref, { base_respawn_hours: base, respawn_hours: Number((base * multiplier).toFixed(2)), updated_at: new Date().toISOString() });
+  }
+  await batch.commit();
+  return updates.length;
+});
+
+exports.adminResetAllBossTimes = onCall({ region: "asia-northeast3" }, async request => {
+  if (!request.auth) throw new HttpsError("unauthenticated", "로그인이 필요합니다.");
+  await requireAdmin(request.auth.uid);
+  const snap = await db.collection("bosses").get();
+  const batch = db.batch();
+  const now = new Date().toISOString();
+  snap.docs.forEach(d => batch.update(d.ref, { timer_reset_at: now, updated_at: now }));
+  await batch.commit();
+  return snap.size;
+});
+
+exports.adminSetMemberStatus = onCall({ region: "asia-northeast3" }, async request => {
+  if (!request.auth) throw new HttpsError("unauthenticated", "로그인이 필요합니다.");
+  await requireAdmin(request.auth.uid);
+  const userId = String(request.data?.userId || "");
+  const status = String(request.data?.status || "");
+  if (!userId || !["active", "banned", "withdrawn"].includes(status)) throw new HttpsError("invalid-argument", "회원 상태 값이 올바르지 않습니다.");
+  if (userId === request.auth.uid) throw new HttpsError("failed-precondition", "본인 계정 상태는 여기서 변경할 수 없습니다.");
+  const ref = db.collection("profiles").doc(userId);
+  const snap = await ref.get();
+  if (!snap.exists) throw new HttpsError("not-found", "회원을 찾을 수 없습니다.");
+  await ref.update({ account_status: status, updated_at: new Date().toISOString() });
+  try { await getAuth().updateUser(userId, { disabled: status !== "active" }); } catch (e) { /* Keep profile status authoritative if Auth account is not found. */ }
+  return { ok: true };
+});
+
+exports.adminSaveWeeklyLootSchedule = onCall({ region: "asia-northeast3" }, async request => {
+  if (!request.auth) throw new HttpsError("unauthenticated", "로그인이 필요합니다.");
+  await requireAdmin(request.auth.uid);
+  const rows = request.data?.rows;
+  if (!Array.isArray(rows) || rows.length > 200) throw new HttpsError("invalid-argument", "시간표 항목이 올바르지 않습니다.");
+  for (const row of rows) {
+    const day = Number(row.day_of_week);
+    const time = String(row.spawn_time || "");
+    if (!Number.isInteger(day) || day < 0 || day > 6 || !String(row.boss_name || "").trim() || !/^(([01]\\d|2[0-3]):[0-5]\\d|24:00)$/.test(time)) {
+      throw new HttpsError("invalid-argument", "요일, 보스 이름 또는 출현 시각이 올바르지 않습니다.");
+    }
+  }
+  const col = db.collection("weekly_loot_schedule");
+  const old = await col.get();
+  const batch = db.batch();
+  old.docs.forEach(d => batch.delete(d.ref));
+  rows.forEach(row => {
+    const ref = col.doc();
+    batch.set(ref, { day_of_week: Number(row.day_of_week), boss_name: String(row.boss_name).trim(), spawn_time: String(row.spawn_time), sort_order: Number(row.sort_order || 0), updated_at: new Date().toISOString() });
+  });
+  await batch.commit();
+  return rows.length;
 });
