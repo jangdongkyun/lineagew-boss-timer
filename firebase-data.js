@@ -67,3 +67,40 @@ export function watchProfile(uid, callback, onError = console.error) {
     callback(snap.exists() ? { id: snap.id, ...snap.data() } : null);
   }, onError);
 }
+
+
+export async function getServerHistory(serverId, limit = 300) {
+  if (![1, 2, 3].includes(Number(serverId))) throw new Error("잘못된 서버 번호입니다.");
+  const snap = await getDocs(query(
+    collection(getDb(), "cut_record_history"),
+    where("server_id", "==", Number(serverId))
+  ));
+  return sortByDateDesc(
+    snap.docs.map(d => ({ id: d.id, ...d.data() })),
+    "created_at"
+  ).slice(0, limit);
+}
+
+export async function getFixedBossSchedule() {
+  const snap = await getDocs(collection(getDb(), "fixed_boss_schedule"));
+  return snap.docs.map(d => ({ id: d.id, ...d.data() }));
+}
+
+export async function getWeeklyLootSchedule() {
+  const snap = await getDocs(collection(getDb(), "weekly_loot_schedule"));
+  return snap.docs.map(d => ({ id: d.id, ...d.data() }));
+}
+
+export async function getAlertSettings(uid) {
+  if (!uid) throw new Error("로그인이 필요합니다.");
+  const snap = await getDoc(doc(getDb(), "user_alert_settings", uid));
+  return snap.exists() ? { id: snap.id, ...snap.data() } : null;
+}
+
+export async function getMemberActivity(limit = 200) {
+  const snap = await getDocs(collection(getDb(), "member_activity_log"));
+  return sortByDateDesc(
+    snap.docs.map(d => ({ id: d.id, ...d.data() })),
+    "created_at"
+  ).slice(0, limit);
+}
