@@ -6832,9 +6832,31 @@ async function loadHistoryCuts(){
   if(!api?.getServerHistory) throw new Error("Firebase 서버별 컷 기록 기능이 준비되지 않았습니다.");
   const data=await api.getServerHistory(serverId,500);
   if(requestToken !== historyLoadToken || serverId !== historyServerId) return;
+
+  // cut_record_history is an event log. Rebuild the latest state for each
+  // record instead of treating the event itself as a cut record.
+  const latestByRecord = new Map();
+  for(const event of (data||[])){
+    const recordId=String(event.record_id || event.new_data?.id || event.old_data?.id || "");
+    if(!recordId || latestByRecord.has(recordId)) continue;
+    if(event.action === "DELETE"){
+      latestByRecord.set(recordId,null);
+      continue;
+    }
+    const snapshot=event.new_data || event.old_data;
+    if(snapshot && snapshot.cut_at){
+      latestByRecord.set(recordId,{...snapshot,id:recordId});
+    }
+  }
+
+  // Retain compatibility with any legacy rows that were stored as direct cuts.
+  const rebuilt=[...latestByRecord.values()].filter(Boolean);
+  const directRows=(data||[]).filter(row=>row.cut_at && !row.action);
+  const combined=[...rebuilt,...directRows];
+  const uniqueRows=[...new Map(combined.map(row=>[String(row.id || row.record_id),row])).values()];
   const historySince=Date.now()-30*24*60*60*1000;
-  historyCuts=(data||[]).filter(row=>new Date(row.cut_at).getTime()>=historySince)
-    .sort((a,b)=>new Date(b.cut_at)-new Date(a.cut_at));
+  historyCuts=uniqueRows.filter(row=>new Date(row.cut_at).getTime()>=historySince)
+    .sort((a,b)=>new Date(b.cut_at).getTime()-new Date(a.cut_at).getTime());
 }
 
 async function openCutHistory(){
