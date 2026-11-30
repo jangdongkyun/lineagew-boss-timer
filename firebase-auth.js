@@ -83,6 +83,18 @@ export function watchFirebaseAuth(callback, onError = console.error) {
   }, onError);
 }
 
+
+export async function submitFirebaseAccountRecovery(payload) {
+  const { getFunctions, httpsCallable } = await import("https://www.gstatic.com/firebasejs/11.10.0/firebase-functions.js");
+  const submit = httpsCallable(
+    getFunctions(window.botamFirebase.app, "asia-northeast3"),
+    "submitAccountRecovery"
+  );
+  const result = await submit(payload);
+  if (!result.data?.success) throw new Error(result.data?.error || "신청 접수에 실패했습니다.");
+  return result.data;
+}
+
 export async function firebaseChangePassword(newPassword) {
   if (String(newPassword || "").length < 6) throw new Error("비밀번호는 6자 이상 입력해 주세요.");
   const user = getAuth().currentUser;
