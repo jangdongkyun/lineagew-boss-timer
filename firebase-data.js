@@ -436,6 +436,16 @@ export async function getMemberAccessRequests() {
   const snap = await getDocs(query(collection(getDb(), "member_access"), where("status", "==", "pending")));
   return snap.docs.map(d => ({ id: d.id, ...d.data() }));
 }
+
+// Account recovery requests are read-only for admins in the Spark client.
+export async function getAccountRecoveryRequests() {
+  await requireAdminClient();
+  const snap = await getDocs(query(
+    collection(getDb(), "account_recovery_requests"),
+    where("status", "==", "pending")
+  ));
+  return snap.docs.map(d => ({ id: d.id, ...d.data() }));
+}
 export async function saveMyProfile(uid, changes) {
   if (!uid || uid !== window.botamFirebase?.auth?.currentUser?.uid) throw new Error("본인 프로필만 수정할 수 있습니다.");
   const allowed = {};
