@@ -289,7 +289,7 @@ exports.createMemberProfile = onCall({ region: "asia-northeast3" }, async reques
   const uid = request.auth.uid;
   const email = String(request.auth.token.email || "").trim().toLowerCase();
   const nickname = String(request.data?.nickname || "").trim();
-  if (!email || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) {
+  if (!email || !/^[^\s@]+@[^\s@]+\\.[^\s@]+$/.test(email)) {
     throw new HttpsError("invalid-argument", "이메일 주소를 확인할 수 없습니다.");
   }
   if (nickname.length < 1 || nickname.length > 24) {
