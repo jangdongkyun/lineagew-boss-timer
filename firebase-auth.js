@@ -9,7 +9,7 @@ import {
   updatePassword
 } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
 import { getProfile } from "./firebase-data.js";
-import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-functions.js";
+import { doc, writeBatch } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 
 function getAuth() {
   const auth = window.botamFirebase?.auth;
@@ -25,15 +25,33 @@ export async function firebaseSignUp(email, password, nickname) {
   }
   const credential = await createUserWithEmailAndPassword(getAuth(), normalizedEmail, password);
   try {
-    const createProfile = httpsCallable(
-      getFunctions(window.botamFirebase.app, "asia-northeast3"),
-      "createMemberProfile"
-    );
-    await createProfile({ nickname: cleanNickname });
+    const db = window.botamFirebase?.db;
+    if (!db) throw new Error("Firebase 데이터베이스가 아직 초기화되지 않았습니다.");
+    const now = new Date().toISOString();
+    const batch = writeBatch(db);
+    batch.set(doc(db, "profiles", credential.user.uid), {
+      id: credential.user.uid,
+      email: normalizedEmail,
+      nickname: cleanNickname,
+      role: "member",
+      account_status: "pending",
+      last_server_id: 1,
+      created_at: now,
+      updated_at: now
+    });
+    batch.set(doc(db, "member_access", credential.user.uid), {
+      user_id: credential.user.uid,
+      email: normalizedEmail,
+      nickname: cleanNickname,
+      status: "pending",
+      requested_at: now,
+      created_at: now
+    });
+    await batch.commit();
     await signOut(getAuth());
     return { email: normalizedEmail, status: "pending" };
   } catch (error) {
-    // Avoid leaving an Auth-only account if profile creation fails.
+    // Avoid leaving an Auth-only account if the Firestore registration fails.
     try { await (await import("https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js")).deleteUser(credential.user); } catch (_) {}
     throw error;
   }
