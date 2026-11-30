@@ -298,3 +298,8 @@ export function watchMemberActivity(callback, onError = console.error) {
     ));
   }, onError);
 }
+
+export const adminSaveBoss = payload =>
+  callAdminFunction("adminSaveBoss", payload);
+export const adminSetBossActive = (bossId, isActive) =>
+  callAdminFunction("adminSetBossActive", { bossId, isActive });
