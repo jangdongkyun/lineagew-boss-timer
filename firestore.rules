@@ -18,7 +18,9 @@ service cloud.firestore {
     }
 
     match /profiles/{userId} {
-      allow read: if activeMember();
+      // A member may read only their own full profile. Other members are exposed
+      // through getPublicMembers, which returns a strict public-field allowlist.
+      allow read: if signedIn() && userId == request.auth.uid;
       allow create, delete: if false;
       allow update: if activeMember() && userId == request.auth.uid
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nickname', 'updated_at']);
@@ -80,16 +82,6 @@ service cloud.firestore {
     match /weekly_loot_schedule/{scheduleId} {
       allow read: if activeMember();
       allow write: if admin();
-    }
-
-    match /member_access/{requestId} {
-      allow read: if admin();
-      allow write: if false;
-    }
-
-    match /account_recovery_requests/{requestId} {
-      allow read: if admin();
-      allow write: if false;
     }
 
     // Chat bridge data and all unspecified collections remain server-only until individually reviewed.
