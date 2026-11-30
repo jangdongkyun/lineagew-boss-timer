@@ -10,7 +10,7 @@ import {
   getAlertSettings, getMembers, getPresence, getParticipationSummary,
   getMemberAccessRequests, getAccountRecoveryRequests, watchMemberAccessRequests, watchAccountRecoveryRequests, getMemberActivity,
   adminSetBossRespawnMultiplier, adminSetSelectedBossMultipliers,
-  adminSaveBossBaseTimes, adminResetAllBossTimes, adminSetMemberStatus,
+  adminSaveBossBaseTimes, adminResetAllBossTimes, adminSetMemberStatus, adminSaveBoss, adminSetBossActive,
   adminSaveWeeklyLootSchedule, adminSaveFixedBossSchedule, adminSetMemberAccessStatus,
   saveMyProfile, saveMyAlertSettings, watchCuts, watchProfile, watchMembers,
   watchPresence, watchBosses, watchFixedBossSchedule, watchWeeklyLootSchedule,
