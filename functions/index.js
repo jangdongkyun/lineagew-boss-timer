@@ -50,8 +50,16 @@ exports.registerCut = onCall({ region: "asia-northeast3" }, async request => {
   const pendingAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
 
   await db.runTransaction(async tx => {
-    const existing = await tx.get(recordsRef.where("boss_id", "==", bossId).where("server_id", "==", serverId));
-    const rows = existing.docs.map(d => ({ ref: d.ref, data: d.data(), id: d.id }))
+    const stringQuery = recordsRef.where("boss_id", "==", bossId).where("server_id", "==", serverId);
+    const numericBossId = Number(bossId);
+    const numericQuery = Number.isFinite(numericBossId) ? recordsRef.where("boss_id", "==", numericBossId).where("server_id", "==", serverId) : null;
+    const [stringExisting, numericExisting] = await Promise.all([
+      tx.get(stringQuery),
+      numericQuery ? tx.get(numericQuery) : Promise.resolve(null)
+    ]);
+    const existingDocs = [...stringExisting.docs, ...(numericExisting ? numericExisting.docs : [])]
+      .filter((d, i, all) => all.findIndex(x => x.id === d.id) === i);
+    const rows = existingDocs.map(d => ({ ref: d.ref, data: d.data(), id: d.id }))
       .filter(x => !x.data.pending_delete_at)
       .sort((a,b) => new Date(b.data.updated_at?.toDate?.() || b.data.cut_at?.toDate?.() || 0) -
                       new Date(a.data.updated_at?.toDate?.() || a.data.cut_at?.toDate?.() || 0));
@@ -66,8 +74,8 @@ exports.registerCut = onCall({ region: "asia-northeast3" }, async request => {
       pending_delete_at: null
     };
     tx.set(newRef, record);
-    historyDoc(tx, { server_id: serverId, action: "INSERT", record_id: newRef.id, new_data: record, changed_by: uid });
-    for (const row of existing.docs) {
+    historyDoc(tx, { server_id: serverId, action: "INSERT", record_id: newRef.id, new_data: { id: newRef.id, ...record }, changed_by: uid });
+    for (const row of existingDocs) {
       if (row.data().pending_delete_at) {
         tx.update(row.ref, { pending_delete_at: null, updated_at: now, updated_by: uid });
         historyDoc(tx, { server_id: serverId, action: "UPDATE", record_id: row.id, old_data: row.data(), new_data: { ...row.data(), pending_delete_at: null }, changed_by: uid });
@@ -91,8 +99,16 @@ exports.rollbackCut = onCall({ region: "asia-northeast3" }, async request => {
   if (!bossId || !selectedId) throw new HttpsError("invalid-argument", "복구할 기록을 지정해 주세요.");
   const recordsRef = db.collection("cut_records");
   await db.runTransaction(async tx => {
-    const snap = await tx.get(recordsRef.where("boss_id", "==", bossId).where("server_id", "==", serverId));
-    const rows = snap.docs.map(d => ({ ref: d.ref, id: d.id, data: d.data() }))
+    const stringQuery = recordsRef.where("boss_id", "==", bossId).where("server_id", "==", serverId);
+    const numericBossId = Number(bossId);
+    const numericQuery = Number.isFinite(numericBossId) ? recordsRef.where("boss_id", "==", numericBossId).where("server_id", "==", serverId) : null;
+    const [stringSnap, numericSnap] = await Promise.all([
+      tx.get(stringQuery),
+      numericQuery ? tx.get(numericQuery) : Promise.resolve(null)
+    ]);
+    const snapDocs = [...stringSnap.docs, ...(numericSnap ? numericSnap.docs : [])]
+      .filter((d, i, all) => all.findIndex(x => x.id === d.id) === i);
+    const rows = snapDocs.map(d => ({ ref: d.ref, id: d.id, data: d.data() }))
       .filter(x => !x.data.pending_delete_at)
       .sort((a,b) => new Date(b.data.updated_at?.toDate?.() || b.data.cut_at?.toDate?.() || 0) -
                       new Date(a.data.updated_at?.toDate?.() || a.data.cut_at?.toDate?.() || 0));
