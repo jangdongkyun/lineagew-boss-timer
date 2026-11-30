@@ -194,6 +194,11 @@ export async function saveMyProfile(uid, changes) {
   const allowed = {};
   if (Object.hasOwn(changes, "nickname")) allowed.nickname = String(changes.nickname).trim();
   if (Object.hasOwn(changes, "character_class")) allowed.character_class = changes.character_class || null;
+  if (Object.hasOwn(changes, "last_server_id")) {
+    const serverId=Number(changes.last_server_id);
+    if (![1,2,3].includes(serverId)) throw new Error("잘못된 서버 번호입니다.");
+    allowed.last_server_id=serverId;
+  }
   if (Object.hasOwn(changes, "updated_at")) allowed.updated_at = changes.updated_at;
   await updateDoc(doc(getDb(), "profiles", uid), allowed);
 }
