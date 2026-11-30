@@ -46,6 +46,14 @@ export async function addCut({ bossId, serverId, cutAt }) {
   return result.data;
 }
 
+
+export async function cancelOwnCut({ recordId, serverId }) {
+  const { httpsCallable } = await import("https://www.gstatic.com/firebasejs/11.10.0/firebase-functions.js");
+  const fn = httpsCallable(getFunctions(), "cancelOwnCut");
+  const result = await fn({ recordId, serverId: Number(serverId) });
+  return result.data;
+}
+
 export async function rollbackCut({ bossId, serverId, selectedRecordId }) {
   const auth = window.botamFirebase?.auth;
   if (!auth?.currentUser) throw new Error("로그인이 필요합니다.");
