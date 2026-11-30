@@ -11046,12 +11046,12 @@ setInterval(()=>{
 fixedBossUpdateHighlight();
 </script>
 
-<script src="./push.js?v=20261130-2"></script>
+<script src="./push.js?v=20261130-fcm1"></script>
 <script>
 // PWA 실행 및 기존 푸시 알림이 같은 서비스 워커를 사용하도록 등록합니다.
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("./sw.js?v=20261130-2", { updateViaCache: "none" })
+    navigator.serviceWorker.register("./sw.js?v=20261130-fcm1", { updateViaCache: "none" })
       .catch(error => console.warn("서비스 워커 등록 실패:", error));
   });
 }
