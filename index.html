@@ -4747,15 +4747,9 @@ async function loadCuts(){
 
 
 async function loadPresence(){
-  const {data,error} = await db.from("presence")
-    .select("user_id,last_seen,server_id");
-
-  if(error){
-    console.warn("presence 조회:",error.message);
-    return;
-  }
-
-  presenceRows = data || [];
+  const api=window.botamFirebaseAPI;
+  if(!api?.getPresence) throw new Error("Firebase 접속 상태 기능이 아직 준비되지 않았습니다.");
+  presenceRows = (await api.getPresence()) || [];
 }
 
   
@@ -5045,11 +5039,12 @@ document.getElementById("serverSelector")
     const previousServerId = currentServerId;
 
     try{
-      const {error} = await db.from("profiles")
-        .update({last_server_id:nextServerId})
-        .eq("id",user.id);
-
-      if(error) throw error;
+      const api=window.botamFirebaseAPI;
+      if(!api?.saveMyProfile) throw new Error("Firebase 서버 설정 저장 기능이 아직 준비되지 않았습니다.");
+      await api.saveMyProfile(user.id,{
+        last_server_id:nextServerId,
+        updated_at:new Date().toISOString()
+      });
 
       currentServerId = nextServerId;
       profile.last_server_id = nextServerId;
@@ -5139,22 +5134,14 @@ if(profile && profile.role === "admin"){
   
 async function updatePresence(){
   if(!user) return;
-
-  const now = new Date().toISOString();
-
   try{
-    // 접속 상태 확인 SELECT 후 UPDATE/INSERT 하던 2회 요청을
-    // user_id 기준 UPSERT 1회로 통합합니다.
-    const {error} = await db.from("presence").upsert({
-      user_id:user.id,
-      last_seen:now,
+    const api=window.botamFirebaseAPI;
+    if(!api?.saveMyPresence) throw new Error("Firebase 접속 상태 저장 기능이 아직 준비되지 않았습니다.");
+    await api.saveMyPresence(user.id,{
+      nickname:profile?.nickname || "",
       server_id:currentServerId
-    },{onConflict:"user_id"});
-
-    if(error) throw error;
-
-    lastPresenceUpdate = Date.now();
-
+    });
+    lastPresenceUpdate=Date.now();
   }catch(e){
     console.warn("접속 상태 갱신:",e.message);
   }
