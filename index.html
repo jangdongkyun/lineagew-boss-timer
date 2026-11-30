@@ -4120,16 +4120,9 @@ function showSearchCutConfirmation(boss,recordId){
     yes.disabled=true;cancel.disabled=true;
     try{
       // 방금 등록한 본인·현재 서버의 해당 컷 기록만 취소합니다.
-      const {data,error}=await db.from("cut_records")
-        .delete()
-        .eq("id",recordId)
-        .eq("server_id",currentServerId)
-        .eq("created_by",user.id)
-        .select("id");
-      if(error) throw error;
-      if(!data || data.length===0){
-        throw new Error("취소할 컷 기록이 없거나 삭제 권한이 없습니다.");
-      }
+      const api=window.botamFirebaseAPI;
+      if(!api?.cancelOwnCut) throw new Error("Firebase 컷 취소 기능이 준비되지 않았습니다.");
+      await api.cancelOwnCut({recordId,serverId:currentServerId});
       await loadCuts();
       await loadMembers();
       renderAll();
@@ -4202,43 +4195,8 @@ $("bossSearchModal")?.addEventListener("click",event=>{
 });
 
 async function finalizeCutRegistration(boss){
-  // 새 컷 입력이 확정되면 해당 보스의 기존 삭제 대기를 취소
-  const {error:cancelError} = await db
-    .from("cut_records")
-    .update({pending_delete_at:null})
-    .eq("boss_id",boss.id)
-    .eq("server_id",currentServerId)
-    .not("pending_delete_at","is",null);
-  if(cancelError) throw cancelError;
-
-  await loadCuts();
-
-  // 삭제 대기가 아닌 기록 중 최근 3개만 유지
-  const activeBossCuts = cuts
-    .filter(c =>
-      String(c.boss_id)===String(boss.id) &&
-      Number(c.server_id)===Number(currentServerId) &&
-      !c.pending_delete_at
-    )
-    .sort((a,b)=>
-      new Date(b.updated_at || b.cut_at) -
-      new Date(a.updated_at || a.cut_at)
-    );
-
-  // 3개보다 오래된 기록은 10분 뒤 삭제 예약
-  const oldIds = activeBossCuts.slice(3).map(c=>c.id);
-  if(oldIds.length>0){
-    const deleteAt = new Date(Date.now()+10*60*1000).toISOString();
-    const {error:pendingError} = await db
-      .from("cut_records")
-      .update({pending_delete_at:deleteAt})
-      .in("id",oldIds)
-      .eq("server_id",currentServerId);
-    if(pendingError) throw pendingError;
-  }
-
-  await loadCuts();
-  await loadMembers();
+  // Firebase registerCut 함수가 서버별 최근 기록 정리와 삭제 대기 처리를 원자적으로 수행합니다.
+  await Promise.all([loadCuts(),loadMembers()]);
   renderAll();
 }
 
@@ -6934,17 +6892,13 @@ async function loadHistoryCuts(){
   const content = $("cutHistoryContent");
   if(content) content.innerHTML = '<div style="padding:25px;text-align:center;color:#aaa">서버별 컷 기록을 불러오는 중입니다.</div>';
 
-  const historySince = new Date(Date.now()-30*24*60*60*1000).toISOString();
-  const {data,error} = await db.from("cut_records")
-    .select("*")
-    .eq("server_id",serverId)
-    .gte("cut_at",historySince)
-    .order("cut_at",{ascending:false})
-    .limit(500);
-
-  if(error) throw error;
+  const api=window.botamFirebaseAPI;
+  if(!api?.getServerHistory) throw new Error("Firebase 서버별 컷 기록 기능이 준비되지 않았습니다.");
+  const data=await api.getServerHistory(serverId,500);
   if(requestToken !== historyLoadToken || serverId !== historyServerId) return;
-  historyCuts = data || [];
+  const historySince=Date.now()-30*24*60*60*1000;
+  historyCuts=(data||[]).filter(row=>new Date(row.cut_at).getTime()>=historySince)
+    .sort((a,b)=>new Date(b.cut_at)-new Date(a.cut_at));
 }
 
 async function openCutHistory(){
@@ -8502,10 +8456,9 @@ function kobotIsPersonQuery(compact){
   return /(누가|누구|입력했|기록했|마지막으로|최근기록|최근입력|작성자)/.test(compact);
 }
 async function kobotRefreshQueryCuts(){
-  const {data,error}=await db.from("cut_records").select("*")
-    .eq("server_id",currentServerId).order("cut_at",{ascending:false});
-  if(error) throw error;
-  cuts=data || [];
+  const api=window.botamFirebaseAPI;
+  if(!api?.getCuts) throw new Error("Firebase 컷 기록 기능이 준비되지 않았습니다.");
+  cuts=(await api.getCuts(currentServerId,500))||[];
 }
 async function kobotAnswerBossQuery(boss,compact){
   if(!boss){
@@ -8521,13 +8474,13 @@ async function kobotAnswerBossQuery(boss,compact){
     }
     let enteredAt=null;
     try{
-      const {data,error}=await db.from("cut_record_history")
-        .select("changed_at,new_data").eq("server_id",currentServerId)
-        .eq("action","INSERT").order("changed_at",{ascending:false}).limit(300);
-      if(!error && Array.isArray(data)){
+      const api=window.botamFirebaseAPI;
+      const data=api?.getServerHistory ? await api.getServerHistory(currentServerId,500) : [];
+      if(Array.isArray(data)){
         const event=data.find(row=>
           String(row.new_data?.id)===String(record.id) &&
-          String(row.new_data?.boss_id)===String(boss.id)
+          String(row.new_data?.boss_id)===String(boss.id) &&
+          row.action==="INSERT"
         );
         if(event) enteredAt=event.changed_at;
       }
