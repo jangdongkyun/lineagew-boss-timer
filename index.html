@@ -4246,18 +4246,9 @@ async function registerCut(boss,cutAt,options={}){
   if(!user) throw new Error("로그인이 필요합니다.");
   if(!profile) throw new Error("회원 정보를 불러오는 중입니다.");
 
-  const inputTime = new Date().toISOString();
-  const {data:inserted,error} = await db.from("cut_records").insert({
-    boss_id:boss.id,
-    server_id:currentServerId,
-    cut_at:cutAt,
-    created_by:user.id,
-    created_by_nickname:profile.nickname || "혈맹원",
-    updated_at:inputTime,
-    updated_by:user.id
-  }).select("id").single();
-
-  if(error) throw error;
+  const api=window.botamFirebaseAPI;
+  if(!api?.addCut) throw new Error("Firebase 컷 등록 기능이 아직 준비되지 않았습니다.");
+  const inserted=await api.addCut({bossId:boss.id,serverId:currentServerId,cutAt});
   if(!inserted?.id) throw new Error("등록된 컷 기록 번호를 확인하지 못했습니다.");
 
   // 시간검색 팝업은 확인/취소를 선택할 때까지 후속 정리 작업을 보류합니다.
@@ -4712,15 +4703,9 @@ async function loadProfile(){
 
   
 async function loadBosses(){
-  // 삭제 처리된 보스는 제외하고 불러옵니다.
-  const {data,error} = await db.from("bosses")
-    .select("*")
-    .or("is_active.is.null,is_active.eq.true")
-    .order("name");
-
-  if(error) throw error;
-
-  bosses = data || [];
+  const api=window.botamFirebaseAPI;
+  if(!api?.getBosses) throw new Error("Firebase 보스 목록 기능이 아직 준비되지 않았습니다.");
+  bosses=(await api.getBosses())||[];
 
   // 현재 적용된 전체 보스 배율을 읽습니다.
   const savedMultiplier = bosses.find(
@@ -4735,14 +4720,9 @@ async function loadBosses(){
 
 
 async function loadCuts(){
-  const {data,error} = await db.from("cut_records")
-    .select("*")
-    .eq("server_id", currentServerId)
-    .order("cut_at",{ascending:false})
-    .limit(150);
-
-  if(error) throw error;
-  cuts = data || [];
+  const api=window.botamFirebaseAPI;
+  if(!api?.getCuts) throw new Error("Firebase 컷 기록 기능이 아직 준비되지 않았습니다.");
+  cuts=(await api.getCuts(currentServerId,150))||[];
 }
 
 
