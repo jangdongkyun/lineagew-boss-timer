@@ -50,6 +50,16 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    match /member_access/{requestId} {
+      allow read: if admin();
+      allow write: if false;
+    }
+
+    match /account_recovery_requests/{requestId} {
+      allow read: if admin();
+      allow write: if false;
+    }
+
     match /user_alert_settings/{userId} {
       allow read: if activeMember() && (userId == request.auth.uid || admin());
       allow create, update: if activeMember() && userId == request.auth.uid;
