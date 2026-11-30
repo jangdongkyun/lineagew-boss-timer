@@ -12,6 +12,7 @@ on:
       - "firebase-data.js"
       - "firebase-auth.js"
       - "firebase-main-bridge.js"
+      - "firebase-config.js"
       - "index.html"
       - "mini.html"
       - "push.js"
@@ -42,6 +43,12 @@ jobs:
           node --input-type=module --check < firebase-main-bridge.js
           node --check push.js
           node --check chat-command-parser.js
+      - name: Prevent legacy Supabase client calls
+        run: |
+          if grep -nE '\\.from[[:space:]]*\\(|\\.rpc[[:space:]]*\\(|functions\\.invoke|createClient[[:space:]]*\\(' index.html mini.html push.js firebase-config.js firebase-data.js firebase-auth.js; then
+            echo "Legacy Supabase client calls detected."
+            exit 1
+          fi
       - name: Validate Firebase configuration JSON
         run: |
           node -e "JSON.parse(require('fs').readFileSync('firebase.json','utf8'))"
