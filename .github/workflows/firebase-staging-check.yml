@@ -18,6 +18,7 @@ on:
       - "push.js"
       - "sw.js"
       - "chat-command-parser.js"
+      - "tests/**"
       - ".github/workflows/firebase-staging-check.yml"
   pull_request:
     branches:
@@ -45,6 +46,7 @@ jobs:
           node --check push.js
           node --check sw.js
           node --check chat-command-parser.js
+          node tests/firebase-api-contract.test.js
       - name: Prevent legacy Supabase client calls
         run: |
           if grep -nE '\.from[[:space:]]*\\(|\.rpc[[:space:]]*\\(|functions\.invoke|createClient[[:space:]]*\\(' index.html mini.html push.js sw.js firebase-config.js firebase-data.js firebase-auth.js; then
