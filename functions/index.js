@@ -755,10 +755,16 @@ exports.gameChatIngest = onRequest({ region:"asia-northeast3", cors:false }, asy
     if(!Number.isFinite(messageAt.getTime())||messageAt.getTime()>Date.now()+300000||messageAt.getTime()<Date.now()-7*86400000){
       res.status(400).json({error:"채팅 메시지 시각이 올바르지 않습니다."});return;
     }
-    const [bossSnap,mappingSnap]=await Promise.all([
+    const [bossSnap,mappingSnap,ownerProfileSnap,ownerAccessSnap]=await Promise.all([
       db.collection("bosses").where("is_active","==",true).get(),
-      db.collection("game_chat_member_mappings").where("server_id","==",Number(device.server_id)).where("normalized_game_nickname","==",normalizeChatKey(gameNickname)).limit(1).get()
+      db.collection("game_chat_member_mappings").where("server_id","==",Number(device.server_id)).where("normalized_game_nickname","==",normalizeChatKey(gameNickname)).limit(1).get(),
+      db.collection("profiles").doc(String(device.owner_user_id||"")).get(),
+      db.collection("member_access").doc(String(device.owner_user_id||"")).get()
     ]);
+    if (!ownerProfileSnap.exists || ownerProfileSnap.data().account_status !== "active" ||
+        !ownerAccessSnap.exists || ownerAccessSnap.data().status !== "approved") {
+      res.status(403).json({error:"기기 소유자의 회원 승인이 취소되었거나 비활성화되었습니다."});return;
+    }
     const bosses=bossSnap.docs.map(d=>({id:d.id,...d.data()}));
     const parsed=parseChatCommand(message,bosses);
     const mapping=mappingSnap.empty?null:mappingSnap.docs[0].data();
@@ -772,6 +778,10 @@ exports.gameChatIngest = onRequest({ region:"asia-northeast3", cors:false }, asy
     }
     const baseLog={device_id:deviceSnap.docs[0].id,owner_user_id:device.owner_user_id,server_id:Number(device.server_id),
       game_nickname:gameNickname,raw_message:message,source_message_id:sourceId,created_at:new Date().toISOString()};
+    if (parsed.ok && !mappedUserId) {
+      await db.runTransaction(async tx=>{const existing=await tx.get(logRef);if(!existing.exists)tx.set(logRef,{...baseLog,action:"ignored",status:"unmapped_nickname",result_detail:{message:"등록된 회원 닉네임 연결이 없어 자동 처리하지 않았습니다."}});});
+      res.json({ok:true,status:"unmapped_nickname"});return;
+    }
     if(!parsed.ok){
       const detail=parsed.reason==="not_command"?"등록 명령어가 아닌 일반 채팅입니다.":parsed.reason==="invalid_time"?"시각 형식이 잘못되었습니다.":parsed.reason==="ambiguous_boss"?"별칭이 여러 보스와 겹쳐 자동 처리하지 않았습니다.":"등록된 보스 이름 또는 별칭이 아닙니다.";
       await db.runTransaction(async tx=>{const existing=await tx.get(logRef);if(!existing.exists)tx.set(logRef,{...baseLog,action:"ignored",status:parsed.reason,result_detail:{message:detail,candidates:parsed.candidates||[]}});});
@@ -798,11 +808,16 @@ exports.gameChatIngest = onRequest({ region:"asia-northeast3", cors:false }, asy
         const pendingAt=new Date(Date.now()+10*60*1000).toISOString();
         active.slice(2).forEach(d=>{tx.update(d.ref,{pending_delete_at:pendingAt,updated_at:now,updated_by:device.owner_user_id});historyDoc(tx,{server_id:Number(device.server_id),action:"UPDATE",record_id:d.id,old_data:d.data(),new_data:{...d.data(),pending_delete_at:pendingAt},changed_by:device.owner_user_id});});
       } else {
-        const candidates=recordsSnap.docs.filter(d=>!d.data().pending_delete_at).sort((a,b)=>new Date(b.data().updated_at||b.data().cut_at||0)-new Date(a.data().updated_at||a.data().cut_at||0));
-        if(candidates.length){
-          const target=candidates[0];tx.delete(target.ref);
+        const candidates=recordsSnap.docs.filter(d=>!d.data().pending_delete_at);
+        const target=candidates.find(d=>{
+          const value=d.data().cut_at;
+          const timestamp=value?.toDate ? value.toDate().getTime() : new Date(value).getTime();
+          return Number.isFinite(timestamp) && Math.abs(timestamp-new Date(cutAt).getTime()) < 60000;
+        });
+        if(target){
+          tx.delete(target.ref);
           historyDoc(tx,{server_id:Number(device.server_id),action:"DELETE",record_id:target.id,old_data:target.data(),changed_by:device.owner_user_id});
-        } else resultStatus="no_record_to_cancel";
+        } else resultStatus="no_matching_record_to_cancel";
       }
       tx.set(logRef,{...baseLog,action:parsed.action,status:resultStatus,boss_id:parsed.bossId,boss_name:parsed.bossName,cut_at:cutAt,mapped_user_id:mappedUserId});
       tx.update(deviceRef,{last_seen_at:now});
