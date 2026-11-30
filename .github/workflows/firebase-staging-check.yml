@@ -12,6 +12,10 @@ on:
       - "firebase-data.js"
       - "firebase-auth.js"
       - "firebase-main-bridge.js"
+      - "index.html"
+      - "mini.html"
+      - "push.js"
+      - "chat-command-parser.js"
       - ".github/workflows/firebase-staging-check.yml"
   pull_request:
     branches:
@@ -36,6 +40,8 @@ jobs:
           node --input-type=module --check < firebase-data.js
           node --input-type=module --check < firebase-auth.js
           node --input-type=module --check < firebase-main-bridge.js
+          node --check push.js
+          node --check chat-command-parser.js
       - name: Validate Firebase configuration JSON
         run: |
           node -e "JSON.parse(require('fs').readFileSync('firebase.json','utf8'))"
