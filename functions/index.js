@@ -536,3 +536,40 @@ exports.completeAccountRecovery = onCall({ region: "asia-northeast3" }, async re
   });
   return { success: true, message: "계정 복구가 완료되었습니다. 변경된 계정 정보로 로그인해 주세요." };
 });
+
+
+// Save the full fixed-boss weekly schedule as one atomic document.
+exports.adminSaveFixedBossSchedule = onCall({ region: "asia-northeast3" }, async request => {
+  if (!request.auth) throw new HttpsError("unauthenticated", "로그인이 필요합니다.");
+  await requireAdmin(request.auth.uid);
+  const rows = request.data?.rows;
+  if (!Array.isArray(rows) || rows.length > 200) {
+    throw new HttpsError("invalid-argument", "고정보스 시간표 항목이 올바르지 않습니다.");
+  }
+  const cleanRows = rows.map(row => {
+    const time = String(row?.time || "").trim();
+    if (!/^(([01]\\d|2[0-3]):[0-5]\\d|24:00)$/.test(time)) {
+      throw new HttpsError("invalid-argument", "고정보스 출현 시각이 올바르지 않습니다.");
+    }
+    const days = Array.from({ length: 7 }, (_, i) => String(row?.days?.[i] || "").slice(0, 2000));
+    const locations = Array.from({ length: 7 }, (_, i) => String(row?.locations?.[i] || "").slice(0, 500));
+    const merges = Array.isArray(row?.merges) ? row.merges.slice(0, 7).map(m => ({
+      start: Math.max(0, Math.min(6, Number(m.start) || 0)),
+      end: Math.max(0, Math.min(6, Number(m.end) || 0))
+    })) : [];
+    return {
+      time,
+      days,
+      defaultLocation: String(row?.defaultLocation || "").slice(0, 500),
+      locations,
+      merges
+    };
+  });
+  await db.collection("fixed_boss_schedule").doc("1").set({
+    id: 1,
+    schedule: cleanRows,
+    updated_at: new Date().toISOString(),
+    updated_by: request.auth.uid
+  });
+  return { success: true, count: cleanRows.length };
+});
