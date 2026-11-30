@@ -352,9 +352,9 @@ exports.submitAccountRecovery = onCall({ region: "asia-northeast3" }, async requ
     created_at: now,
     updated_at: now
   };
-  if (type === "password_reset") record.email = email;
+  if (type === "password_reset") record.requested_email = email;
   if (type === "email_recovery") {
-    record.nickname = nickname;
+    record.requested_nickname = nickname;
     record.new_email = newEmail;
   }
   await ref.set(record);
