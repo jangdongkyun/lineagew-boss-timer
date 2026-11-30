@@ -7807,7 +7807,7 @@ function setupRealtime(){
       await loadProfile();
       await loadMembers();
       if(profile && (profile.account_status || "active") !== "active"){
-        await db.auth.signOut();
+        await window.botamFirebaseAPI.signOut();
         await leaveApp();
         alert("관리자에 의해 계정 이용이 중지되었습니다.");
         return;
@@ -9006,6 +9006,7 @@ function stopKobot(){
 
 async function enterApp(currentUser){
   user = currentUser;
+  if(user && !user.id) user.id = user.uid;
   loadVoiceMasterState();
   kobotLoadReplyMode();
 
@@ -9029,7 +9030,7 @@ await loadAdminPushSettings();
   const accountStatus = profile.account_status || "active";
 
     if(accountStatus !== "active"){
-      await db.auth.signOut();
+      await window.botamFirebaseAPI.signOut();
       await leaveApp();
       alert(accountStatus==="banned" ? "관리자에 의해 영구 추방된 계정입니다." : "탈퇴 처리된 계정입니다. 관리자에게 문의하세요.");
       return;
@@ -9068,9 +9069,14 @@ $("loginBtn").addEventListener("click",async()=>{
   const email = $("email").value.trim();
   const password = $("password").value;
 
-  const {data,error} = await db.auth.signInWithPassword({email,password});
-  if(error) return message("로그인 실패: "+error.message);
-  await enterApp(data.user);
+  try{
+    const api=window.botamFirebaseAPI;
+    if(!api?.signIn) throw new Error("Firebase 로그인 기능이 아직 준비되지 않았습니다.");
+    const result=await api.signIn(email,password);
+    await enterApp(result.user);
+  }catch(error){
+    message("로그인 실패: "+(error.message||error));
+  }
 });
 
 
@@ -9185,20 +9191,17 @@ if(box.style.display === "none"){
     return message("비밀번호는 6자 이상 입력하세요.");
   }
 
-  const {data,error} = await db.auth.signUp({
-    email,
-    password,
-    options:{data:{nickname}}
-  });
-
-  if(error){
-    return message("회원가입 실패: " + error.message);
-  }
-
-  if(data.session){
-    await enterApp(data.user);
-  }else{
-    message("회원가입이 완료되었습니다. 이메일 인증이 필요한 경우 인증 후 로그인하세요.");
+  try{
+    const api=window.botamFirebaseAPI;
+    if(!api?.signUp) throw new Error("Firebase 회원가입 기능이 아직 준비되지 않았습니다.");
+    await api.signUp(email,password,nickname);
+    $("signupNickBox").style.display="none";
+    $("signupBtn").textContent="회원가입";
+    $("signupCancelBtn").style.display="none";
+    $("signupNick").value="";
+    message("회원가입 신청이 완료되었습니다. 관리자 승인 후 로그인할 수 있습니다.");
+  }catch(error){
+    message("회원가입 실패: "+(error.message||error));
   }
 });
 
@@ -9420,14 +9423,14 @@ $("recoveryCancelBtn").addEventListener("click",()=>{
 $("logoutBtn").addEventListener("click",async()=>{
   if(!confirm("로그아웃 하시겠습니까?")) return;
 
-  const {error} = await db.auth.signOut();
-
-  if(error){
-    alert("로그아웃 실패: " + error.message);
-    return;
+  try{
+    const api=window.botamFirebaseAPI;
+    if(!api?.signOut) throw new Error("Firebase 로그아웃 기능이 아직 준비되지 않았습니다.");
+    await api.signOut();
+    await leaveApp();
+  }catch(error){
+    alert("로그아웃 실패: "+(error.message||error));
   }
-
-  await leaveApp();
 });
 
 
@@ -9863,13 +9866,9 @@ function showPasswordRecoveryForm(){
     status.textContent = "비밀번호를 변경하고 있어요.";
 
     try{
-      const {error} = await db.auth.updateUser({password});
-
-      if(error){
-        status.textContent = "변경 실패: " + error.message;
-        btn.disabled = false;
-        return;
-      }
+      const api=window.botamFirebaseAPI;
+      if(!api?.changePassword) throw new Error("Firebase 비밀번호 변경 기능이 아직 준비되지 않았습니다.");
+      await api.changePassword(password);
 
       status.textContent = "비밀번호가 변경되었습니다. 다시 로그인해 주세요.";
       alert("비밀번호가 변경되었습니다. 새 비밀번호로 다시 로그인해 주세요.");
@@ -9885,15 +9884,25 @@ function showPasswordRecoveryForm(){
 }
 
   
-db.auth.onAuthStateChange((event,session)=>{
-  if(event==="PASSWORD_RECOVERY"){
-    showPasswordRecoveryForm();
+// Firebase 인증 상태를 복구해 새로고침 후에도 로그인 상태를 유지합니다.
+(async()=>{
+  try{
+    await window.botamFirebaseReady;
+    const api=window.botamFirebaseAPI;
+    if(!api?.watchAuth) throw new Error("Firebase 인증 상태 기능이 아직 준비되지 않았습니다.");
+    api.watchAuth(({user:authUser,error})=>{
+      if(authUser){
+        if(!user) enterApp(authUser);
+      }else if(user){
+        leaveApp();
+      }else if(error){
+        message("인증 상태 확인 실패: "+error.message);
+      }
+    });
+  }catch(error){
+    message("Firebase 인증 초기화 실패: "+error.message);
   }
-
-  if(event==="SIGNED_OUT"){
-    leaveApp();
-  }
-});
+})();
 
 
 // =========================================
