@@ -548,34 +548,49 @@ exports.completeAccountRecovery = onCall({ region: "asia-northeast3" }, async re
   const matches = await db.collection("account_recovery_requests")
     .where("recovery_token_hash", "==", tokenHash).limit(1).get();
   if (matches.empty) throw new HttpsError("permission-denied", "복구 토큰이 유효하지 않거나 이미 사용되었습니다.");
-  const ref = matches.docs[0].ref;
-  const data = matches.docs[0].data();
-  if (data.status !== "approved" || !data.matched_user_id ||
-      !data.recovery_token_expires_at || new Date(data.recovery_token_expires_at).getTime() < Date.now()) {
-    throw new HttpsError("deadline-exceeded", "복구 토큰이 만료되었거나 사용할 수 없습니다.");
-  }
-  const userId = String(data.matched_user_id);
-  if (data.request_type === "email_recovery") {
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(newEmail)) {
-      throw new HttpsError("invalid-argument", "새 이메일 주소를 올바르게 입력해 주세요.");
-    }
-    await getAuth().updateUser(userId, { email: newEmail, emailVerified: false });
-    await db.collection("profiles").doc(userId).update({ email: newEmail, updated_at: new Date().toISOString() });
-  } else if (data.request_type === "password_reset") {
-    if (newPassword.length < 8 || newPassword.length > 72) {
-      throw new HttpsError("invalid-argument", "새 비밀번호는 8~72자로 입력해 주세요.");
-    }
-    await getAuth().updateUser(userId, { password: newPassword });
-  } else {
-    throw new HttpsError("failed-precondition", "지원하지 않는 복구 유형입니다.");
-  }
-  await ref.update({
-    status: "completed", completed_at: new Date().toISOString(),
-    recovery_token_hash: null, recovery_token_expires_at: null
-  });
-  return { success: true, message: "계정 복구가 완료되었습니다. 변경된 계정 정보로 로그인해 주세요." };
-});
 
+  const ref = matches.docs[0].ref;
+  let data;
+  // Atomically claim the one-time token so simultaneous requests cannot redeem it twice.
+  await db.runTransaction(async tx => {
+    const snap = await tx.get(ref);
+    if (!snap.exists) throw new HttpsError("permission-denied", "복구 요청을 찾을 수 없습니다.");
+    data = snap.data();
+    if (data.status !== "approved" || !data.matched_user_id ||
+        !data.recovery_token_expires_at || new Date(data.recovery_token_expires_at).getTime() < Date.now()) {
+      throw new HttpsError("deadline-exceeded", "복구 토큰이 만료되었거나 이미 사용 중입니다.");
+    }
+    tx.update(ref, { status: "redeeming", redemption_started_at: new Date().toISOString() });
+  });
+
+  const userId = String(data.matched_user_id);
+  try {
+    if (data.request_type === "email_recovery") {
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(newEmail)) {
+        throw new HttpsError("invalid-argument", "새 이메일 주소를 올바르게 입력해 주세요.");
+      }
+      await getAuth().updateUser(userId, { email: newEmail, emailVerified: false });
+      await db.collection("profiles").doc(userId).update({ email: newEmail, updated_at: new Date().toISOString() });
+    } else if (data.request_type === "password_reset") {
+      if (newPassword.length < 8 || newPassword.length > 72) {
+        throw new HttpsError("invalid-argument", "새 비밀번호는 8~72자로 입력해 주세요.");
+      }
+      await getAuth().updateUser(userId, { password: newPassword });
+    } else {
+      throw new HttpsError("failed-precondition", "지원하지 않는 복구 유형입니다.");
+    }
+
+    await ref.update({
+      status: "completed", completed_at: new Date().toISOString(),
+      recovery_token_hash: null, recovery_token_expires_at: null
+    });
+    return { success: true, message: "계정 복구가 완료되었습니다. 변경된 계정 정보로 로그인해 주세요." };
+  } catch (error) {
+    // Allow a retry if the external Auth update failed before completion.
+    await ref.update({ status: "approved", redemption_started_at: null }).catch(() => {});
+    throw error;
+  }
+});
 
 // Save the full fixed-boss weekly schedule as one atomic document.
 exports.adminSaveFixedBossSchedule = onCall({ region: "asia-northeast3" }, async request => {
