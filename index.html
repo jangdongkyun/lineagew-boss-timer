@@ -2266,10 +2266,10 @@ async function togglePushMaster(){
       if(deviceResult === false) throw new Error("이 기기의 푸시 등록 상태를 변경하지 못했습니다.");
     }
     const updated={...myAlertSettings,user_id:user.id,push_enabled:nextEnabled,updated_at:new Date().toISOString()};
-    const {data,error}=await db.from("user_alert_settings")
-      .upsert(updated,{onConflict:"user_id"}).select().single();
-    if(error) throw error;
-    myAlertSettings=data;
+    const api=window.botamFirebaseAPI;
+    if(!api?.saveMyAlertSettings) throw new Error("Firebase 알림 설정 저장 기능이 아직 준비되지 않았습니다.");
+    await api.saveMyAlertSettings(user.id,updated);
+    myAlertSettings=updated;
     applyPushMasterState();
     alert(nextEnabled
       ? "푸시 알림 설정을 켰습니다. 이 기기가 푸시 등록되어 있어야 알림을 받을 수 있습니다."
@@ -2423,14 +2423,13 @@ document.addEventListener("keydown",event=>{
 async function loadMyAlertSettings() {
   if (!user) return;
 
-  const { data, error } = await db
-    .from("user_alert_settings")
-    .select("*")
-    .eq("user_id", user.id)
-    .maybeSingle();
-
-  if (error) {
-    console.error("개인 알림 설정 불러오기 실패:", error);
+  const api=window.botamFirebaseAPI;
+  let data=null;
+  try{
+    if(!api?.getAlertSettings) throw new Error("Firebase 알림 설정 기능이 아직 준비되지 않았습니다.");
+    data=await api.getAlertSettings(user.id);
+  }catch(error){
+    console.error("개인 알림 설정 불러오기 실패:",error);
     // 조회 오류가 있어도 설정창 진입을 막거나 확인 팝업을 띄우지 않습니다.
     // 기본값을 화면에 표시하고 저장 시 서버에 다시 반영합니다.
     myAlertSettings = {
@@ -2492,11 +2491,14 @@ async function loadMyAlertSettings() {
       voice_name: ""
     };
 
-    const { data: savedData, error: saveError } = await db
-      .from("user_alert_settings")
-      .upsert(defaultSettings, { onConflict: "user_id" })
-      .select()
-      .single();
+    let savedData=null;
+    let saveError=null;
+    try{
+      const api=window.botamFirebaseAPI;
+      if(!api?.saveMyAlertSettings) throw new Error("Firebase 알림 설정 저장 기능이 아직 준비되지 않았습니다.");
+      await api.saveMyAlertSettings(user.id,defaultSettings);
+      savedData=defaultSettings;
+    }catch(error){ saveError=error; }
 
     if (saveError) {
       console.error("개인 알림 기본 설정 저장 실패:", saveError);
@@ -6835,19 +6837,17 @@ async function savePersonalAlertSettings(){
     updated_at: new Date().toISOString()
   };
 
-  const {data,error} = await db
-    .from("user_alert_settings")
-    .upsert(updated,{onConflict:"user_id"})
-    .select()
-    .single();
-
-  if(error){
+  const api=window.botamFirebaseAPI;
+  try{
+    if(!api?.saveMyAlertSettings) throw new Error("Firebase 알림 설정 저장 기능이 아직 준비되지 않았습니다.");
+    await api.saveMyAlertSettings(user.id,updated);
+  }catch(error){
     console.error("개인 알림 설정 저장 실패:",error);
     alert("설정 저장 실패: " + error.message);
     return;
   }
 
-  myAlertSettings = data;
+  myAlertSettings = updated;
   applyVoiceMasterState();
   applyPushMasterState();
   closeBackPopup("personalAlertModal");
