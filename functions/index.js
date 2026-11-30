@@ -789,25 +789,29 @@ exports.gameChatIngest = onRequest({ region:"asia-northeast3", cors:false }, asy
     const cutAt=resolveChatCutAt(parsed.hour,parsed.minute,messageAt);
     let resultStatus="processed";
     await db.runTransaction(async tx=>{
-      const [existing,profileSnap,recordsSnap]=await Promise.all([
+      const numericBossId=Number(parsed.bossId);
+      const numericQuery=Number.isFinite(numericBossId)?db.collection("cut_records").where("boss_id","==",numericBossId).where("server_id","==",Number(device.server_id)):null;
+      const [existing,profileSnap,stringRecords,numericRecords]=await Promise.all([
         tx.get(logRef),
         mappedUserId?tx.get(db.collection("profiles").doc(mappedUserId)):Promise.resolve(null),
-        tx.get(db.collection("cut_records").where("boss_id","==",parsed.bossId).where("server_id","==",Number(device.server_id)))
+        tx.get(db.collection("cut_records").where("boss_id","==",parsed.bossId).where("server_id","==",Number(device.server_id))),
+        numericQuery?tx.get(numericQuery):Promise.resolve(null)
       ]);
       if(existing.exists){resultStatus="duplicate";return;}
+      const recordsDocs=[...stringRecords.docs,...(numericRecords?numericRecords.docs:[])].filter((d,i,all)=>all.findIndex(x=>x.id===d.id)===i);
       const now=new Date().toISOString();
       if(parsed.action==="cut"){
         const recordRef=db.collection("cut_records").doc();
-        const record={boss_id:parsed.bossId,server_id:Number(device.server_id),cut_at:cutAt,
+        const record={boss_id:parsed.bossId,server_id:Number(device.server_id),cut_at:cutAt.toISOString(),
           created_by:mappedUserId||device.owner_user_id,created_by_nickname:profileSnap?.exists?(profileSnap.data().nickname||gameNickname):gameNickname,
           updated_at:now,updated_by:device.owner_user_id,pending_delete_at:null,source:"game_chat"};
         tx.set(recordRef,record);
         historyDoc(tx,{server_id:Number(device.server_id),action:"INSERT",record_id:recordRef.id,new_data:{id:recordRef.id,...record},changed_by:device.owner_user_id});
-        const active=recordsSnap.docs.filter(d=>!d.data().pending_delete_at).sort((a,b)=>new Date(b.data().updated_at||b.data().cut_at||0)-new Date(a.data().updated_at||a.data().cut_at||0));
+        const active=recordsDocs.filter(d=>!d.data().pending_delete_at).sort((a,b)=>new Date(b.data().updated_at||b.data().cut_at||0)-new Date(a.data().updated_at||a.data().cut_at||0));
         const pendingAt=new Date(Date.now()+10*60*1000).toISOString();
         active.slice(2).forEach(d=>{tx.update(d.ref,{pending_delete_at:pendingAt,updated_at:now,updated_by:device.owner_user_id});historyDoc(tx,{server_id:Number(device.server_id),action:"UPDATE",record_id:d.id,old_data:d.data(),new_data:{...d.data(),pending_delete_at:pendingAt},changed_by:device.owner_user_id});});
       } else {
-        const candidates=recordsSnap.docs.filter(d=>!d.data().pending_delete_at);
+        const candidates=recordsDocs.filter(d=>!d.data().pending_delete_at);
         const target=candidates.find(d=>{
           const value=d.data().cut_at;
           const timestamp=value?.toDate ? value.toDate().getTime() : new Date(value).getTime();
