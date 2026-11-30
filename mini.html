@@ -77,6 +77,7 @@ button:disabled{opacity:.45}
 <div id="message"></div>
 </main>
 <script type="module">
+import "./firebase-config.js";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
 import { getBosses, getCuts, addCut, rollbackCut as firebaseRollbackCut, cancelOwnCut, watchCuts } from "./firebase-data.js";
 let user=null,profile=null,bosses=[],cuts=[],serverId=1,busy=false,channel=null,selectedPopupBossId=null,showAllBosses=false;
