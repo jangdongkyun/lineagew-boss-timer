@@ -12,6 +12,23 @@ function requireServerId(value) {
   if (![1, 2, 3].includes(n)) throw new HttpsError("invalid-argument", "서버 번호가 올바르지 않습니다.");
   return n;
 }
+exports.getPublicMemberActivity = onCall({ region: "asia-northeast3" }, async request => {
+  if (!request.auth) throw new HttpsError("unauthenticated", "로그인이 필요합니다.");
+  await requireActiveUser(request.auth.uid);
+  const limit = Math.max(1, Math.min(5000, Number(request.data?.limit) || 200));
+  const snap = await db.collection("member_activity_log").limit(limit).get();
+  return snap.docs.map(d => {
+    const row = d.data();
+    return {
+      id: d.id,
+      user_id: String(row.user_id || ""),
+      nickname: String(row.nickname || "혈맹원").slice(0, 24),
+      server_id: Number(row.server_id || 0),
+      cut_at: row.cut_at || null
+    };
+  }).filter(row => [1, 2, 3].includes(row.server_id) && row.user_id && row.cut_at);
+});
+
 exports.getPublicMembers = onCall({ region: "asia-northeast3" }, async request => {
   if (!request.auth) throw new HttpsError("unauthenticated", "로그인이 필요합니다.");
   await requireActiveUser(request.auth.uid);
