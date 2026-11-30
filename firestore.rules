@@ -18,7 +18,7 @@ service cloud.firestore {
     }
 
     match /profiles/{userId} {
-      allow read: if activeMember() && (userId == request.auth.uid || admin());
+      allow read: if activeMember();
       allow create, delete: if false;
       allow update: if activeMember() && userId == request.auth.uid
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nickname', 'updated_at']);
@@ -33,6 +33,21 @@ service cloud.firestore {
       allow read: if activeMember();
       // All cut mutations are performed by authenticated Cloud Functions using Admin SDK.
       allow create, update, delete: if false;
+    }
+
+    match /cut_record_history/{historyId} {
+      allow read: if activeMember();
+      allow write: if false;
+    }
+
+    match /monthly_participation_summary/{summaryId} {
+      allow read: if activeMember();
+      allow write: if false;
+    }
+
+    match /member_activity_log/{logId} {
+      allow read: if admin();
+      allow write: if false;
     }
 
     match /user_alert_settings/{userId} {
