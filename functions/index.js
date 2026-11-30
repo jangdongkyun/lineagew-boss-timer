@@ -85,7 +85,7 @@ async function enqueueBossPushTasks({ recordId, bossId, serverId, cutAt, boss })
     recordId, bossId: String(bossId), serverId: Number(serverId),
     cutAt: new Date(cutAt).toISOString(), expectedSpawnAt: spawnAt.toISOString(),
     offsetMs: item.ms, settingField: item.field, message: item.label
-  }, { scheduleTime: item.at, dispatchDeadlineSeconds: 60 })));
+  }, { scheduleDelaySeconds: Math.max(1, Math.ceil((item.at.getTime() - Date.now()) / 1000)), dispatchDeadlineSeconds: 60 })));
 }
 
 function isInPushQuietHours(settings) {
