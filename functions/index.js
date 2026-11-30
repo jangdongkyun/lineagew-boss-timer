@@ -1,6 +1,6 @@
 const { onCall, HttpsError } = require("firebase-functions/v2/https");
 const { initializeApp } = require("firebase-admin/app");
-const { getFirestore, Timestamp } = require("firebase-admin/firestore");
+const { getFirestore } = require("firebase-admin/firestore");
 
 initializeApp();
 const db = getFirestore();
@@ -22,8 +22,8 @@ function historyDoc(tx, payload) {
   const ref = db.collection("cut_record_history").doc();
   tx.set(ref, {
     ...payload,
-    changed_at: Timestamp.now(),
-    created_at: Timestamp.now()
+    changed_at: new Date().toISOString(),
+    created_at: new Date().toISOString()
   });
 }
 
@@ -44,9 +44,9 @@ exports.registerCut = onCall({ region: "asia-northeast3" }, async request => {
   }
   const recordsRef = db.collection("cut_records");
   const newRef = recordsRef.doc();
-  const now = Timestamp.now();
-  const cutTimestamp = Timestamp.fromDate(cutAt);
-  const pendingAt = Timestamp.fromDate(new Date(Date.now() + 10 * 60 * 1000));
+  const now = new Date().toISOString();
+  const cutTimestamp = cutAt.toISOString();
+  const pendingAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
 
   await db.runTransaction(async tx => {
     const existing = await tx.get(recordsRef.where("boss_id", "==", bossId).where("server_id", "==", serverId));
@@ -97,8 +97,8 @@ exports.rollbackCut = onCall({ region: "asia-northeast3" }, async request => {
                       new Date(a.data.updated_at?.toDate?.() || a.data.cut_at?.toDate?.() || 0));
     const selectedIndex = rows.findIndex(x => x.id === selectedId);
     if (selectedIndex < 0 || rows.length < 2) throw new HttpsError("failed-precondition", "복구할 컷 기록을 찾을 수 없습니다.");
-    const now = Timestamp.now();
-    const pendingAt = Timestamp.fromDate(new Date(Date.now() + 10 * 60 * 1000));
+    const now = new Date().toISOString();
+    const pendingAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
     rows.forEach((row, i) => {
       const pending = i < selectedIndex ? pendingAt : null;
       tx.update(row.ref, { pending_delete_at: pending, updated_at: now, updated_by: uid });
