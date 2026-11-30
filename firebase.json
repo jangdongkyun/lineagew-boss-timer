@@ -13,7 +13,21 @@
       "**/node_modules/**",
       "**/*service-account*.json",
       "**/export-data*.json",
-      "**/*.log"
+      "**/*.log",
+      ".github/**",
+      "docs/**",
+      "functions/**",
+      "pc-chat-capture/**",
+      "supabase/**",
+      "tests/**",
+      "firebase-login-test.html",
+      "firestore.rules",
+      "firestore.indexes.json",
+      "**/*.md",
+      "**/*.py",
+      "**/*.sql",
+      "**/requirements.txt",
+      "**/package.json"
     ],
     "headers": [
       {
