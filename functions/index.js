@@ -490,6 +490,29 @@ exports.submitAccountRecovery = onCall({ region: "asia-northeast3" }, async requ
     throw new HttpsError("invalid-argument", "계정 복구 유형이 올바르지 않습니다.");
   }
 
+  // Throttle anonymous recovery submissions to prevent request/document abuse.
+  const windowStart = Math.floor(Date.now() / (60 * 60 * 1000));
+  const identity = type === "password_reset" ? email : nickname.toLocaleLowerCase("ko-KR") + "|" + newEmail;
+  const ip = String(request.rawRequest?.ip || "unknown");
+  const identityKey = crypto.createHash("sha256").update(type + "|" + identity).digest("hex");
+  const ipKey = crypto.createHash("sha256").update(ip).digest("hex");
+  const identityLimitRef = db.collection("account_recovery_rate_limits").doc("identity_" + identityKey);
+  const ipLimitRef = db.collection("account_recovery_rate_limits").doc("ip_" + ipKey);
+  await db.runTransaction(async tx => {
+    const [identitySnap, ipSnap] = await Promise.all([
+      tx.get(identityLimitRef), tx.get(ipLimitRef)
+    ]);
+    const identityCount = identitySnap.exists && identitySnap.data().window === windowStart
+      ? Number(identitySnap.data().count || 0) : 0;
+    const ipCount = ipSnap.exists && ipSnap.data().window === windowStart
+      ? Number(ipSnap.data().count || 0) : 0;
+    if (identityCount >= 5 || ipCount >= 20) {
+      throw new HttpsError("resource-exhausted", "계정 복구 신청이 너무 많습니다. 한 시간 후 다시 시도해 주세요.");
+    }
+    tx.set(identityLimitRef, { window: windowStart, count: identityCount + 1, updated_at: new Date().toISOString() });
+    tx.set(ipLimitRef, { window: windowStart, count: ipCount + 1, updated_at: new Date().toISOString() });
+  });
+
   const ref = db.collection("account_recovery_requests").doc();
   const now = new Date().toISOString();
   const record = {
