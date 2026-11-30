@@ -1,8 +1,9 @@
 // Firebase Firestore data layer for the staging migration.
 // Existing Supabase-backed screens are intentionally not switched until all workflows
 // (admin operations, rollback, recovery, notifications) have Firebase server handlers.
+import { httpsCallable } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-functions.js";
 import {
-  collection, doc, getDoc, getDocs, addDoc, query, where, onSnapshot
+  collection, doc, getDoc, getDocs, query, where, onSnapshot
 } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 
 function getDb() {
@@ -36,21 +37,22 @@ export async function getCuts(serverId, limit = 150) {
   return sortByDateDesc(snap.docs.map(d => ({ id: d.id, ...d.data() })), "cut_at").slice(0, limit);
 }
 
-export async function addCut({ bossId, serverId, cutAt, user, nickname }) {
+export async function addCut({ bossId, serverId, cutAt }) {
   if (![1, 2, 3].includes(Number(serverId))) throw new Error("잘못된 서버 번호입니다.");
-  if (!user?.uid) throw new Error("로그인이 필요합니다.");
-  const now = new Date().toISOString();
-  const ref = await addDoc(collection(getDb(), "cut_records"), {
-    boss_id: bossId,
-    server_id: Number(serverId),
-    cut_at: cutAt,
-    created_by: user.uid,
-    created_by_nickname: nickname || "혈맹원",
-    updated_at: now,
-    updated_by: user.uid,
-    pending_delete_at: null
-  });
-  return { id: ref.id };
+  const auth = window.botamFirebase?.auth;
+  if (!auth?.currentUser) throw new Error("로그인이 필요합니다.");
+  const fn = httpsCallable((await import("https://www.gstatic.com/firebasejs/11.10.0/firebase-functions.js")).getFunctions(window.botamFirebase.app, "asia-northeast3"), "registerCut");
+  const result = await fn({ bossId, serverId: Number(serverId), cutAt });
+  return result.data;
+}
+
+export async function rollbackCut({ bossId, serverId, selectedRecordId }) {
+  const auth = window.botamFirebase?.auth;
+  if (!auth?.currentUser) throw new Error("로그인이 필요합니다.");
+  const { getFunctions, httpsCallable } = await import("https://www.gstatic.com/firebasejs/11.10.0/firebase-functions.js");
+  const fn = httpsCallable(getFunctions(window.botamFirebase.app, "asia-northeast3"), "rollbackCut");
+  const result = await fn({ bossId, serverId: Number(serverId), selectedRecordId });
+  return result.data;
 }
 
 export function watchCuts(serverId, callback, onError = console.error) {
