@@ -3,7 +3,7 @@
 // (admin operations, rollback, recovery, notifications) have Firebase server handlers.
 import { httpsCallable } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-functions.js";
 import {
-  collection, doc, getDoc, getDocs, query, where, onSnapshot
+  collection, doc, getDoc, getDocs, query, where, onSnapshot, setDoc, updateDoc
 } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 
 function getDb() {
@@ -131,3 +131,44 @@ export const adminSaveWeeklyLootSchedule = rows =>
 
 export const adminSetMemberAccessStatus = (userId, status) =>
   callAdminFunction("adminSetMemberAccessStatus", { userId, status });
+
+
+// Read helpers for the existing main and mini screens.
+export async function getMembers() {
+  const snap = await getDocs(collection(getDb(), "profiles"));
+  return snap.docs.map(d => ({ id: d.id, ...d.data() }))
+    .sort((a, b) => String(a.created_at || "").localeCompare(String(b.created_at || "")));
+}
+export async function getPresence() {
+  const snap = await getDocs(collection(getDb(), "presence"));
+  return snap.docs.map(d => ({ id: d.id, ...d.data() }));
+}
+export async function getParticipationSummary() {
+  const snap = await getDocs(collection(getDb(), "monthly_participation_summary"));
+  return snap.docs.map(d => ({ id: d.id, ...d.data() }));
+}
+export async function getMemberAccessRequests() {
+  const snap = await getDocs(query(collection(getDb(), "member_access"), where("status", "==", "pending")));
+  return snap.docs.map(d => ({ id: d.id, ...d.data() }));
+}
+export async function getAccountRecoveryRequests() {
+  const snap = await getDocs(query(collection(getDb(), "account_recovery_requests"), where("status", "==", "pending_admin")));
+  return snap.docs.map(d => ({ id: d.id, ...d.data() }));
+}
+export async function saveMyProfile(uid, changes) {
+  if (!uid || uid !== window.botamFirebase?.auth?.currentUser?.uid) throw new Error("본인 프로필만 수정할 수 있습니다.");
+  const allowed = {};
+  if (Object.hasOwn(changes, "nickname")) allowed.nickname = String(changes.nickname).trim();
+  if (Object.hasOwn(changes, "updated_at")) allowed.updated_at = changes.updated_at;
+  await updateDoc(doc(getDb(), "profiles", uid), allowed);
+}
+export async function saveMyAlertSettings(uid, settings) {
+  if (!uid || uid !== window.botamFirebase?.auth?.currentUser?.uid) throw new Error("본인 알림 설정만 수정할 수 있습니다.");
+  await setDoc(doc(getDb(), "user_alert_settings", uid), { ...settings, user_id: uid, updated_at: new Date().toISOString() }, { merge: true });
+}
+export function watchMembers(callback, onError = console.error) {
+  return onSnapshot(collection(getDb(), "profiles"), snap => callback(snap.docs.map(d => ({ id: d.id, ...d.data() }))), onError);
+}
+export function watchPresence(callback, onError = console.error) {
+  return onSnapshot(collection(getDb(), "presence"), snap => callback(snap.docs.map(d => ({ id: d.id, ...d.data() }))), onError);
+}
