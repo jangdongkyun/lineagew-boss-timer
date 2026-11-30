@@ -4864,249 +4864,83 @@ function renderClanMembers(){
   
 // 계정 복구 요청 목록 불러오기
 
-async function loadRecoveryRequests(){
+async async function loadRecoveryRequests(){
   const container = document.getElementById("adminRecoveryList");
   if(!container) return;
-
   container.textContent = "계정 복구 요청을 불러오는 중...";
-
-  const {data, error} = await db
-    .from("account_recovery_requests")
-.select(`
-  id,
-  request_type,
-  requested_email,
-  requested_nickname,
-  new_email,
-  status,
-  created_at
-`)
-    .order("created_at", {ascending:false});
-
-  if(error){
-    console.error("계정 복구 요청 조회 실패:", error);
-    container.textContent = "계정 복구 요청을 불러오지 못했습니다.";
-    return;
-  }
-
-  container.replaceChildren();
-
-  const heading = document.createElement("h3");
-  heading.textContent = "계정 복구 요청";
-  container.appendChild(heading);
-
-  if(!data || data.length === 0){
-    const empty = document.createElement("div");
-    empty.textContent = "접수된 계정 복구 요청이 없습니다.";
-    container.appendChild(empty);
-    return;
-  }
-
-  data.forEach(request=>{
-    const card = document.createElement("div");
-
-    card.style.cssText = `
-      padding:14px;
-      margin:10px 0;
-      border:1px solid #806b3e;
-      border-radius:9px;
-      background:rgba(255,255,255,.03);
-    `;
-
-    const title = document.createElement("strong");
-    title.textContent =
-      request.request_type === "password_reset"
-        ? "비밀번호 찾기"
-        : "아이디 찾기";
-
-    card.appendChild(title);
-
-const details = [
-  "기존 이메일: " + (request.requested_email || "-"),
-  "닉네임: " + (request.requested_nickname || "-"),
-  "변경 신청 이메일: " + (request.new_email || "-"),
-  "상태: " + request.status,
-  "접수: " + new Date(request.created_at).toLocaleString("ko-KR")
-];
-
-    details.forEach(value=>{
-      const line = document.createElement("div");
-      line.textContent = value;
-      line.style.marginTop = "5px";
-      card.appendChild(line);
-    });
-
-    if(request.status === "pending_admin"){
-      const memberLabel = document.createElement("div");
-      memberLabel.textContent = "본인 확인된 기존 회원 선택";
-      memberLabel.style.marginTop = "12px";
-      card.appendChild(memberLabel);
-
-      const memberSelect = document.createElement("select");
-      memberSelect.style.cssText = `
-        width:100%;
-        padding:10px;
-        margin-top:6px;
-        border-radius:7px;
-      `;
-
-      const defaultOption = document.createElement("option");
-      defaultOption.value = "";
-      defaultOption.textContent = "기존 회원 선택";
-      memberSelect.appendChild(defaultOption);
-
-      (members || []).forEach(member=>{
-        const option = document.createElement("option");
-        option.value = member.id;
-        option.textContent =
-          (member.nickname || "닉네임 없음") +
-          " (" + member.id + ")";
-        memberSelect.appendChild(option);
-      });
-
-      card.appendChild(memberSelect);
-
-      const noteInput = document.createElement("input");
-      noteInput.type = "text";
-      noteInput.placeholder = "관리자 확인 메모 (선택)";
-      noteInput.maxLength = 300;
-      noteInput.style.cssText = `
-        width:100%;
-        box-sizing:border-box;
-        padding:10px;
-        margin-top:8px;
-        border-radius:7px;
-      `;
-      card.appendChild(noteInput);
-
-      const buttonArea = document.createElement("div");
-      buttonArea.style.cssText = `
-        display:flex;
-        gap:8px;
-        margin-top:10px;
-      `;
-
-      const approveButton = document.createElement("button");
-      approveButton.type = "button";
-      approveButton.textContent = "승인";
-      approveButton.style.flex = "1";
-
-      const rejectButton = document.createElement("button");
-      rejectButton.type = "button";
-      rejectButton.textContent = "거절";
-      rejectButton.className = "ghost";
-      rejectButton.style.flex = "1";
-
-      approveButton.addEventListener("click", async ()=>{
-        const matchedUserId = memberSelect.value;
-
-        if(!matchedUserId){
-          alert("본인 확인이 완료된 기존 회원을 선택해 주세요.");
-          return;
-        }
-
-        if(!confirm(
-          "선택한 회원의 계정 복구 요청을 승인할까요?\n\n" +
-          "승인 후 일회용 인증번호가 발급됩니다."
-        )){
-          return;
-        }
-
-        approveButton.disabled = true;
-        rejectButton.disabled = true;
-
-        try{
-          const {data: result, error: invokeError} =
-            await db.functions.invoke(
-              "admin-review-account-recovery",
-              {
-                body:{
-                  request_id: request.id,
-                  action: "approve",
-                  matched_user_id: matchedUserId,
-                  admin_note: noteInput.value.trim()
-                }
-              }
-            );
-
-          if(invokeError) throw invokeError;
-
-          if(!result || !result.success){
-            throw new Error(
-              result?.error || "승인 처리에 실패했습니다."
-            );
-          }
-
-alert(
-  "복구 요청이 승인되었습니다.\n\n" +
-  "일회용 복구 토큰:\n" +
-  result.recovery_token +
-  "\n\n유효시간: 15분\n" +
-  "이 토큰을 해당 회원에게 안전한 별도 경로로 전달해 주세요."
-);
-
-          await loadRecoveryRequests();
-          await loadAdminPendingTasks();
-
-        }catch(error){
-          console.error("복구 승인 실패:", error);
-          alert("승인 실패: " + error.message);
-          approveButton.disabled = false;
-          rejectButton.disabled = false;
-        }
-      });
-
-      rejectButton.addEventListener("click", async ()=>{
-        if(!confirm("이 복구 요청을 거절할까요?")){
-          return;
-        }
-
-        approveButton.disabled = true;
-        rejectButton.disabled = true;
-
-        try{
-          const {data: result, error: invokeError} =
-            await db.functions.invoke(
-              "admin-review-account-recovery",
-              {
-                body:{
-                  request_id: request.id,
-                  action: "reject",
-                  admin_note: noteInput.value.trim()
-                }
-              }
-            );
-
-          if(invokeError) throw invokeError;
-
-          if(!result || !result.success){
-            throw new Error(
-              result?.error || "거절 처리에 실패했습니다."
-            );
-          }
-
-          alert("복구 요청을 거절했습니다.");
-
-          await loadRecoveryRequests();
-          await loadAdminPendingTasks();
-
-        }catch(error){
-          console.error("복구 거절 실패:", error);
-          alert("거절 실패: " + error.message);
-          approveButton.disabled = false;
-          rejectButton.disabled = false;
-        }
-      });
-
-      buttonArea.appendChild(approveButton);
-      buttonArea.appendChild(rejectButton);
-      card.appendChild(buttonArea);
+  try{
+    const api=window.botamFirebaseAPI;
+    if(!api?.getAccountRecoveryRequests) throw new Error("Firebase 계정 복구 기능이 아직 준비되지 않았습니다.");
+    const data=await api.getAccountRecoveryRequests();
+    container.replaceChildren();
+    const heading=document.createElement("h3");
+    heading.textContent="계정 복구 요청";
+    container.appendChild(heading);
+    if(!data?.length){
+      const empty=document.createElement("div");
+      empty.textContent="접수된 계정 복구 요청이 없습니다.";
+      container.appendChild(empty);
+      return;
     }
-
-    container.appendChild(card);
-  });
+    data.forEach(request=>{
+      const card=document.createElement("div");
+      card.style.cssText="padding:14px;margin:10px 0;border:1px solid #806b3e;border-radius:9px;background:rgba(255,255,255,.03)";
+      const title=document.createElement("strong");
+      title.textContent=request.request_type==="password_reset"?"비밀번호 찾기":"아이디 찾기";
+      card.appendChild(title);
+      [
+        "기존 이메일: "+(request.requested_email||"-"),
+        "닉네임: "+(request.requested_nickname||"-"),
+        "변경 신청 이메일: "+(request.new_email||"-"),
+        "상태: "+request.status,
+        "접수: "+(request.created_at?new Date(request.created_at).toLocaleString("ko-KR"):"-")
+      ].forEach(value=>{
+        const line=document.createElement("div");line.textContent=value;line.style.marginTop="5px";card.appendChild(line);
+      });
+      if(request.status==="pending_admin"){
+        const memberLabel=document.createElement("div");memberLabel.textContent="본인 확인된 기존 회원 선택";memberLabel.style.marginTop="12px";card.appendChild(memberLabel);
+        const memberSelect=document.createElement("select");
+        memberSelect.style.cssText="width:100%;padding:10px;margin-top:6px;border-radius:7px";
+        const defaultOption=document.createElement("option");defaultOption.value="";defaultOption.textContent="기존 회원 선택";memberSelect.appendChild(defaultOption);
+        (members||[]).forEach(member=>{
+          const option=document.createElement("option");option.value=member.id;option.textContent=(member.nickname||"닉네임 없음")+" ("+member.id+")";memberSelect.appendChild(option);
+        });
+        card.appendChild(memberSelect);
+        const noteInput=document.createElement("input");noteInput.type="text";noteInput.placeholder="관리자 확인 메모 (선택)";noteInput.maxLength=300;
+        noteInput.style.cssText="width:100%;box-sizing:border-box;padding:10px;margin-top:8px;border-radius:7px";card.appendChild(noteInput);
+        const buttonArea=document.createElement("div");buttonArea.style.cssText="display:flex;gap:8px;margin-top:10px";
+        const approveButton=document.createElement("button");approveButton.type="button";approveButton.textContent="승인";approveButton.style.flex="1";
+        const rejectButton=document.createElement("button");rejectButton.type="button";rejectButton.textContent="거절";rejectButton.className="ghost";rejectButton.style.flex="1";
+        approveButton.addEventListener("click",async()=>{
+          if(!memberSelect.value){alert("본인 확인이 완료된 기존 회원을 선택해 주세요.");return;}
+          if(!confirm("선택한 회원의 계정 복구 요청을 승인할까요?\n\n승인 후 일회용 인증번호가 발급됩니다.")) return;
+          approveButton.disabled=true;rejectButton.disabled=true;
+          try{
+            const api=window.botamFirebaseAPI;
+            const result=await api.reviewAccountRecovery({request_id:request.id,action:"approve",matched_user_id:memberSelect.value,admin_note:noteInput.value.trim()});
+            alert("복구 요청이 승인되었습니다.\n\n일회용 복구 토큰:\n"+result.recovery_token+"\n\n유효시간: 15분\n이 토큰을 해당 회원에게 안전한 별도 경로로 전달해 주세요.");
+            await loadRecoveryRequests();await loadAdminPendingTasks();
+          }catch(error){console.error("복구 승인 실패:",error);alert("승인 실패: "+(error.message||error));approveButton.disabled=false;rejectButton.disabled=false;}
+        });
+        rejectButton.addEventListener("click",async()=>{
+          if(!confirm("이 복구 요청을 거절할까요?")) return;
+          approveButton.disabled=true;rejectButton.disabled=true;
+          try{
+            const api=window.botamFirebaseAPI;
+            await api.reviewAccountRecovery({request_id:request.id,action:"reject",admin_note:noteInput.value.trim()});
+            alert("복구 요청을 거절했습니다.");
+            await loadRecoveryRequests();await loadAdminPendingTasks();
+          }catch(error){console.error("복구 거절 실패:",error);alert("거절 실패: "+(error.message||error));approveButton.disabled=false;rejectButton.disabled=false;}
+        });
+        buttonArea.appendChild(approveButton);buttonArea.appendChild(rejectButton);card.appendChild(buttonArea);
+      }
+      container.appendChild(card);
+    });
+  }catch(error){
+    console.error("계정 복구 요청 조회 실패:",error);
+    container.textContent="계정 복구 요청을 불러오지 못했습니다: "+(error.message||error);
+  }
 }
-
 
   
 // 관리자 처리 대기 건수 및 신규 회원 승인 목록
@@ -5121,21 +4955,11 @@ async function loadAdminPendingTasks(){
   }
 
   try{
-    const [memberResult,recoveryResult]=await Promise.all([
-      db.from("member_access")
-        .select("user_id,status,created_at")
-        .eq("status","pending")
-        .order("created_at",{ascending:true}),
-      db.from("account_recovery_requests")
-        .select("id,request_type,status")
-        .eq("status","pending_admin")
-    ]);
-
-    if(memberResult.error) throw memberResult.error;
-    if(recoveryResult.error) throw recoveryResult.error;
-
-    adminPendingState.memberRows=memberResult.data||[];
-    adminPendingState.recoveryRows=recoveryResult.data||[];
+    const api=window.botamFirebaseAPI;
+    if(!api?.getMemberAccessRequests || !api?.getAccountRecoveryRequests) throw new Error("Firebase 관리자 조회 기능이 아직 준비되지 않았습니다.");
+    const [memberRows,recoveryRows]=await Promise.all([api.getMemberAccessRequests(),api.getAccountRecoveryRequests()]);
+    adminPendingState.memberRows=memberRows||[];
+    adminPendingState.recoveryRows=(recoveryRows||[]).filter(x=>x.status==="pending_admin");
 
     const memberCount=adminPendingState.memberRows.length;
     const recoveryRows=adminPendingState.recoveryRows;
