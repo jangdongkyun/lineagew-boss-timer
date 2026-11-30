@@ -20,7 +20,7 @@ service cloud.firestore {
     match /profiles/{userId} {
       // A member may read only their own full profile. Other members are exposed
       // through getPublicMembers, which returns a strict public-field allowlist.
-      allow read: if signedIn() && userId == request.auth.uid;
+      allow read: if signedIn() && (userId == request.auth.uid || admin());
       allow create: if signedIn() && userId == request.auth.uid
         && request.resource.data.keys().hasOnly([
           'id', 'email', 'nickname', 'role', 'account_status',
@@ -37,12 +37,16 @@ service cloud.firestore {
         && request.resource.data.created_at is string
         && request.resource.data.updated_at is string;
       allow delete: if false;
-      allow update: if activeMember() && userId == request.auth.uid
+      allow update: if (activeMember() && userId == request.auth.uid
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nickname', 'character_class', 'last_server_id', 'updated_at'])
         && (!('nickname' in request.resource.data) || (request.resource.data.nickname is string && request.resource.data.nickname.size() >= 1 && request.resource.data.nickname.size() <= 24))
         && (!('last_server_id' in request.resource.data) || request.resource.data.last_server_id in [1, 2, 3])
         && (!('character_class' in request.resource.data) || request.resource.data.character_class == null || (request.resource.data.character_class is string && request.resource.data.character_class.size() <= 40))
-        && (!('updated_at' in request.resource.data) || request.resource.data.updated_at is string);
+        && (!('updated_at' in request.resource.data) || request.resource.data.updated_at is string))
+        || (admin() && userId != request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['account_status', 'updated_at'])
+          && request.resource.data.account_status in ['active', 'banned', 'withdrawn']
+          && request.resource.data.updated_at is string);
     }
 
     match /bosses/{bossId} {
@@ -89,7 +93,12 @@ service cloud.firestore {
         && request.resource.data.created_at is string
         && getAfter(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.account_status == 'pending'
         && getAfter(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.nickname == request.resource.data.nickname;
-      allow update, delete: if false;
+      allow update: if admin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'reviewed_at', 'reviewed_by'])
+        && request.resource.data.status in ['approved', 'rejected']
+        && request.resource.data.reviewed_at is string
+        && request.resource.data.reviewed_by == request.auth.uid;
+      allow delete: if false;
     }
 
     match /account_recovery_requests/{requestId} {
