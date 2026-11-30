@@ -286,12 +286,15 @@ export function watchAlertSettings(uid, callback, onError = console.error) {
 
 export function watchServerHistory(serverId, callback, onError = console.error) {
   if (![1, 2, 3].includes(Number(serverId))) throw new Error("잘못된 서버 번호입니다.");
-  const q = query(collection(getDb(), "cut_record_history"), where("server_id", "==", Number(serverId)));
+  // Keep the live history subscription bounded just like getServerHistory.
+  const q = query(
+    collection(getDb(), "cut_record_history"),
+    where("server_id", "==", Number(serverId)),
+    orderBy("created_at", "desc"),
+    limit(500)
+  );
   return onSnapshot(q, snap => {
-    callback(sortByDateDesc(
-      snap.docs.map(d => ({ id: d.id, ...d.data() })),
-      "created_at"
-    ));
+    callback(snap.docs.map(d => ({ id: d.id, ...d.data() })));
   }, onError);
 }
 
