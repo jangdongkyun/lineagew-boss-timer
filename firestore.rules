@@ -31,11 +31,8 @@ service cloud.firestore {
 
     match /cut_records/{recordId} {
       allow read: if activeMember();
-      allow create: if activeMember()
-        && request.resource.data.created_by == request.auth.uid
-        && request.resource.data.server_id in [1, 2, 3];
-      // Record cleanup, rollback, and history writes must move to trusted server functions.
-      allow update, delete: if false;
+      // All cut mutations are performed by authenticated Cloud Functions using Admin SDK.
+      allow create, update, delete: if false;
     }
 
     match /user_alert_settings/{userId} {
