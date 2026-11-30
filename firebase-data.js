@@ -213,7 +213,24 @@ export async function saveMyProfile(uid, changes) {
 }
 export async function saveMyAlertSettings(uid, settings) {
   if (!uid || uid !== window.botamFirebase?.auth?.currentUser?.uid) throw new Error("본인 알림 설정만 수정할 수 있습니다.");
-  await setDoc(doc(getDb(), "user_alert_settings", uid), { ...settings, user_id: uid, updated_at: new Date().toISOString() }, { merge: true });
+  const allowedKeys = [
+    "voice_enabled", "voice_alert_5m", "voice_alert_3m", "voice_alert_1m",
+    "voice_alert_30s", "voice_alert_10s", "voice_alert_spawn",
+    "push_enabled", "push_alert_5m", "push_alert_3m", "push_alert_1m",
+    "push_alert_30s", "push_alert_10s", "push_alert_spawn",
+    "boss_settings", "push_boss_settings",
+    "voice_quiet_hours_enabled", "voice_quiet_hours_start", "voice_quiet_hours_end",
+    "push_quiet_hours_enabled", "push_quiet_hours_start", "push_quiet_hours_end",
+    "timezone", "voice_name"
+  ];
+  const safeSettings = Object.fromEntries(
+    Object.entries(settings || {}).filter(([key]) => allowedKeys.includes(key))
+  );
+  await setDoc(doc(getDb(), "user_alert_settings", uid), {
+    ...safeSettings,
+    user_id: uid,
+    updated_at: new Date().toISOString()
+  });
 }
 export function watchMembers(callback, onError = console.error) {
   let stopped = false;
