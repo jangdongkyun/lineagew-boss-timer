@@ -1,6 +1,5 @@
 // Firebase Firestore data layer for the staging migration.
 // Firebase Firestore data layer for the Spark-compatible migration staging branch.
-import { httpsCallable } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-functions.js";
 import {
   collection, doc, getDoc, getDocs, query, where, orderBy, limit, onSnapshot, setDoc, updateDoc, writeBatch, runTransaction
 } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
@@ -236,19 +235,12 @@ export async function getAlertSettings(uid) {
   return snap.exists() ? { id: snap.id, ...snap.data() } : null;
 }
 
-export async function getMemberActivity(limit = 200) {
-  return callAdminFunction("getPublicMemberActivity", { limit: Number(limit) || 200 });
+export async function getMemberActivity(maxRows = 500) {
+  const safeLimit = Math.max(1, Math.min(5000, Number(maxRows) || 500));
+  const snap = await getDocs(query(collection(getDb(), "member_activity_log"), orderBy("created_at", "desc"), limit(safeLimit)));
+  return snap.docs.map(item => ({ id: item.id, ...item.data() }));
 }
 
-
-async function callAdminFunction(name, payload) {
-  const auth = window.botamFirebase?.auth;
-  if (!auth?.currentUser) throw new Error("로그인이 필요합니다.");
-  const { getFunctions, httpsCallable } = await import("https://www.gstatic.com/firebasejs/11.10.0/firebase-functions.js");
-  const fn = httpsCallable(getFunctions(window.botamFirebase.app, "asia-northeast3"), name);
-  const result = await fn(payload);
-  return result.data;
-}
 async function requireAdminClient() {
   const uid = window.botamFirebase?.auth?.currentUser?.uid;
   if (!uid) throw new Error("로그인이 필요합니다.");
@@ -440,25 +432,6 @@ export async function getMemberAccessRequests() {
   const snap = await getDocs(query(collection(getDb(), "member_access"), where("status", "==", "pending")));
   return snap.docs.map(d => ({ id: d.id, ...d.data() }));
 }
-export async function getAccountRecoveryRequests() {
-  const snap = await getDocs(query(collection(getDb(), "account_recovery_requests")));
-  return snap.docs
-    .map(d => ({ id: d.id, ...d.data() }))
-    .sort((a, b) => String(b.created_at || "").localeCompare(String(a.created_at || "")));
-}
-
-export function watchMemberAccessRequests(callback, onError = console.error) {
-  const q = query(collection(getDb(), "member_access"), where("status", "==", "pending"));
-  return onSnapshot(q, snap => callback(snap.docs.map(d => ({ id: d.id, ...d.data() }))), onError);
-}
-
-export function watchAccountRecoveryRequests(callback, onError = console.error) {
-  return onSnapshot(collection(getDb(), "account_recovery_requests"), snap => {
-    const rows = snap.docs.map(d => ({ id: d.id, ...d.data() }))
-      .sort((a, b) => String(b.created_at || "").localeCompare(String(a.created_at || "")));
-    callback(rows);
-  }, onError);
-}
 export async function saveMyProfile(uid, changes) {
   if (!uid || uid !== window.botamFirebase?.auth?.currentUser?.uid) throw new Error("본인 프로필만 수정할 수 있습니다.");
   const allowed = {};
@@ -628,8 +601,4 @@ export const adminSetBossActive = async (bossId, isActive) => {
   return { success: true };
 };
 
-
-export const registerGameChatDevice = payload => callAdminFunction("registerGameChatDevice", payload);
-export const saveGameChatNicknameMapping = payload => callAdminFunction("saveGameChatNicknameMapping", payload);
-export const getGameChatBridgeData = serverId => callAdminFunction("getGameChatBridgeData", { server_id: Number(serverId) });
 
