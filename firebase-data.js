@@ -189,6 +189,19 @@ export async function getAccountRecoveryRequests() {
     .map(d => ({ id: d.id, ...d.data() }))
     .sort((a, b) => String(b.created_at || "").localeCompare(String(a.created_at || "")));
 }
+
+export function watchMemberAccessRequests(callback, onError = console.error) {
+  const q = query(collection(getDb(), "member_access"), where("status", "==", "pending"));
+  return onSnapshot(q, snap => callback(snap.docs.map(d => ({ id: d.id, ...d.data() }))), onError);
+}
+
+export function watchAccountRecoveryRequests(callback, onError = console.error) {
+  return onSnapshot(collection(getDb(), "account_recovery_requests"), snap => {
+    const rows = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+      .sort((a, b) => String(b.created_at || "").localeCompare(String(a.created_at || "")));
+    callback(rows);
+  }, onError);
+}
 export async function saveMyProfile(uid, changes) {
   if (!uid || uid !== window.botamFirebase?.auth?.currentUser?.uid) throw new Error("본인 프로필만 수정할 수 있습니다.");
   const allowed = {};
