@@ -16,8 +16,17 @@ for (const item of apiMatch[1].split(",")) {
 
 const used = new Set([...html.matchAll(/(?:api|window\.botamFirebaseAPI)\.([A-Za-z_$][\w$]*)/g)].map(m => m[1]));
 const missing = [...used].filter(name => !exposed.has(name));
-const unimported = [...exposed].filter(name => !["signIn","signUp","signOut","watchAuth","changePassword","submitAccountRecovery","reviewAccountRecovery","completeAccountRecovery"].includes(name) && !imported.has(name));
+const unimported = [...exposed].filter(name => !["signIn","signUp","signOut","watchAuth","changePassword"].includes(name) && !imported.has(name));
 if (missing.length || unimported.length) {
   throw new Error("Firebase API mismatch. Missing from bridge: " + missing.join(", ") + "; exposed but not imported: " + unimported.join(", "));
 }
 console.log("Firebase main-screen API contract passed: " + used.size + " screen API calls are exposed.");
+
+const runtimeFiles = ["firebase-config.js", "firebase-auth.js", "firebase-data.js", "firebase-main-bridge.js"];
+for (const file of runtimeFiles) {
+  const source = fs.readFileSync(file, "utf8");
+  if (/firebase-functions|httpsCallable|getFunctions|supabase/i.test(source)) {
+    throw new Error("Unsupported backend dependency remains in " + file);
+  }
+}
+console.log("Firebase Spark-only runtime contract passed.");
