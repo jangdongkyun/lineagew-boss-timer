@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0b0e14">
+<title>보탐봇 Firebase 로그인 점검</title>
+<style>
+:root{color-scheme:dark;--bg:#0b0e14;--panel:#151b26;--line:#303b4d;--text:#edf2fa;--gold:#e6bd68;--green:#63d69b;--red:#ff6262}
+*{box-sizing:border-box}body{margin:0;padding:24px;background:var(--bg);color:var(--text);font-family:system-ui,"Malgun Gothic",sans-serif}
+main{max-width:420px;margin:8vh auto;padding:22px;background:var(--panel);border:1px solid var(--line);border-radius:14px}
+h1{font-size:21px;color:var(--gold);margin:0 0 8px}p{color:#aeb9c9;font-size:13px;line-height:1.6}
+input,button{width:100%;padding:13px;margin-top:10px;border-radius:8px;font:inherit}
+input{background:#0d131d;border:1px solid var(--line);color:var(--text)}
+button{border:0;background:#8a672d;color:white;font-weight:800;cursor:pointer}
+button:disabled{opacity:.5}#status{margin-top:16px;padding:12px;border-radius:8px;background:#0d131d;white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px}
+.note{font-size:12px;color:#8e9bad}
+</style>
+</head>
+<body>
+<main>
+<h1>보탐봇 Firebase 로그인 점검</h1>
+<p>기존 보탐봇 운영 페이지와 분리된 테스트 화면입니다. 기존 회원 이메일과 비밀번호로 로그인 여부만 확인합니다.</p>
+<form id="loginForm">
+<input id="email" type="email" autocomplete="username" placeholder="회원 이메일" required>
+<input id="password" type="password" autocomplete="current-password" placeholder="비밀번호" required>
+<button id="loginBtn" type="submit">Firebase 로그인 테스트</button>
+</form>
+<button id="logoutBtn" type="button" hidden>테스트 로그아웃</button>
+<div id="status" role="status">Firebase 연결을 준비하고 있습니다...</div>
+<p class="note">이 화면에서는 Firestore 데이터를 읽거나 수정하지 않습니다.</p>
+</main>
+<script type="module">
+import "./firebase-config.js";
+import { signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
+const status=document.getElementById("status");
+const form=document.getElementById("loginForm");
+const loginBtn=document.getElementById("loginBtn");
+const logoutBtn=document.getElementById("logoutBtn");
+const auth=window.botamFirebase?.auth;
+if(!auth){status.textContent="Firebase 초기화 실패. 설정 파일을 확인해 주세요.";}
+else{
+ status.textContent="Firebase 인증 서비스 연결 준비 완료. 기존 회원 계정으로 로그인해 주세요.";
+ onAuthStateChanged(auth,user=>{
+   if(user){
+     status.textContent="로그인 성공\n이메일: "+(user.email||"확인 불가")+"\nUID: "+user.uid+"\n\n현재 Firebase Authentication 인증이 정상 작동합니다.";
+     logoutBtn.hidden=false;
+     loginBtn.disabled=true;
+   }else{
+     logoutBtn.hidden=true;
+     loginBtn.disabled=false;
+   }
+ });
+ form.addEventListener("submit",async e=>{
+   e.preventDefault();
+   loginBtn.disabled=true;
+   status.textContent="로그인 확인 중...";
+   try{
+     await signInWithEmailAndPassword(auth,document.getElementById("email").value.trim(),document.getElementById("password").value);
+   }catch(error){
+     status.textContent="로그인 실패\n오류 코드: "+error.code+"\n안내: "+(error.code==="auth/invalid-credential"?"이메일 또는 비밀번호가 맞지 않거나 기존 비밀번호가 Firebase에 정상 이전되지 않았습니다.":error.message);
+     loginBtn.disabled=false;
+   }
+ });
+ logoutBtn.addEventListener("click",async()=>{
+   await signOut(auth);
+   status.textContent="테스트 로그아웃 완료. 다시 로그인할 수 있습니다.";
+ });
+}
+</script>
+</body>
+</html>
