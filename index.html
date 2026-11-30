@@ -2412,7 +2412,7 @@ document.addEventListener("keydown",event=>{
   }
 })();
 
-// Supabase에서 알림 설정 불러오기
+// Firebase에서 개인 알림 설정 불러오기
 
 async function loadMyAlertSettings() {
   if (!user) return;
@@ -11044,7 +11044,7 @@ if ("serviceWorker" in navigator) {
 <script>
 // =========================================
 // 주간 룻권 시간표 (고정보스 시간표와 완전 분리)
-// Supabase table: weekly_loot_schedule
+// Firebase collection: weekly_loot_schedule
 // =========================================
 // 게임 주간 기준은 수요일 시작: 수→목→금→토→일→월→화
 // day_of_week 값은 JavaScript 기준(일=0, 월=1, ... 토=6)을 그대로 유지합니다.
@@ -11248,7 +11248,7 @@ async function weeklyLootOpen(){
     // display와 레이아웃이 적용된 다음 오늘 요일(수→목→금→토→일→월→화)을 중앙으로 이동
     requestAnimationFrame(()=>requestAnimationFrame(weeklyLootScrollToToday));
   }catch(e){
-    alert("주간 룻권 시간표를 불러오지 못했습니다.\nSupabase에 weekly_loot_schedule 테이블과 권한 정책이 설정되어 있는지 확인해 주세요.\n"+e.message);
+    alert("주간 룻권 시간표를 불러오지 못했습니다.\nFirebase의 weekly_loot_schedule 데이터와 보안 규칙을 확인해 주세요.\n"+e.message);
   }
 }
 $("weeklyLootOpenBtn").addEventListener("click",weeklyLootOpen);
