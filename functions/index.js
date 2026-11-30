@@ -172,6 +172,108 @@ exports.dispatchBossPush = onTaskDispatched({
   }
 });
 
+
+const SCHEDULE_PUSH_OFFSETS = [
+  { ms: 300000, field: "push_alert_5m", text: "5분 전" },
+  { ms: 60000, field: "push_alert_1m", text: "1분 전" },
+  { ms: 0, field: "push_alert_spawn", text: "출현 시각" }
+];
+function nextWeekdayDate(day, time, from = new Date()) {
+  const parts = String(time || "").split(":").map(Number);
+  let hour = parts[0], minute = parts[1], targetDay = Number(day);
+  if (hour === 24) { hour = 0; targetDay = (targetDay + 1) % 7; }
+  const now = new Date(from), result = new Date(from);
+  result.setSeconds(0,0); result.setHours(hour,minute,0,0);
+  result.setDate(result.getDate() + (targetDay - result.getDay() + 7) % 7);
+  if (result.getTime() <= now.getTime() + 5000) result.setDate(result.getDate() + 7);
+  return result;
+}
+async function enqueueSchedulePushOccurrence(data, occurrence) {
+  const at = new Date(occurrence.getTime() - Number(data.offsetMs || 0));
+  if (at.getTime() <= Date.now() + 5000) return;
+  await getFunctions().taskQueue("dispatchSchedulePush").enqueue(
+    { ...data, occurrenceAt: occurrence.toISOString() },
+    { scheduleTime: at, dispatchDeadlineSeconds: 60 }
+  );
+}
+async function enqueueWeeklyLootPushes() {
+  const snap = await db.collection("weekly_loot_schedule").get();
+  for (const doc of snap.docs) {
+    const row=doc.data(), day=Number(row.day_of_week), time=String(row.spawn_time||"");
+    if (!Number.isInteger(day) || !/^(([01]\d|2[0-3]):[0-5]\d|24:00)$/.test(time)) continue;
+    const occurrence=nextWeekdayDate(day,time);
+    for (const offset of SCHEDULE_PUSH_OFFSETS) await enqueueSchedulePushOccurrence({
+      kind:"weekly",entryId:doc.id,day,time,bossName:String(row.boss_name||""),
+      offsetMs:offset.ms,settingField:offset.field,label:offset.text
+    },occurrence);
+  }
+}
+async function enqueueFixedBossPushes() {
+  const snap=await db.collection("fixed_boss_schedule").doc("1").get();
+  if(!snap.exists)return;
+  const rows=Array.isArray(snap.data().schedule)?snap.data().schedule:[];
+  for(let rowIndex=0;rowIndex<rows.length;rowIndex++){
+    const row=rows[rowIndex]||{},time=String(row.time||"");
+    if(!/^(([01]\d|2[0-3]):[0-5]\d|24:00)$/.test(time))continue;
+    for(let dayIndex=0;dayIndex<7;dayIndex++){
+      const names=String(row.days?.[dayIndex]||"").split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+      for(const bossName of names){
+        const occurrence=nextWeekdayDate((dayIndex+1)%7,time);
+        for(const offset of SCHEDULE_PUSH_OFFSETS) await enqueueSchedulePushOccurrence({
+          kind:"fixed",rowIndex,dayIndex,time,bossName,offsetMs:offset.ms,
+          settingField:offset.field,label:offset.text
+        },occurrence);
+      }
+    }
+  }
+}
+exports.dispatchSchedulePush = onTaskDispatched({
+  region:"asia-northeast3",
+  retryConfig:{maxAttempts:4,minBackoffSeconds:30,maxBackoffSeconds:180},
+  rateLimits:{maxConcurrentDispatches:10}
+},async request=>{
+  const task=request.data||{},occurrence=new Date(task.occurrenceAt);
+  if(!Number.isFinite(occurrence.getTime()))return;
+  let valid=false,key="";
+  if(task.kind==="weekly"){
+    const d=await db.collection("weekly_loot_schedule").doc(String(task.entryId||"")).get();
+    valid=d.exists&&Number(d.data().day_of_week)===Number(task.day)&&String(d.data().spawn_time)===String(task.time)&&String(d.data().boss_name)===String(task.bossName);
+    key="weekly_day:"+task.day+":"+task.entryId;
+  }else if(task.kind==="fixed"){
+    const d=await db.collection("fixed_boss_schedule").doc("1").get();
+    const row=d.exists?d.data().schedule?.[Number(task.rowIndex)]:null;
+    const names=String(row?.days?.[Number(task.dayIndex)]||"").split(/\r?\n/).map(x=>x.trim());
+    valid=!!row&&String(row.time)===String(task.time)&&names.includes(String(task.bossName));
+    key="fixed:"+task.rowIndex+":"+task.dayIndex+":"+encodeURIComponent(String(task.bossName));
+  }
+  if(!valid)return;
+  const settings=await db.collection("user_alert_settings").where("push_enabled","==",true).get();
+  const recipients=[];
+  for(const doc of settings.docs){
+    const s=doc.data(),bs=s.push_boss_settings||{};
+    if(s[task.settingField]!==true||isInPushQuietHours(s))continue;
+    if(task.kind==="weekly"&&(bs.__weekly_enabled!==true||bs[key]===false||(bs[key]===undefined&&bs["weekly:"+task.entryId]===false)))continue;
+    if(task.kind==="fixed"&&(bs.__fixed_enabled!==true||bs[key]===false))continue;
+    const uid=String(s.user_id||doc.id),tokens=await db.collection("push_tokens").where("user_id","==",uid).get();
+    tokens.docs.forEach(t=>{if(t.data().token)recipients.push({token:String(t.data().token),ref:t.ref});});
+  }
+  const unique=[...new Map(recipients.map(x=>[x.token,x])).values()];
+  if(unique.length){
+    const batch=unique.slice(0,500);
+    const sent=await getMessaging().sendEachForMulticast({
+      tokens:batch.map(x=>x.token),
+      data:{title:String(task.bossName||"보스")+" 알림",body:String(task.bossName||"보스")+" · "+String(task.label||"출현 예정"),
+        tag:"botam-schedule-"+task.kind+"-"+(task.entryId||task.rowIndex+"-"+task.dayIndex)+"-"+occurrence.toISOString()+"-"+task.offsetMs,
+        url:"https://botam-lineagew-staging.web.app/"},
+      webpush:{headers:{Urgency:"high"}}
+    });
+    const invalid=[];
+    sent.responses.forEach((r,i)=>{if(!r.success&&["messaging/registration-token-not-registered","messaging/invalid-registration-token"].includes(r.error?.code))invalid.push(batch[i].ref.delete());});
+    if(invalid.length)await Promise.all(invalid);
+  }
+  await enqueueSchedulePushOccurrence(task,new Date(occurrence.getTime()+7*86400000));
+});
+
 function historyDoc(tx, payload) {
   const ref = db.collection("cut_record_history").doc();
   tx.set(ref, {
@@ -489,6 +591,7 @@ exports.adminSaveWeeklyLootSchedule = onCall({ region: "asia-northeast3" }, asyn
     batch.set(ref, { day_of_week: Number(row.day_of_week), boss_name: String(row.boss_name).trim(), spawn_time: String(row.spawn_time), sort_order: Number(row.sort_order || 0), updated_at: new Date().toISOString() });
   });
   await batch.commit();
+  try { await enqueueWeeklyLootPushes(); } catch (error) { console.error("주간 룻권 푸시 예약 실패:",error); }
   return rows.length;
 });
 
@@ -874,6 +977,7 @@ exports.adminSaveFixedBossSchedule = onCall({ region: "asia-northeast3" }, async
     updated_at: new Date().toISOString(),
     updated_by: request.auth.uid
   });
+  try { await enqueueFixedBossPushes(); } catch (error) { console.error("고정보스 푸시 예약 실패:",error); }
   return { success: true, count: cleanRows.length };
 });
 
