@@ -18,7 +18,7 @@ const firebaseAuth = getAuth(firebaseApp);
 const firebaseDb = getFirestore(firebaseApp);
 
 // Expose read-only-by-convention handles for the existing classic scripts.
-// Supabase remains the active production data path until the full port is verified.
+// Production remains on its existing site until the Firebase migration is fully verified.
 window.botamFirebase = Object.freeze({
   app: firebaseApp,
   auth: firebaseAuth,
