@@ -5,7 +5,7 @@ import {
   reviewFirebaseAccountRecovery, completeFirebaseAccountRecovery
 } from "./firebase-auth.js";
 import {
-  getProfile, getBosses, getCuts, addCut, cancelOwnCut, rollbackCut,
+  getProfile, getMainScreenData, getBosses, getCuts, addCut, cancelOwnCut, rollbackCut,
   getServerHistory, getFixedBossSchedule, getWeeklyLootSchedule,
   getAlertSettings, getMembers, getPresence, getParticipationSummary,
   getMemberAccessRequests, getAccountRecoveryRequests, getMemberActivity,
@@ -26,7 +26,7 @@ const api = {
   submitAccountRecovery: submitFirebaseAccountRecovery,
   reviewAccountRecovery: reviewFirebaseAccountRecovery,
   completeAccountRecovery: completeFirebaseAccountRecovery,
-  getProfile, getBosses, getCuts, addCut, cancelOwnCut, rollbackCut,
+  getProfile, getMainScreenData, getBosses, getCuts, addCut, cancelOwnCut, rollbackCut,
   getServerHistory, getFixedBossSchedule, getWeeklyLootSchedule,
   getAlertSettings, getMembers, getPresence, getParticipationSummary,
   getMemberAccessRequests, getAccountRecoveryRequests, getMemberActivity,
