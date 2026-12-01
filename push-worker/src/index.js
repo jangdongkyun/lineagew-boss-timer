@@ -205,14 +205,17 @@ async function sendFCM(env, token, title, body, data) {
   if (!response.ok) throw new Error("FCM " + response.status + ": " + (await response.text()).slice(0,300));
 }
 async function dispatchEvent(env, event) {
-  const [profiles, settingsRows, tokenRows] = await Promise.all([
-    listCollection(env, "profiles"), listCollection(env, "user_alert_settings"), listCollection(env, "fcm_tokens")
+  const [settingsRows, tokens] = await Promise.all([
+    queryCollection(env, "user_alert_settings", [fieldEquals("push_enabled", true)]),
+    queryCollection(env, "fcm_tokens", [fieldEquals("enabled", true)])
   ]);
-  const active = new Map(profiles.filter(p => p.account_status === "active").map(p => [p.id,p]));
   const settings = new Map(settingsRows.map(s => [s.user_id || s.id,s]));
-  const tokens = tokenRows.filter(t => t.enabled === true && active.has(t.user_id));
+  const candidateIds = [...new Set(tokens.map(t => t.user_id).filter(uid => settings.has(uid)))];
+  const profiles = await Promise.all(candidateIds.map(uid => getDocument(env,"profiles/"+uid)));
+  const active = new Map(profiles.filter(p => p && p.account_status === "active").map(p => [p.id,p]));
+  const activeTokens = tokens.filter(t => active.has(t.user_id));
   const sent = [];
-  for (const token of tokens) {
+  for (const token of activeTokens) {
     const profile = active.get(token.user_id);
     const pref = settings.get(token.user_id);
     if (!pref || pref.push_enabled !== true || !timingEnabled(pref,event.alert) || quietNow(pref)) continue;
@@ -255,8 +258,9 @@ async function scheduleFieldBoss(env, scheduler, bossId, serverId) {
     queryCollection(env,"cut_records",[fieldEquals("boss_id",String(bossId)),fieldEquals("server_id",Number(serverId))])
   ]);
   if (!boss || boss.is_active === false) return;
-  const activeRows = rows.filter(c => !c.pending_delete_at)
-    .sort((a,b) => new Date(b.updated_at || b.cut_at) - new Date(a.updated_at || a.cut_at));
+  const resetAt = boss.timer_reset_at ? new Date(boss.timer_reset_at).getTime() : 0;
+  const activeRows = rows.filter(c => !c.pending_delete_at && new Date(c.cut_at).getTime() > resetAt)
+    .sort((a,b) => new Date(b.cut_at) - new Date(a.cut_at));
   const last = activeRows[0];
   const base = last ? new Date(last.cut_at).getTime() : boss.initial_spawn_at ? new Date(boss.initial_spawn_at).getTime() : NaN;
   const interval = Number(boss.respawn_hours) * 3600000;
@@ -271,6 +275,8 @@ async function scheduleWeekly(env, scheduler) {
     getDocument(env,"fixed_boss_schedule/1"), listCollection(env,"weekly_loot_schedule")
   ]);
   const fixedRows = Array.isArray(fixedDoc?.schedule) ? fixedDoc.schedule : [];
+  await scheduler.schedule([], "fixed:");
+  await scheduler.schedule([], "weekly:");
   const now = new Date();
   for (let day=0;day<7;day++) {
     for (let i=0;i<fixedRows.length;i++) {
@@ -278,7 +284,7 @@ async function scheduleWeekly(env, scheduler) {
       const names=String(row.days?.[day] || "").split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
       if (!clock || !names.length) continue;
       const at=nextWeeklyDate(day,clock,now).getTime();
-      await scheduler.schedule(eventJobs({ id:"fixed:"+i+":"+day+":"+at,category:"fixed",rowIndex:i,dayIndex:day,names,at }), "fixed:");
+      await scheduler.schedule(eventJobs({ id:"fixed:"+i+":"+day+":"+at,category:"fixed",rowIndex:i,dayIndex:day,names,at }));
     }
     const dayRows=weeklyRows.filter(r=>Number(r.day_of_week)===day);
     const groups=new Map();
@@ -290,7 +296,7 @@ async function scheduleWeekly(env, scheduler) {
       groups.get(key).rows.push(row);
     }
     for (const group of groups.values()) {
-      await scheduler.schedule(eventJobs({ id:"weekly:"+day+":"+group.at,category:"weekly",dayIndex:day,rows:group.rows,at:group.at }), "weekly:");
+      await scheduler.schedule(eventJobs({ id:"weekly:"+day+":"+group.at,category:"weekly",dayIndex:day,rows:group.rows,at:group.at }));
     }
   }
 }
