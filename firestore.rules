@@ -17,8 +17,14 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.role == 'admin';
     }
     function activeMemberOnServer(serverId) {
+      let memberServerId = get(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.last_server_id;
       return activeMember()
-        && get(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.last_server_id == serverId;
+        && (
+          memberServerId == serverId
+          || (serverId == 1 && memberServerId == '1')
+          || (serverId == 2 && memberServerId == '2')
+          || (serverId == 3 && memberServerId == '3')
+        );
     }
 
     match /profiles/{userId} {
@@ -110,7 +116,7 @@ service cloud.firestore {
           'server_id', 'action', 'record_id', 'changed_by', 'changed_at', 'created_at'
         ])
         && request.resource.data.server_id in [1, 2, 3]
-        && request.resource.data.server_id == get(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.last_server_id
+        && activeMemberOnServer(request.resource.data.server_id)
         && request.resource.data.action in ['INSERT', 'UPDATE', 'DELETE']
         && request.resource.data.record_id is string
         && request.resource.data.changed_by == request.auth.uid
