@@ -326,8 +326,28 @@ async function requireAdminClient() {
 
 function validBossMultiplier(value) {
   const multiplier = Number(value);
-  if (![0.5, 1, 2].includes(multiplier)) throw new Error("배율은 0.5, 1, 2 중에서 선택해 주세요.");
+  if (!Number.isFinite(multiplier) || multiplier < 0.1 || multiplier > 100) {
+    throw new Error("배율은 0.1부터 100 사이로 입력해 주세요.");
+  }
   return multiplier;
+}
+
+function getBossBaseRespawnHours(data) {
+  const storedBase = Number(data?.base_respawn_hours);
+  if (Number.isFinite(storedBase) && storedBase > 0) return storedBase;
+  const current = Number(data?.respawn_hours);
+  const multiplier = Number(data?.respawn_multiplier || 1);
+  if (!Number.isFinite(current) || current <= 0 || !Number.isFinite(multiplier) || multiplier <= 0) return NaN;
+  return current / multiplier;
+}
+
+async function commitBossUpdates(db, updates) {
+  const chunkSize = 450;
+  for (let offset = 0; offset < updates.length; offset += chunkSize) {
+    const batch = writeBatch(db);
+    updates.slice(offset, offset + chunkSize).forEach(item => batch.update(item.ref, item.data));
+    await batch.commit();
+  }
 }
 
 // Boss and schedule administration uses Firestore directly. Security rules independently
@@ -335,75 +355,75 @@ function validBossMultiplier(value) {
 export const adminSetBossRespawnMultiplier = async value => {
   await requireAdminClient();
   const multiplier = validBossMultiplier(value);
-  const snap = await getDocs(collection(getDb(), "bosses"));
-  const batch = writeBatch(getDb());
-  const now = new Date().toISOString();
-  let count = 0;
+  const db = getDb(), snap = await getDocs(collection(db, "bosses"));
+  const now = new Date().toISOString(), updates = [];
   for (const item of snap.docs) {
-    const data = item.data();
-    const base = Number(data.base_respawn_hours || data.respawn_hours);
+    const base = getBossBaseRespawnHours(item.data());
     if (!Number.isFinite(base) || base <= 0) continue;
-    batch.update(item.ref, {
+    updates.push({ ref: item.ref, data: {
+      base_respawn_hours: base,
       respawn_multiplier: multiplier,
       respawn_hours: Number((base * multiplier).toFixed(2)),
       updated_at: now
-    });
-    count++;
+    }});
   }
-  await batch.commit();
-  return count;
+  await commitBossUpdates(db, updates);
+  return updates.length;
 };
 
 export const adminSetSelectedBossMultipliers = async updates => {
   await requireAdminClient();
-  if (!Array.isArray(updates) || updates.length > 100) throw new Error("보스 배율 저장 목록이 올바르지 않습니다.");
-  const db = getDb(), batch = writeBatch(db), now = new Date().toISOString();
+  if (!Array.isArray(updates) || updates.length > 5000) throw new Error("보스 배율 저장 목록이 올바르지 않습니다.");
+  const db = getDb(), now = new Date().toISOString();
   const rows = await Promise.all(updates.map(async item => {
     const id = String(item?.id || "");
     const multiplier = validBossMultiplier(item?.multiplier);
     if (!id) throw new Error("보스 ID가 없습니다.");
     const ref = doc(db, "bosses", id), snap = await getDoc(ref);
     if (!snap.exists()) throw new Error("보스를 찾을 수 없습니다: " + id);
-    const data = snap.data(), base = Number(data.base_respawn_hours || data.respawn_hours);
+    const base = getBossBaseRespawnHours(snap.data());
     if (!Number.isFinite(base) || base <= 0) throw new Error("보스 기준 재출현 시간이 올바르지 않습니다: " + id);
-    return { ref, multiplier, base };
+    return { ref, data: {
+      base_respawn_hours: base,
+      respawn_multiplier: multiplier,
+      respawn_hours: Number((base * multiplier).toFixed(2)),
+      updated_at: now
+    }};
   }));
-  rows.forEach(row => batch.update(row.ref, {
-    respawn_multiplier: row.multiplier,
-    respawn_hours: Number((row.base * row.multiplier).toFixed(2)),
-    updated_at: now
-  }));
-  await batch.commit();
+  await commitBossUpdates(db, rows);
   return rows.length;
 };
 
 export const adminSaveBossBaseTimes = async updates => {
   await requireAdminClient();
-  if (!Array.isArray(updates) || updates.length > 100) throw new Error("저장 목록이 올바르지 않습니다.");
-  const db = getDb(), batch = writeBatch(db), now = new Date().toISOString();
+  if (!Array.isArray(updates) || updates.length > 5000) throw new Error("저장 목록이 올바르지 않습니다.");
+  const db = getDb(), now = new Date().toISOString();
   const rows = await Promise.all(updates.map(async item => {
     const id = String(item?.id || ""), base = Number(item?.base_respawn_hours);
-    if (!id || !Number.isFinite(base) || base <= 0) throw new Error("기준 시간 입력이 올바르지 않습니다.");
+    if (!id || !Number.isFinite(base) || base <= 0 || base > 10000) throw new Error("기준 시간 입력이 올바르지 않습니다.");
     const ref = doc(db, "bosses", id), snap = await getDoc(ref);
-    if (!snap.exists()) throw new Error("보스를 찾을 수 없습니다.");
-    return { ref, base, multiplier: Number(snap.data().respawn_multiplier || 1) };
+    if (!snap.exists()) throw new Error("보스를 찾을 수 없습니다: " + id);
+    return { ref, data: {
+      base_respawn_hours: base,
+      respawn_hours: Number((base * Number(snap.data().respawn_multiplier || 1)).toFixed(2)),
+      updated_at: now
+    }};
   }));
-  rows.forEach(row => batch.update(row.ref, {
-    base_respawn_hours: row.base,
-    respawn_hours: Number((row.base * row.multiplier).toFixed(2)),
-    updated_at: now
-  }));
-  await batch.commit();
+  await commitBossUpdates(db, rows);
   return rows.length;
 };
 
 export const adminResetAllBossTimes = async () => {
   await requireAdminClient();
-  const snap = await getDocs(collection(getDb(), "bosses"));
-  const batch = writeBatch(getDb()), now = new Date().toISOString();
-  snap.docs.forEach(item => batch.update(item.ref, { timer_reset_at: now, updated_at: now }));
-  await batch.commit();
-  return snap.size;
+  const db = getDb(), snap = await getDocs(collection(db, "bosses"));
+  const now = new Date().toISOString();
+  const updates = snap.docs.map(item => ({ ref: item.ref, data: {
+    timer_reset_at: now,
+    initial_spawn_at: null,
+    updated_at: now
+  }}));
+  await commitBossUpdates(db, updates);
+  return updates.length;
 };
 
 export const adminSaveWeeklyLootSchedule = async rows => {
