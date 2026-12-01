@@ -213,7 +213,7 @@ async function buildDryRunReport(env,now) {
   return {
     ok:true,mode:"DRY_RUN_ONLY",actual_push_sent:false,
     checked_at:new Date(now).toISOString(),timezone:"Asia/Seoul",
-    collections:{bosses:bosses.length,cut_records:cuts.length,active_profiles:profiles.filter(p=>p.account_status==="active").length,enabled_fcm_tokens:tokens.length,alert_settings:settingsDocs.length,fixed_schedule_docs:fixedDocs.length,weekly_schedule_rows:weeklyRows.length},
+    collections:{bosses:bosses.length,cut_records:cuts.length,active_profiles:profiles.filter(p=>p.account_status==="active").length,enabled_fcm_tokens:tokens.filter(t=>t.enabled===true&&!!t.token&&!!t.user_id).length,alert_settings:settingsDocs.length,fixed_schedule_docs:fixedDocs.length,weekly_schedule_rows:weeklyRows.length},
     due_event_count:events.length,
     events:recipientSummary.slice(0,250),
     note:"This worker only calculates recipients. It does not send FCM messages or write delivery logs."
