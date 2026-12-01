@@ -1332,6 +1332,119 @@ input,select{border-radius:8px;padding:9px 10px}
 #personalAlertModal [data-personal-push-test],
 #personalAlertTestBar [data-personal-push-test] { display:none !important; }
 
+
+
+/* 컴팩트 플로우 보스 카드: 이름/별명과 출현 시각/남은 시간을 좌우로 정렬하고 조작부는 아래 한 줄로 유지 */
+#bossList .boss-card,
+#bossSearchModalCard .boss-card{
+  grid-template-columns:minmax(0,1.15fr) minmax(120px,.85fr)!important;
+  align-items:center!important;
+  column-gap:10px!important;
+  row-gap:6px!important;
+  padding:7px 9px!important;
+  min-width:0!important;
+}
+#bossList .boss-main,
+#bossSearchModalCard .boss-main{
+  min-width:0!important;
+  overflow:hidden!important;
+  gap:2px!important;
+}
+#bossList .boss-name,
+#bossSearchModalCard .boss-name{
+  display:block!important;
+  max-width:100%!important;
+  font-size:15px!important;
+  line-height:1.15!important;
+  white-space:nowrap!important;
+  overflow:hidden!important;
+  text-overflow:ellipsis!important;
+  overflow-wrap:normal!important;
+}
+#bossList .boss-alias,
+#bossSearchModalCard .boss-alias{
+  display:block!important;
+  max-width:100%!important;
+  font-size:8.5px!important;
+  line-height:1.2!important;
+  white-space:nowrap!important;
+  overflow:hidden!important;
+  text-overflow:ellipsis!important;
+  overflow-wrap:normal!important;
+}
+#bossList .boss-time-info,
+#bossSearchModalCard .boss-time-info{
+  min-width:0!important;
+  align-items:stretch!important;
+  gap:3px!important;
+}
+#bossList .timer-label,
+#bossSearchModalCard .timer-label{
+  text-align:right!important;
+  font-size:9px!important;
+  line-height:1.15!important;
+  white-space:nowrap!important;
+}
+#bossList .timer-row,
+#bossSearchModalCard .timer-row{
+  display:flex!important;
+  flex-direction:column!important;
+  align-items:flex-end!important;
+  justify-content:center!important;
+  gap:1px!important;
+  min-width:0!important;
+}
+#bossList .timer-caption,
+#bossSearchModalCard .timer-caption{
+  font-size:8px!important;
+  line-height:1.1!important;
+}
+#bossList .timer,
+#bossSearchModalCard .timer{
+  width:100%!important;
+  min-width:0!important;
+  box-sizing:border-box!important;
+  text-align:right!important;
+  font-size:14px!important;
+  line-height:1.1!important;
+  padding:3px 5px!important;
+}
+#bossList .boss-actions,
+#bossSearchModalCard .boss-actions{
+  grid-column:1/-1!important;
+  min-width:0!important;
+  width:100%!important;
+  box-sizing:border-box!important;
+}
+@media(max-width:700px){
+  #bossList .boss-card,
+  #bossSearchModalCard .boss-card{
+    grid-template-columns:minmax(0,1.05fr) minmax(116px,.95fr)!important;
+    column-gap:7px!important;
+    row-gap:5px!important;
+    padding:6px 7px!important;
+  }
+  #bossList .boss-name,
+  #bossSearchModalCard .boss-name{font-size:14px!important}
+  #bossList .boss-alias,
+  #bossSearchModalCard .boss-alias{font-size:8px!important}
+  #bossList .timer,
+  #bossSearchModalCard .timer{font-size:13px!important}
+}
+@media(max-width:380px){
+  #bossList .boss-card,
+  #bossSearchModalCard .boss-card{
+    grid-template-columns:minmax(0,1fr) minmax(108px,.95fr)!important;
+    column-gap:5px!important;
+    padding:5px 6px!important;
+  }
+  #bossList .boss-name,
+  #bossSearchModalCard .boss-name{font-size:13px!important}
+  #bossList .timer-label,
+  #bossSearchModalCard .timer-label{font-size:8px!important}
+  #bossList .timer,
+  #bossSearchModalCard .timer{font-size:12px!important}
+}
 </style>
 </head>
 <body>
@@ -4477,7 +4590,7 @@ card.innerHTML = `
   <div class="boss-time-info">
     <div class="timer-label" data-label></div>
     <div class="timer-row">
-      <span class="timer-caption">예정 시각까지</span>
+      <span class="timer-caption">남은 시간</span>
       <button class="timer normal" data-timer></button>
     </div>
   </div>
