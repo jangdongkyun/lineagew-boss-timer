@@ -4869,6 +4869,10 @@ function updateTimers(){
   const sorted = getSortedBosses();
 
   sorted.forEach(b=>{
+    // 음성 알림은 카드의 화면 표시/페이지네이션 여부와 무관하게 모든 보스를 검사합니다.
+    const at = nextAt(b);
+    if(at !== null) checkVoice(b,at,at-now);
+
     const card = $("bossList").querySelector(
       `[data-boss-card="${b.id}"]`
     );
@@ -4889,7 +4893,6 @@ if(missedBadge){
     missedBadge.style.display = "none";
   }
 }
-    const at = nextAt(b);
 card.classList.remove("card-soon","card-imminent","card-spawn");
     timer.className = "timer normal";
 
@@ -4923,7 +4926,6 @@ if(overdue && elapsed <= 300000){
       label.textContent = "출현시각: "+formatBossExpectedDate(at);
     }
 
-    checkVoice(b,at,ms);
   });
 
   checkWeeklyLootVoice(now);
