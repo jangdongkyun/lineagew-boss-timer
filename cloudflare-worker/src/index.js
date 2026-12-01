@@ -6,6 +6,8 @@ const ALERTS = [
   { key: "spawn", offsetMs: 0, setting: "push_alert_spawn" }
 ];
 const SEOUL_OFFSET_MS = 9 * 60 * 60 * 1000;
+// Emergency global push shutdown: stop new schedules and discard queued alerts.
+const PUSH_ENABLED = false;
 let cachedAccessToken = "";
 let cachedAccessTokenUntil = 0;
 
@@ -14,7 +16,7 @@ export default {
     const url = new URL(request.url);
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: corsHeaders() });
     if (request.method === "GET" && url.pathname === "/health") {
-      return json({ ok: true, mode: "QUEUE_FCM_ENABLED", actual_push_sent: false });
+      return json({ ok: true, mode: "PUSH_DISABLED", actual_push_sent: false });
     }
     if (request.method === "GET" && url.pathname === "/firebase-check") {
       try {
@@ -36,6 +38,7 @@ export default {
     if (request.method !== "POST" || url.pathname !== "/schedule-cut") {
       return json({ error: "Not found" }, 404);
     }
+    if (!PUSH_ENABLED) return json({ ok: true, mode: "PUSH_DISABLED", scheduled: 0, reason: "Global push shutdown" });
     try {
       const uid = await verifyFirebaseUser(request, env);
       const body = await request.json();
@@ -96,6 +99,7 @@ export default {
 
   async queue(batch, env) {
     for (const message of batch.messages) {
+      if (!PUSH_ENABLED) { message.ack(); continue; }
       try {
         await processScheduledAlert(env, message.body);
         message.ack();
