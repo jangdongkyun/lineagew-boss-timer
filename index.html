@@ -1319,6 +1319,18 @@ input,select{border-radius:8px;padding:9px 10px}
   #bossList .boss-actions button,#bossSearchModalCard .boss-actions button{font-size:9px!important}
 }
 
+
+/* 푸시 기능 영구 비활성화: 화면·테스트·등록 UI를 앱에서 제거합니다. */
+#adminPushSettings,
+#pushMasterBtn,
+#personalAlertModal label:has(#personalPushEnabled),
+#personalAlertModal #personalPushAllOptions,
+#personalAlertModal [id^="personalPush"],
+#personalAlertModal [id^="personalFixedPush"],
+#personalAlertModal [id^="personalWeeklyPush"],
+#personalAlertModal [data-personal-push-test],
+#personalAlertTestBar [data-personal-push-test] { display:none !important; }
+
 </style>
 </head>
 <body>
@@ -1388,7 +1400,6 @@ input,select{border-radius:8px;padding:9px 10px}
       <button class="ghost" id="nickToggle" type="button">닉네임 설정</button>
       <button class="ghost" id="clanMembersBtn" type="button">혈맹원 조회</button>
       <button class="alert-master-btn is-on" id="voiceMasterBtn" type="button" aria-pressed="true">음성 ON</button>
-      <button class="alert-master-btn is-off" id="pushMasterBtn" type="button" aria-pressed="false">푸시 OFF</button>
       <button class="danger" id="logoutBtn" type="button">로그아웃</button>
     </div>
 
