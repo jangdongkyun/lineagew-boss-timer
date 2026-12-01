@@ -7095,7 +7095,7 @@ function renderAdminMembers(){
   const sorted = [...members].sort((a,b)=>(a.nickname || "").localeCompare(b.nickname || "","ko"));
   list.innerHTML = sorted.length ? sorted.map(m=>{
     const status = m.account_status || "active";
-    const statusLabel = status==="banned" ? "영구 추방" : status==="withdrawn" ? "탈퇴" : "정상";
+    const statusLabel = status==="banned" ? "영구 추방" : status==="withdrawn" ? "탈퇴" : status==="pending" ? "승인 대기" : "정상";
     const statusClass = status==="banned" ? "banned" : status==="withdrawn" ? "withdrawn" : "";
     const created = m.created_at ? new Date(m.created_at).toLocaleDateString("ko-KR") : "정보 없음";
     let actions = "";
@@ -7103,6 +7103,8 @@ function renderAdminMembers(){
       actions = `<button class="danger" data-member-status="banned" data-member-id="${escapeHtml(m.id)}">영구 추방</button><button class="ghost" data-member-status="withdrawn" data-member-id="${escapeHtml(m.id)}">탈퇴 처리</button>`;
     }else if(status==="banned"){
       actions = `<button class="good" data-member-status="active" data-member-id="${escapeHtml(m.id)}">추방 해제</button><button class="ghost" data-member-status="withdrawn" data-member-id="${escapeHtml(m.id)}">탈퇴 처리</button>`;
+    }else if(status==="pending"){
+      actions = `<button class="good" data-member-approval-repair="approved" data-member-id="${escapeHtml(m.id)}">승인 상태 복구</button>`;
     }else{
       actions = `<span class="muted">탈퇴 처리된 계정</span>`;
     }
@@ -7110,6 +7112,27 @@ function renderAdminMembers(){
   }).join("") : '<div class="muted">가입 회원이 없습니다.</div>';
   list.querySelectorAll("[data-member-status]").forEach(btn=>{
     btn.addEventListener("click",()=>setMemberStatus(btn.dataset.memberId,btn.dataset.memberStatus));
+  });
+  list.querySelectorAll("[data-member-approval-repair]").forEach(btn=>{
+    btn.addEventListener("click",async()=>{
+      const memberId=btn.dataset.memberId;
+      const target=members.find(item=>String(item.id)===String(memberId));
+      if(!target || !confirm((target.nickname||"해당 회원")+"님의 가입 승인 상태를 복구할까요?")) return;
+      btn.disabled=true;
+      try{
+        const api=window.botamFirebaseAPI;
+        if(!api?.adminSetMemberAccessStatus) throw new Error("Firebase 가입 승인 기능이 준비되지 않았습니다.");
+        await api.adminSetMemberAccessStatus(memberId,"approved");
+        await loadMembers();
+        renderOnline();
+        renderAdminMembers();
+        await loadAdminPendingTasks();
+        alert("회원 승인 상태를 복구했습니다. 해당 회원은 다시 로그인할 수 있습니다.");
+      }catch(error){
+        alert("승인 상태 복구 실패: "+(error.message||error));
+        btn.disabled=false;
+      }
+    });
   });
 }
 
