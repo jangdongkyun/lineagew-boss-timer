@@ -5204,16 +5204,12 @@ function ensurePersonalAlertUI(){
     // 개인 알림 설정 첫 화면에서 음성/푸시 테스트를 바로 실행할 수 있도록 배치합니다.
     const testBar=document.createElement("div");
     testBar.id="personalAlertTestBar";
-    testBar.style.cssText="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0 16px";
+    testBar.style.cssText="display:grid;grid-template-columns:1fr;gap:8px;margin:10px 0 16px";
     const voiceTestBtn=document.createElement("button");
     voiceTestBtn.type="button";voiceTestBtn.className="ghost";
     voiceTestBtn.textContent="🔊 음성 테스트";voiceTestBtn.dataset.personalVoiceTest="1";
     voiceTestBtn.style.cssText="padding:12px 6px;font-weight:800";
-    const pushTestBtn=document.createElement("button");
-    pushTestBtn.type="button";pushTestBtn.className="ghost";
-    pushTestBtn.textContent="🔔 푸시 테스트";pushTestBtn.dataset.personalPushTest="1";
-    pushTestBtn.style.cssText="padding:12px 6px;font-weight:800";
-    testBar.append(voiceTestBtn,pushTestBtn);
+    testBar.append(voiceTestBtn);
     const modalHeader=modal.querySelector(":scope > div > .row");
     if(modalHeader)modalHeader.insertAdjacentElement("afterend",testBar);
     updatePersonalAlertTestButtons();
