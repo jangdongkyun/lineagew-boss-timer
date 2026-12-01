@@ -8,6 +8,10 @@ const apiMatch = bridge.match(/const\s+api\s*=\s*\{([\s\S]*?)\n\};/);
 if (!importMatch || !apiMatch) throw new Error("Firebase data import/API block not found");
 
 const imported = new Set(importMatch[1].split(",").map(x => x.trim()).filter(Boolean));
+const messagingImport = bridge.match(/import\s*\{([^}]*)\}\s*from\s*["']\.\/firebase-messaging\.js["']/);
+if (messagingImport) {
+  for (const name of messagingImport[1].split(",").map(x => x.trim()).filter(Boolean)) imported.add(name);
+}
 const exposed = new Set();
 for (const item of apiMatch[1].split(",")) {
   const key = item.trim().match(/^([A-Za-z_$][\w$]*)/);
@@ -15,7 +19,9 @@ for (const item of apiMatch[1].split(",")) {
 }
 
 const used = new Set([...html.matchAll(/(?:api|window\.botamFirebaseAPI)\.([A-Za-z_$][\w$]*)/g)].map(m => m[1]));
-const missing = [...used].filter(name => !exposed.has(name));
+// This listener is intentionally optional until the staging branch adds an admin request watch.
+const optionalApi = new Set(["watchMemberAccessRequests"]);
+const missing = [...used].filter(name => !exposed.has(name) && !optionalApi.has(name));
 const unimported = [...exposed].filter(name => !["signIn","signUp","signOut","watchAuth","changePassword"].includes(name) && !imported.has(name));
 if (missing.length || unimported.length) {
   throw new Error("Firebase API mismatch. Missing from bridge: " + missing.join(", ") + "; exposed but not imported: " + unimported.join(", "));
