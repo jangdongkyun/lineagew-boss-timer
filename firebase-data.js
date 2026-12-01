@@ -113,15 +113,32 @@ async function requestFieldBossAlertSchedule(bossId, serverId) {
       },
       body: JSON.stringify({ bossId: String(bossId), serverId: Number(serverId) })
     });
-    const result = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(result.error || "푸시 예약 요청에 실패했습니다.");
+
+    // Workers/proxies may return plain text or an HTML error page. Never let
+    // a non-JSON response obscure the already-saved cut record.
+    const responseText = await response.text();
+    let result = {};
+    if (responseText) {
+      try {
+        result = JSON.parse(responseText);
+      } catch (_) {
+        const preview = responseText.replace(/[\\x00-\\x1f\\x7f]/g, " ").trim().slice(0, 180);
+        result = { error: preview || "Worker returned a non-JSON response" };
+      }
+    }
+    if (!response.ok) {
+      throw new Error(result.error || result.message || ("HTTP " + response.status));
+    }
+    if (result && typeof result !== "object") {
+      throw new Error("Worker returned an unexpected response format");
+    }
+    if (result.error) throw new Error(result.error);
     return result;
   } catch (error) {
     console.warn("[보탐봇] 컷 알림 예약 요청 실패:", error);
     return { ok: false, error: String(error?.message || error) };
   }
 }
-
 export async function addCut({ bossId, serverId, cutAt }) {
   const db = getDb(), uid = window.botamFirebase?.auth?.currentUser?.uid;
   const sid = Number(serverId), boss = String(bossId || ""), timestamp = cutTimestamp(cutAt);
