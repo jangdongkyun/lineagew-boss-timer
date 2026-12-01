@@ -2069,6 +2069,20 @@ window.addEventListener("storage",event=>{
   applyVoiceMasterState();
   if(!voiceMasterOn) stopAllBossVoice();
 });
+function updatePersonalAlertTestButtons(){
+  const voiceAllowed=!!(voiceMasterOn&&soundOn);
+  const pushAllowed=!!pushMasterOn;
+  document.querySelectorAll('[data-personal-voice-test]').forEach(btn=>{
+    btn.disabled=!voiceAllowed;
+    btn.title=voiceAllowed?'음성 테스트':'메인페이지 음성 ON 상태에서 테스트할 수 있습니다.';
+    btn.style.opacity=voiceAllowed?'1':'0.45';
+  });
+  document.querySelectorAll('[data-personal-push-test]').forEach(btn=>{
+    btn.disabled=!pushAllowed;
+    btn.title=pushAllowed?'푸시 테스트':'메인페이지 푸시 ON 상태에서 테스트할 수 있습니다.';
+    btn.style.opacity=pushAllowed?'1':'0.45';
+  });
+}
 function applyVoiceMasterState(){
   soundOn = !!(voiceMasterOn && myAlertSettings?.voice_enabled);
   const btn = $("voiceMasterBtn");
@@ -2077,6 +2091,7 @@ function applyVoiceMasterState(){
   btn.classList.toggle("is-on",voiceMasterOn);
   btn.classList.toggle("is-off",!voiceMasterOn);
   btn.setAttribute("aria-pressed",String(voiceMasterOn));
+  updatePersonalAlertTestButtons();
 }
 function toggleVoiceMaster(){
   if(!user) return;
@@ -5501,6 +5516,7 @@ function ensurePersonalAlertUI(){
     testBar.append(voiceTestBtn,pushTestBtn);
     const modalHeader=modal.querySelector(":scope > div > .row");
     if(modalHeader)modalHeader.insertAdjacentElement("afterend",testBar);
+    updatePersonalAlertTestButtons();
 
     // 카테고리 선택 버튼은 체크박스 label 내부가 아니라 바로 아래 독립 영역에 배치합니다.
     const voiceEnabledLabel=$("personalVoiceEnabled").closest("label");
@@ -6201,6 +6217,11 @@ function loadPersonalVoiceList(){
 }
 
 async function previewPersonalPush(){
+  if(!pushMasterOn){
+    alert("푸시가 OFF 상태입니다. 메인페이지에서 푸시 ON 후 테스트해 주세요.");
+    updatePersonalAlertTestButtons();
+    return;
+  }
   const btn=$("personalAlertTestBar")?.querySelector("[data-personal-push-test]");
   if(btn){btn.disabled=true;btn.textContent="알림 확인 중…";}
   try{
@@ -6233,11 +6254,16 @@ async function previewPersonalPush(){
     console.error("푸시 테스트 오류:",error);
     alert("푸시 테스트에 실패했습니다. 브라우저 알림 권한과 서비스워커 등록 상태를 확인해 주세요.");
   }finally{
-    if(btn){btn.disabled=false;btn.textContent="🔔 푸시 테스트";}
+    if(btn){btn.textContent="🔔 푸시 테스트";}
+    updatePersonalAlertTestButtons();
   }
 }
 
 function previewPersonalVoice(){
+  if(!voiceMasterOn || !soundOn){
+    updatePersonalAlertTestButtons();
+    return;
+  }
   if(!("speechSynthesis" in window) || typeof SpeechSynthesisUtterance === "undefined"){
     alert("이 브라우저는 음성 재생을 지원하지 않습니다.");
     return;
@@ -8749,6 +8775,7 @@ function applyPushMasterState(){
   btn.setAttribute("aria-pressed",String(pushMasterOn));
   const setting=$("personalPushEnabled");
   if(setting) setting.checked=pushMasterOn;
+  updatePersonalAlertTestButtons();
 }
 function loadPushMasterState(){
   let saved=null;
