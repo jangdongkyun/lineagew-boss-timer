@@ -69,6 +69,20 @@
           "order": "DESCENDING"
         }
       ]
+    },
+    {
+      "collectionGroup": "cut_records",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "server_id",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "cut_at",
+          "order": "ASCENDING"
+        }
+      ]
     }
   ],
   "fieldOverrides": []
