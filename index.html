@@ -1296,7 +1296,6 @@ body {
       <button type="button" class="server-btn" data-server="2">2번</button>
       <button type="button" class="server-btn" data-server="3">3번</button>
     </div>
-    <button type="button" class="primary" id="miniPopupBtn" style="display:none;padding:8px 10px;font-size:12px">작은 팝업 열기</button>
   </div>
 </header>
 
@@ -8241,8 +8240,6 @@ async function enterApp(currentUser, initialProfile=null){
   
   $("auth").style.display = "none";
   $("app").style.display = "block";
-  const miniPopupButton = $("miniPopupBtn");
-  if(miniPopupButton) miniPopupButton.style.display = "inline-flex";
 
 
 try{
@@ -8283,7 +8280,6 @@ async function leaveApp(){
   $("app").style.display = "none";
   $("auth").style.display = "block";
   $("serverSelector").style.display = "none";
-  if($("miniPopupBtn")) $("miniPopupBtn").style.display = "none";
 }
 
 // 로그아웃 버튼: Firebase 세션 종료가 성공한 뒤 로그인 화면으로 복귀합니다.
@@ -10129,10 +10125,6 @@ document.addEventListener("click",event=>{
 
 </script>
 <script>
-/* 미니 보탐봇을 새 창이 아닌 현재 화면에서 엽니다. */
-document.getElementById("miniPopupBtn")?.addEventListener("click",()=>{
-  location.href="./mini.html";
-});
 </script>
 
 <script>
