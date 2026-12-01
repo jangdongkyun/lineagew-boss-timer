@@ -9170,12 +9170,14 @@ function fixedBossUpdateHighlight(){
 
       const hour = Number(match[1]);
       const minute = Number(match[2]);
-      if(hour > 23 || minute > 59) continue;
+      if(hour > 24 || minute > 59 || (hour === 24 && minute !== 0)) continue;
 
-      // 기존 시간표의 자정(00:00) 처리 규칙을 유지합니다.
-      const seconds = hour === 0 && minute === 0
-        ? 23 * 3600 + 59 * 60 + 59
-        : hour * 3600 + minute * 60;
+      // 00:00은 해당 요일의 마지막 초, 24:00은 다음 날 00:00입니다.
+      const seconds = hour === 24
+        ? 24 * 3600
+        : hour === 0 && minute === 0
+          ? 23 * 3600 + 59 * 60 + 59
+          : hour * 3600 + minute * 60;
 
       events.push({
         rowIndex:index,
