@@ -13,7 +13,7 @@ Worker Settings > Variables and Secrets 에서 아래 값을 등록합니다.
 - Secret: `FIREBASE_SERVICE_ACCOUNT` — Firebase 프로젝트 서비스 계정 JSON 전체
 - Secret: `BOTAM_TEST_KEY` — 충분히 긴 임의 테스트 키
 
-서비스 계정에는 Firestore 읽기 권한이 필요합니다. 이 JSON을 GitHub나 채팅에 올리지 마세요.
+서비스 계정에는 Firestore 읽기 권한만 부여하는 것을 권장합니다. 이 JSON을 GitHub나 채팅에 올리지 마세요.\n\nWrangler CLI를 사용하는 경우 프로젝트 폴더에서 아래 명령으로 Secret을 등록합니다. 명령 실행 후 입력을 요청하면 값을 붙여넣고 Enter를 누르세요.\n\n```sh\nnpx wrangler secret put FIREBASE_SERVICE_ACCOUNT\nnpx wrangler secret put BOTAM_TEST_KEY\n```\n\n`BOTAM_TEST_KEY`는 다른 사이트에서 사용하지 않는 긴 임의 문자열로 설정하세요.
 
 ## 배포
 프로젝트 폴더에서:
