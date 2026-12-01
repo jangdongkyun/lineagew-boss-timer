@@ -13,7 +13,7 @@ export default {
     const url = new URL(request.url);
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: corsHeaders() });
     if (request.method === "GET" && url.pathname === "/health") {
-      return json({ ok: true, mode: "QUEUE_DRY_RUN_ONLY", actual_push_sent: false });
+      return json({ ok: true, mode: "QUEUE_FCM_ENABLED", actual_push_sent: false });
     }
     if (request.method === "GET" && url.pathname === "/firebase-check") {
       try {
