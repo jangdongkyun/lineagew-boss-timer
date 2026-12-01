@@ -44,11 +44,20 @@ export async function getBosses() {
     .sort((a, b) => String(a.name || "").localeCompare(String(b.name || ""), "ko"));
 }
 
-export async function getCuts(serverId, limit = 150) {
+export async function getCuts(serverId, maxRows = 150) {
   if (![1, 2, 3].includes(Number(serverId))) throw new Error("잘못된 서버 번호입니다.");
-  const q = query(collection(getDb(), "cut_records"), where("server_id", "==", Number(serverId)));
+  const safeLimit = Math.max(1, Math.min(500, Number(maxRows) || 150));
+  const q = query(
+    collection(getDb(), "cut_records"),
+    where("server_id", "==", Number(serverId)),
+    orderBy("cut_at", "desc"),
+    limit(safeLimit)
+  );
   const snap = await getDocs(q);
-  return sortByDateDesc(snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(row => !row.pending_delete_at), "cut_at").slice(0, limit);
+  return sortByDateDesc(
+    snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(row => !row.pending_delete_at),
+    "cut_at"
+  ).slice(0, safeLimit);
 }
 
 function cutTimestamp(value) {
@@ -193,9 +202,17 @@ export async function rollbackCut({ bossId, serverId, selectedRecordId }) {
 
 export function watchCuts(serverId, callback, onError = console.error) {
   if (![1, 2, 3].includes(Number(serverId))) throw new Error("잘못된 서버 번호입니다.");
-  const q = query(collection(getDb(), "cut_records"), where("server_id", "==", Number(serverId)));
+  const q = query(
+    collection(getDb(), "cut_records"),
+    where("server_id", "==", Number(serverId)),
+    orderBy("cut_at", "desc"),
+    limit(150)
+  );
   return onSnapshot(q, snap => {
-    const rows = sortByDateDesc(snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(row => !row.pending_delete_at), "cut_at");
+    const rows = sortByDateDesc(
+      snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(row => !row.pending_delete_at),
+      "cut_at"
+    );
     callback(rows);
   }, onError);
 }
