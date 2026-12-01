@@ -9,3 +9,6 @@ class_name = "PushScheduler"
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["PushScheduler"]
+
+[vars]
+ALLOWED_ORIGINS = "https://botam-lineagew-staging.web.app,https://botam-lineagew-staging.firebaseapp.com"
