@@ -484,6 +484,7 @@ async function purgeMemberFirestoreData(userId, email) {
   deleted += await deleteMemberDocument(db, "presence", userId);
   deleted += await deleteMemberDocument(db, "user_alert_settings", userId);
   deleted += await deleteMemberDocument(db, "member_access", userId);
+  deleted += await deleteMemberDocument(db, "public_members", userId);
   // Remove the profile last so admin authorization remains valid throughout cleanup.
   deleted += await deleteMemberDocument(db, "profiles", userId);
   return { success: true, deleted_documents: deleted, auth_deletion_required: true };
@@ -505,7 +506,15 @@ export const adminSetMemberStatus = async (userId, status) => {
     }
     return await purgeMemberFirestoreData(id, snap.data().email || "");
   }
-  await updateDoc(ref, { account_status: status, updated_at: new Date().toISOString() });
+  const now = new Date().toISOString();
+  const p = snap.data();
+  const batch = writeBatch(getDb());
+  batch.update(ref, { account_status: status, updated_at: now });
+  batch.set(doc(getDb(), "public_members", id), {
+    nickname: p.nickname || "", character_class: p.character_class || "",
+    role: p.role || "member", account_status: status, created_at: p.created_at || null
+  });
+  await batch.commit();
   return { success: true };
 };
 
@@ -521,7 +530,13 @@ export const adminSetMemberAccessStatus = async (userId, status) => {
     throw new Error("승인 대기 중인 가입 신청을 찾을 수 없습니다.");
   }
   const batch = writeBatch(db), now = new Date().toISOString();
-  batch.update(profileRef, { account_status: status === "approved" ? "active" : "banned", updated_at: now });
+  const nextAccountStatus = status === "approved" ? "active" : "banned";
+  const p = profileSnap.data();
+  batch.update(profileRef, { account_status: nextAccountStatus, updated_at: now });
+  batch.set(doc(db, "public_members", id), {
+    nickname: p.nickname || "", character_class: p.character_class || "",
+    role: p.role || "member", account_status: nextAccountStatus, created_at: p.created_at || null
+  });
   batch.update(accessRef, { status, reviewed_at: now, reviewed_by: window.botamFirebase.auth.currentUser.uid });
   await batch.commit();
   return { success: true, status };
@@ -530,13 +545,40 @@ export const adminSetMemberAccessStatus = async (userId, status) => {
 
 // Read helpers for the existing main and mini screens.
 export async function getMembers() {
-  await requireAdminClient();
-  const snap = await getDocs(collection(getDb(), "profiles"));
+  const uid = window.botamFirebase?.auth?.currentUser?.uid;
+  if (!uid) throw new Error("로그인이 필요합니다.");
+  const ownProfile = await getProfile(uid);
+  if (ownProfile.account_status !== "active") throw new Error("승인된 혈맹원 계정만 이용할 수 있습니다.");
+  const db = getDb();
+  if (ownProfile.role === "admin") {
+    const snap = await getDocs(collection(db, "profiles"));
+    // Backfill the safe public roster for existing members. Admin-only profile
+    // reads remain protected by Firestore rules.
+    const batch = writeBatch(db);
+    snap.docs.forEach(d => {
+      const p = d.data();
+      batch.set(doc(db, "public_members", d.id), {
+        nickname: p.nickname || "",
+        character_class: p.character_class || "",
+        role: p.role || "member",
+        account_status: p.account_status || "active",
+        created_at: p.created_at || null
+      });
+    });
+    if (!snap.empty) await batch.commit();
+    return snap.docs.map(d => {
+      const p = d.data();
+      return { id: d.id, nickname: p.nickname || "", character_class: p.character_class || "",
+        role: p.role || "member", account_status: p.account_status || "active",
+        created_at: p.created_at || null };
+    });
+  }
+  const snap = await getDocs(collection(db, "public_members"));
   return snap.docs.map(d => {
-    const data = d.data();
-    return { id: d.id, nickname: data.nickname || "", character_class: data.character_class || "",
-      role: data.role || "member", account_status: data.account_status || "active",
-      created_at: data.created_at || null };
+    const p = d.data();
+    return { id: d.id, nickname: p.nickname || "", character_class: p.character_class || "",
+      role: p.role || "member", account_status: p.account_status || "active",
+      created_at: p.created_at || null };
   });
 }
 export async function getPresence() {
@@ -572,7 +614,19 @@ export async function saveMyProfile(uid, changes) {
     allowed.last_server_id=serverId;
   }
   if (Object.hasOwn(changes, "updated_at")) allowed.updated_at = changes.updated_at;
-  await updateDoc(doc(getDb(), "profiles", uid), allowed);
+  const db = getDb();
+  const current = await getProfile(uid);
+  const next = { ...current, ...allowed };
+  const batch = writeBatch(db);
+  batch.update(doc(db, "profiles", uid), allowed);
+  batch.set(doc(db, "public_members", uid), {
+    nickname: next.nickname || "",
+    character_class: next.character_class || "",
+    role: next.role || "member",
+    account_status: next.account_status || "active",
+    created_at: next.created_at || null
+  });
+  await batch.commit();
 }
 export async function saveMyAlertSettings(uid, settings) {
   if (!uid || uid !== window.botamFirebase?.auth?.currentUser?.uid) throw new Error("본인 알림 설정만 수정할 수 있습니다.");
