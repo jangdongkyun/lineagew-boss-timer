@@ -2344,17 +2344,10 @@ async function loadMyAlertSettings() {
       voice_alert_5m: true, voice_alert_3m: false,
       voice_alert_1m: true, voice_alert_30s: false,
       voice_alert_10s: true, voice_alert_spawn: true,
-      push_enabled: false,
-      push_alert_5m: false, push_alert_3m: false,
-      push_alert_1m: false, push_alert_30s: false,
-      push_alert_10s: false, push_alert_spawn: false,
-      boss_settings: {}, push_boss_settings: {},
+      boss_settings: {},
       voice_quiet_hours_enabled: false,
       voice_quiet_hours_start: "22:00:00",
       voice_quiet_hours_end: "08:00:00",
-      push_quiet_hours_enabled: false,
-      push_quiet_hours_start: "22:00:00",
-      push_quiet_hours_end: "08:00:00",
       timezone: "Asia/Seoul", voice_name: ""
     };
     window.personalAlertLoadWarning = "기존 개인 알림 설정을 불러오지 못했습니다. 기본값으로 표시합니다. 저장을 누르면 다시 저장을 시도합니다.";
@@ -2375,12 +2368,6 @@ async function loadMyAlertSettings() {
       voice_alert_spawn: true,
 
       push_enabled: false,
-      push_alert_5m: false,
-      push_alert_3m: false,
-      push_alert_1m: false,
-      push_alert_30s: false,
-      push_alert_10s: false,
-      push_alert_spawn: false,
 
       boss_settings: {},
 
