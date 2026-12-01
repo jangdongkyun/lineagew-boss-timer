@@ -4,6 +4,31 @@ import {
   collection, doc, getDoc, getDocs, query, where, orderBy, limit, onSnapshot, setDoc, updateDoc, writeBatch, runTransaction
 } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 
+const PUSH_WORKER_URL = "https://lineagew-boss-push.applepodo.workers.dev";
+async function callPushWorker(path, payload) {
+  try {
+    const currentUser = window.botamFirebase?.auth?.currentUser;
+    if (!currentUser) return;
+    const idToken = await currentUser.getIdToken();
+    const response = await fetch(PUSH_WORKER_URL + path, {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: "Bearer " + idToken },
+      body: JSON.stringify(payload || {})
+    });
+    if (!response.ok) throw new Error("푸시 예약 서버 응답 " + response.status);
+    return await response.json();
+  } catch (error) {
+    // 푸시 예약 서버 장애가 컷 등록/시간표 저장 자체를 막지 않도록 분리합니다.
+    console.warn("[보탐봇] 푸시 예약 갱신 보류:", error.message || error);
+    return null;
+  }
+}
+async function refreshFieldPushSchedule(bossId, serverId) {
+  return callPushWorker("/schedule/cut", { bossId: String(bossId), serverId: Number(serverId) });
+}
+async function refreshAllPushSchedules() {
+  return callPushWorker("/admin/rebuild", {});
+}
 function getDb() {
   const db = window.botamFirebase?.db;
   if (!db) throw new Error("Firebase가 아직 초기화되지 않았습니다.");
@@ -120,6 +145,7 @@ export async function addCut({ bossId, serverId, cutAt }) {
         old_data: row.data, new_data: next, changed_by: uid });
     }
   });
+  await refreshFieldPushSchedule(boss, sid);
   return { ok: true, id: recordRef.id };
 }
 
@@ -146,6 +172,8 @@ export async function updateCutTime({ recordId, serverId, cutAt }) {
         old_data: row.data, new_data: next, changed_by: uid });
     }
   });
+  const updatedSnap = await getDoc(recordRef);
+  if (updatedSnap.exists()) await refreshFieldPushSchedule(updatedSnap.data().boss_id, sid);
   return { ok: true };
 }
 
@@ -155,10 +183,12 @@ export async function cancelOwnCut({ recordId, serverId }) {
   if (!uid) throw new Error("로그인이 필요합니다.");
   if (!id || ![1, 2, 3].includes(sid)) throw new Error("취소할 기록과 서버 번호를 확인해 주세요.");
   const recordRef = doc(db, "cut_records", id);
+  let affectedBossId = "";
   await runTransaction(db, async tx => {
     const snap = await tx.get(recordRef);
     if (!snap.exists()) throw new Error("취소할 컷 기록이 없습니다.");
     const row = snap.data();
+    affectedBossId = String(row.boss_id || "");
     if (Number(row.server_id) !== sid || row.created_by !== uid) {
       throw new Error("본인이 현재 서버에 등록한 컷 기록만 취소할 수 있습니다.");
     }
@@ -166,6 +196,7 @@ export async function cancelOwnCut({ recordId, serverId }) {
     writeCutHistory(tx, db, { server_id: sid, action: "DELETE", record_id: id,
       old_data: row, changed_by: uid });
   });
+  if (affectedBossId) await refreshFieldPushSchedule(affectedBossId, sid);
   return { ok: true };
 }
 
@@ -188,6 +219,7 @@ export async function rollbackCut({ bossId, serverId, selectedRecordId }) {
         old_data: row.data, new_data: next, changed_by: uid });
     });
   });
+  await refreshFieldPushSchedule(boss, sid);
   return { ok: true };
 }
 
@@ -354,6 +386,7 @@ export const adminSaveWeeklyLootSchedule = async rows => {
   old.docs.forEach(item => batch.delete(item.ref));
   cleanRows.forEach(row => batch.set(doc(col), { ...row, updated_by: uid }));
   await batch.commit();
+  await refreshAllPushSchedules();
   return { count: cleanRows.length };
 };
 
@@ -377,6 +410,7 @@ export const adminSaveFixedBossSchedule = async rows => {
   await setDoc(doc(getDb(), "fixed_boss_schedule", "1"), {
     id: 1, schedule: cleanRows, updated_at: new Date().toISOString(), updated_by: uid
   });
+  await refreshAllPushSchedules();
   return { success: true, count: cleanRows.length };
 };
 
