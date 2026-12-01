@@ -292,7 +292,7 @@ async function scheduleWeekly(env, scheduler) {
     const groups=new Map();
     for (const row of dayRows) {
       const clock=parseClock(row.spawn_time); if(!clock) continue;
-      const at=nextWeeklyDate(day,clock,now).getTime();
+      const at=nextWeeklyDate((day+6)%7,clock,now).getTime(); // weekly_loot_schedule uses JS weekday: Sun=0
       const key=String(at);
       if(!groups.has(key))groups.set(key,{at,rows:[]});
       groups.get(key).rows.push(row);
