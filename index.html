@@ -8459,6 +8459,30 @@ $("loginBtn").addEventListener("click",async()=>{
   }
 });
 
+// Firebase 로그아웃 버튼 연결
+$("logoutBtn")?.addEventListener("click", async () => {
+  const button = $("logoutBtn");
+  if (!button || button.disabled) return;
+  if (!user) {
+    await leaveApp();
+    return;
+  }
+  button.disabled = true;
+  const originalText = button.textContent;
+  button.textContent = "로그아웃 중...";
+  try {
+    const api = await firebaseApiReady;
+    if (!api?.signOut) throw new Error("Firebase 로그아웃 기능을 불러오지 못했습니다.");
+    await api.signOut();
+    await leaveApp();
+  } catch (error) {
+    console.error("[보탐봇] 로그아웃 실패:", error);
+    alert("로그아웃에 실패했습니다: " + (error.message || error));
+    button.disabled = false;
+    button.textContent = originalText;
+  }
+});
+
 
 // 회원가입
 $("signupBtn").addEventListener("click",async()=>{
