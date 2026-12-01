@@ -3669,11 +3669,11 @@ function parseCutTime(value){
   );
 
   /*
-    시간만 입력한 컷은 현재 시각과 12시간 이내의 가장 가까운 날짜로 해석합니다.
-    1분 경계에서 날짜가 갑자기 전환되어 같은 시각 입력의 젠 안내가 달라지는 현상을 방지합니다.
-    입력 시각이 현재보다 12시간을 초과해 미래인 경우에만 전날 컷으로 처리합니다.
+    컷 기록은 이미 발생한 시각만 저장합니다.
+    입력한 시각이 현재보다 미래라면 전날 시각으로 해석해
+    미래 컷 기록으로 인해 다음 스폰 계산이 틀어지는 것을 방지합니다.
   */
-  if(result.getTime() > Date.now() + 12 * 60 * 60 * 1000){
+  if(result.getTime() > now.getTime()){
     result.setDate(result.getDate()-1);
   }
   return result.toISOString();
@@ -8761,7 +8761,7 @@ if(box.style.display === "none"){
     $("signupBtn").textContent="회원가입";
     $("signupCancelBtn").style.display="none";
     $("signupNick").value="";
-    message("회원가입 신청이 완료되었습니다. 관리자 승인 후 로그인할 수 있습니다.");
+    message("회원가입이 완료되었습니다. 이제 바로 로그인할 수 있습니다.");
   }catch(error){
     console.error("[보탐봇] 회원가입 실패:",error);
     message("회원가입 실패: "+(error.message||error));
