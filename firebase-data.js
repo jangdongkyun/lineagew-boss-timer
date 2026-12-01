@@ -464,21 +464,51 @@ export const adminSetMemberStatus = async (userId, status) => {
 };
 
 export const adminSetMemberAccessStatus = async (userId, status) => {
-  await requireAdminClient();
-  const id = String(userId || "");
+  const adminUid = await requireAdminClient();
+  const id = String(userId || "").trim();
   if (!id || !["approved", "rejected"].includes(status)) {
     throw new Error("가입 승인 상태가 올바르지 않습니다.");
   }
-  const db = getDb(), profileRef = doc(db, "profiles", id), accessRef = doc(db, "member_access", id);
-  const [profileSnap, accessSnap] = await Promise.all([getDoc(profileRef), getDoc(accessRef)]);
-  if (!profileSnap.exists() || !accessSnap.exists() || accessSnap.data().status !== "pending") {
-    throw new Error("승인 대기 중인 가입 신청을 찾을 수 없습니다.");
+
+  const db = getDb();
+  const profileRef = doc(db, "profiles", id);
+  const accessRef = doc(db, "member_access", id);
+  const [profileSnap, accessSnap] = await Promise.all([
+    getDoc(profileRef),
+    getDoc(accessRef)
+  ]);
+  if (!profileSnap.exists() || !accessSnap.exists()) {
+    throw new Error("회원 프로필 또는 가입 신청 기록을 찾을 수 없습니다.");
   }
-  const batch = writeBatch(db), now = new Date().toISOString();
-  batch.update(profileRef, { account_status: status === "approved" ? "active" : "banned", updated_at: now });
-  batch.update(accessRef, { status, reviewed_at: now, reviewed_by: window.botamFirebase.auth.currentUser.uid });
+
+  // 승인 처리는 재시도해도 같은 결과가 되도록 두 문서를 항상 함께 동기화합니다.
+  // 이미 승인된 신청도 profile.account_status가 누락된 경우 active로 복구합니다.
+  const now = new Date().toISOString();
+  const accountStatus = status === "approved" ? "active" : "banned";
+  const batch = writeBatch(db);
+  batch.update(profileRef, {
+    account_status: accountStatus,
+    updated_at: now
+  });
+  batch.update(accessRef, {
+    status,
+    reviewed_at: now,
+    reviewed_by: adminUid
+  });
   await batch.commit();
-  return { success: true, status };
+
+  // 화면에 성공을 표시하기 전에 실제 저장된 두 상태를 다시 확인합니다.
+  const [savedProfile, savedAccess] = await Promise.all([
+    getDoc(profileRef),
+    getDoc(accessRef)
+  ]);
+  if (!savedProfile.exists()
+      || savedProfile.data().account_status !== accountStatus
+      || !savedAccess.exists()
+      || savedAccess.data().status !== status) {
+    throw new Error("승인 정보 저장 상태가 일치하지 않습니다. 관리자 화면을 새로고침해 다시 확인해 주세요.");
+  }
+  return { success: true, status, account_status: accountStatus };
 };
 
 
