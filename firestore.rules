@@ -123,12 +123,13 @@ service cloud.firestore {
     match /monthly_participation_summary/{summaryId} {
       allow read: if activeMember();
       allow write: if false;
+      allow delete: if admin() && resource.data.user_id is string;
     }
 
     match /member_activity_log/{logId} {
       allow read: if admin();
       allow write: if false;
-      allow delete: if admin() && resource.data.user_id == request.auth.uid;
+      allow delete: if admin();
     }
 
     match /member_access/{requestId} {
@@ -228,7 +229,6 @@ service cloud.firestore {
     }
 
     match /fcm_tokens/{deviceId} {
-      allow read: if activeMember() && resource.data.user_id == request.auth.uid;
       allow create, update: if activeMember()
         && request.resource.data.user_id == request.auth.uid
         && request.resource.data.keys().hasOnly(['user_id', 'token', 'platform', 'enabled', 'updated_at'])
