@@ -16,6 +16,10 @@ service cloud.firestore {
       return activeMember()
         && get(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.role == 'admin';
     }
+    function activeMemberOnServer(serverId) {
+      return activeMember()
+        && get(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.last_server_id == serverId;
+    }
 
     match /profiles/{userId} {
       // A member may read only their own full profile. Other members are exposed
@@ -56,9 +60,9 @@ service cloud.firestore {
 
     match /cut_records/{recordId} {
       allow read: if activeMember();
-      // Spark-compatible client writes: members can create their own records,
-      // edit records only within the same server, and cancel only their own records.
-      allow create: if activeMember()
+      // 모든 승인 혈맹원은 현재 선택한 서버의 컷을 함께 등록·수정·리셋·취소할 수 있습니다.
+      // server_id는 본인 프로필의 last_server_id와 일치해야 서버 간 조작을 차단합니다.
+      allow create: if activeMemberOnServer(request.resource.data.server_id)
         && request.resource.data.keys().hasOnly([
           'boss_id', 'server_id', 'cut_at', 'created_by', 'created_by_nickname',
           'updated_at', 'updated_by', 'pending_delete_at'
@@ -77,7 +81,7 @@ service cloud.firestore {
         && (!('created_by_nickname' in request.resource.data)
           || (request.resource.data.created_by_nickname is string
             && request.resource.data.created_by_nickname.size() <= 24));
-      allow update: if activeMember()
+      allow update: if activeMemberOnServer(resource.data.server_id)
         && resource.data.server_id == request.resource.data.server_id
         && request.resource.data.server_id in [1, 2, 3]
         && request.resource.data.boss_id == resource.data.boss_id
@@ -90,9 +94,9 @@ service cloud.firestore {
         && request.resource.data.cut_at is string
         && (request.resource.data.pending_delete_at == null
           || request.resource.data.pending_delete_at is string);
-      allow delete: if activeMember()
-        && resource.data.server_id in [1, 2, 3]
-        && resource.data.created_by == request.auth.uid;
+      // 리셋/취소는 작성자 본인에게만 묶지 않고, 현재 서버의 승인 혈맹원 모두 허용합니다.
+      allow delete: if activeMemberOnServer(resource.data.server_id)
+        && resource.data.server_id in [1, 2, 3];
     }
 
     match /cut_record_history/{historyId} {
@@ -106,6 +110,7 @@ service cloud.firestore {
           'server_id', 'action', 'record_id', 'changed_by', 'changed_at', 'created_at'
         ])
         && request.resource.data.server_id in [1, 2, 3]
+        && request.resource.data.server_id == get(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.last_server_id
         && request.resource.data.action in ['INSERT', 'UPDATE', 'DELETE']
         && request.resource.data.record_id is string
         && request.resource.data.changed_by == request.auth.uid
