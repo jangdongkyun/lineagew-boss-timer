@@ -22,10 +22,14 @@ export default {
       const body = await request.json();
       const serverId = Number(body.serverId);
       const bossId = String(body.bossId || "");
-      const [boss, cuts] = await Promise.all([
+      const [profile, boss, cuts] = await Promise.all([
+        getDocument(env, "profiles", uid),
         getDocument(env, "bosses", bossId),
         listCollection(env, "cut_records")
       ]);
+      if (!profile || profile.account_status !== "active" || Number(profile.last_server_id) !== serverId) {
+        return json({ error: "Active member and selected server required" }, 403);
+      }
       if (!boss || boss.is_active === false) return json({ error: "Boss not found or inactive" }, 404);
       const latest = cuts
         .filter(c => String(c.boss_id) === bossId && Number(c.server_id) === serverId && !c.pending_delete_at)
