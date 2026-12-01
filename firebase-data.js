@@ -456,10 +456,15 @@ export const adminSetMemberStatus = async (userId, status) => {
   if (!id || !["active", "banned", "withdrawn"].includes(status)) {
     throw new Error("회원 상태 값이 올바르지 않습니다.");
   }
-  const ref = doc(getDb(), "profiles", id);
+  const db = getDb(), ref = doc(db, "profiles", id);
   const snap = await getDoc(ref);
   if (!snap.exists()) throw new Error("회원을 찾을 수 없습니다.");
-  await updateDoc(ref, { account_status: status, updated_at: new Date().toISOString() });
+  const now = new Date().toISOString();
+  const updatedProfile = { ...snap.data(), account_status: status, updated_at: now };
+  const batch = writeBatch(db);
+  batch.update(ref, { account_status: status, updated_at: now });
+  batch.set(doc(db, "public_members", id), publicMemberData(id, updatedProfile));
+  await batch.commit();
   return { success: true };
 };
 
@@ -486,6 +491,7 @@ export const adminSetMemberAccessStatus = async (userId, status) => {
   const now = new Date().toISOString();
   const accountStatus = status === "approved" ? "active" : "banned";
   const batch = writeBatch(db);
+  const updatedProfile = { ...profileSnap.data(), account_status: accountStatus, updated_at: now };
   batch.update(profileRef, {
     account_status: accountStatus,
     updated_at: now
@@ -495,6 +501,7 @@ export const adminSetMemberAccessStatus = async (userId, status) => {
     reviewed_at: now,
     reviewed_by: adminUid
   });
+  batch.set(doc(db, "public_members", id), publicMemberData(id, updatedProfile));
   await batch.commit();
 
   // 화면에 성공을 표시하기 전에 실제 저장된 두 상태를 다시 확인합니다.
@@ -513,15 +520,62 @@ export const adminSetMemberAccessStatus = async (userId, status) => {
 
 
 // Read helpers for the existing main and mini screens.
+function publicMemberData(id, data) {
+  return {
+    id: String(id),
+    nickname: String(data.nickname || ""),
+    character_class: data.character_class || null,
+    role: data.role || "member",
+    account_status: data.account_status || "active",
+    created_at: data.created_at || null
+  };
+}
+
+export async function getPublicMembers() {
+  const uid = window.botamFirebase?.auth?.currentUser?.uid;
+  if (!uid) throw new Error("로그인이 필요합니다.");
+  const profile = await getProfile(uid);
+  if (profile.account_status !== "active") throw new Error("승인된 혈맹원 계정만 이용할 수 있습니다.");
+  const snap = await getDocs(query(
+    collection(getDb(), "public_members"),
+    where("account_status", "==", "active")
+  ));
+  return snap.docs.map(d => publicMemberData(d.id, d.data()));
+}
+
 export async function getMembers() {
-  await requireAdminClient();
+  const uid = window.botamFirebase?.auth?.currentUser?.uid;
+  if (!uid) throw new Error("로그인이 필요합니다.");
+  const ownProfile = await getProfile(uid);
+  if (ownProfile.account_status !== "active") throw new Error("승인된 혈맹원 계정만 이용할 수 있습니다.");
+  if (ownProfile.role !== "admin") return getPublicMembers();
+
   const snap = await getDocs(collection(getDb(), "profiles"));
-  return snap.docs.map(d => {
-    const data = d.data();
-    return { id: d.id, nickname: data.nickname || "", character_class: data.character_class || "",
-      role: data.role || "member", account_status: data.account_status || "active",
-      created_at: data.created_at || null };
-  });
+  const rows = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+  const publicSnap = await getDocs(collection(getDb(), "public_members"));
+  const existing = new Map(publicSnap.docs.map(d => [d.id, d.data()]));
+  let batch = writeBatch(getDb());
+  let pendingWrites = 0;
+  for (const row of rows) {
+    const next = publicMemberData(row.id, row);
+    const old = existing.get(row.id);
+    const changed = !old || ["id", "nickname", "character_class", "role", "account_status", "created_at"]
+      .some(key => (old[key] ?? null) !== (next[key] ?? null));
+    if (!changed) continue;
+    batch.set(doc(getDb(), "public_members", row.id), next);
+    pendingWrites++;
+    if (pendingWrites >= 450) {
+      await batch.commit();
+      batch = writeBatch(getDb());
+      pendingWrites = 0;
+    }
+  }
+  if (pendingWrites) await batch.commit();
+  return rows.map(row => ({
+    id: row.id, nickname: row.nickname || "", character_class: row.character_class || "",
+    role: row.role || "member", account_status: row.account_status || "active",
+    created_at: row.created_at || null
+  }));
 }
 export async function getPresence() {
   const snap = await getDocs(collection(getDb(), "presence"));
@@ -547,6 +601,8 @@ export async function getAccountRecoveryRequests() {
 }
 export async function saveMyProfile(uid, changes) {
   if (!uid || uid !== window.botamFirebase?.auth?.currentUser?.uid) throw new Error("본인 프로필만 수정할 수 있습니다.");
+  const db = getDb();
+  const current = await getProfile(uid);
   const allowed = {};
   if (Object.hasOwn(changes, "nickname")) allowed.nickname = String(changes.nickname).trim();
   if (Object.hasOwn(changes, "character_class")) allowed.character_class = changes.character_class || null;
@@ -556,7 +612,11 @@ export async function saveMyProfile(uid, changes) {
     allowed.last_server_id=serverId;
   }
   if (Object.hasOwn(changes, "updated_at")) allowed.updated_at = changes.updated_at;
-  await updateDoc(doc(getDb(), "profiles", uid), allowed);
+  const updatedProfile = { ...current, ...allowed };
+  const batch = writeBatch(db);
+  batch.update(doc(db, "profiles", uid), allowed);
+  batch.set(doc(db, "public_members", uid), publicMemberData(uid, updatedProfile));
+  await batch.commit();
 }
 export async function saveMyAlertSettings(uid, settings) {
   if (!uid || uid !== window.botamFirebase?.auth?.currentUser?.uid) throw new Error("본인 알림 설정만 수정할 수 있습니다.");
