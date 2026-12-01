@@ -6478,6 +6478,13 @@ function closeCutHistory(){
   if(modal) closeBackPopup("cutHistoryModal");
 }
 
+// 메인 화면의 컷 히스토리 버튼을 모달 열기 함수에 연결
+const openCutHistoryButton = $("openCutHistoryBtn");
+if(openCutHistoryButton && !openCutHistoryButton.dataset.historyBound){
+  openCutHistoryButton.dataset.historyBound = "true";
+  openCutHistoryButton.addEventListener("click", openCutHistory);
+}
+
 
 function renderHistory(){
   ensureCutHistoryUI();
