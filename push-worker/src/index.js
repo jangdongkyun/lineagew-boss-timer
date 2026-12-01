@@ -259,18 +259,25 @@ async function scheduleFieldBoss(env, scheduler, bossId, serverId) {
     getDocument(env,"bosses/"+bossId),
     queryCollection(env,"cut_records",[fieldEquals("boss_id",String(bossId)),fieldEquals("server_id",Number(serverId))])
   ]);
-  if (!boss || boss.is_active === false) return;
+  const clearPrefix = "field:"+serverId+":"+bossId+":";
+  if (!boss || boss.is_active === false) {
+    await scheduler.schedule([], clearPrefix);
+    return;
+  }
   const resetAt = boss.timer_reset_at ? new Date(boss.timer_reset_at).getTime() : 0;
   const activeRows = rows.filter(c => !c.pending_delete_at && new Date(c.cut_at).getTime() > resetAt)
     .sort((a,b) => new Date(b.cut_at) - new Date(a.cut_at));
   const last = activeRows[0];
   const base = last ? new Date(last.cut_at).getTime() : boss.initial_spawn_at ? new Date(boss.initial_spawn_at).getTime() : NaN;
   const interval = Number(boss.respawn_hours) * 3600000;
-  if (!Number.isFinite(base) || !Number.isFinite(interval) || interval <= 0) return;
+  if (!Number.isFinite(base) || !Number.isFinite(interval) || interval <= 0) {
+    await scheduler.schedule([], clearPrefix);
+    return;
+  }
   let next = base + interval;
   while (next < Date.now() - 300000) next += interval;
   const event = { id:"field:"+serverId+":"+bossId+":"+next, category:"field", bossId:String(bossId), bossName:String(boss.name || bossId), serverId:Number(serverId), at:next, intervalMs:interval };
-  await scheduler.schedule(eventJobs(event), "field:"+serverId+":"+bossId+":");
+  await scheduler.schedule(eventJobs(event), clearPrefix);
 }
 async function scheduleWeekly(env, scheduler) {
   const [fixedDoc, weeklyRows] = await Promise.all([
