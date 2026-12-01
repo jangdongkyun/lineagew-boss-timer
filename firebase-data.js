@@ -110,7 +110,23 @@ async function requestFieldBossAlertSchedule(bossId, serverId) {
       },
       body: JSON.stringify({ bossId: String(bossId), serverId: Number(serverId) })
     });
-    const result = await response.json().catch(() => ({}));
+    const responseText = await response.text();
+    let result = {};
+    if (responseText) {
+      try {
+        result = JSON.parse(responseText);
+      } catch {
+        const preview = Array.from(responseText.slice(0, 80), ch =>
+          ch.charCodeAt(0) < 32 ? "\\x" + ch.charCodeAt(0).toString(16).padStart(2, "0") : ch
+        ).join("");
+        throw new Error(
+          "푸시 예약 서버가 JSON이 아닌 응답을 반환했습니다."
+          + " (HTTP " + response.status + ", Content-Type: "
+          + (response.headers.get("content-type") || "없음")
+          + ", 응답 앞부분: " + preview + ")"
+        );
+      }
+    }
     if (!response.ok) throw new Error(result.error || "푸시 예약 요청에 실패했습니다.");
     return result;
   } catch (error) {
