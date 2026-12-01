@@ -1,0 +1,60 @@
+name: Firebase staging validation
+
+on:
+  push:
+    branches:
+      - firebase-migration-staging
+    paths:
+      - "functions/**"
+      - "firestore.rules"
+      - "firestore.indexes.json"
+      - "firebase.json"
+      - "firebase-data.js"
+      - "firebase-auth.js"
+      - "firebase-main-bridge.js"
+      - "firebase-config.js"
+      - "index.html"
+      - "mini.html"
+      - "push.js"
+      - "sw.js"
+      - "chat-command-parser.js"
+      - "tests/**"
+      - ".github/workflows/firebase-staging-check.yml"
+  pull_request:
+    branches:
+      - firebase-migration-staging
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check Firebase config syntax
+        run: node --input-type=module --check < firebase-config.js
+      - name: Check Firebase auth syntax
+        run: node --input-type=module --check < firebase-auth.js
+      - name: Check Firebase data syntax
+        run: node --input-type=module --check < firebase-data.js
+      - name: Check Firebase bridge syntax
+        run: node --input-type=module --check < firebase-main-bridge.js
+      - name: Check Firebase messaging syntax
+        run: node --input-type=module --check < firebase-messaging.js
+      - name: Check remaining client scripts
+        run: |
+          node --check sw.js
+          node --check chat-command-parser.js
+      - name: Run Firebase API contract test
+        run: node tests/firebase-api-contract.test.js
+      - name: Prevent legacy Supabase client calls
+        run: |
+          if grep -nE '\.from[[:space:]]*\\(|\.rpc[[:space:]]*\\(|functions\.invoke|createClient[[:space:]]*\\(' index.html mini.html sw.js firebase-config.js firebase-data.js firebase-auth.js; then
+            echo "Legacy Supabase client calls detected."
+            exit 1
+          fi
+      - name: Validate Firebase configuration JSON
+        run: |
+          node -e "JSON.parse(require('fs').readFileSync('firebase.json','utf8'))"
+          node -e "JSON.parse(require('fs').readFileSync('firestore.indexes.json','utf8'))"

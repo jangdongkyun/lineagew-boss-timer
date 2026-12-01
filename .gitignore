@@ -1,0 +1,9 @@
+node_modules/
+.env
+.env.*
+!.env.example
+firebase-service-account*.json
+*service-account*.json
+export-data*.json
+*.log
+.DS_Store

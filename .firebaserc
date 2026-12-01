@@ -1,0 +1,12 @@
+{
+  "projects": {
+    "default": "lineagew-boss-timer-seoul"
+  },
+  "targets": {
+    "lineagew-boss-timer-seoul": {
+      "hosting": {
+        "staging": ["botam-lineagew-staging"]
+      }
+    }
+  }
+}
