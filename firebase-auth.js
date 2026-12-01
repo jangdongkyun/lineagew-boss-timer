@@ -46,6 +46,13 @@ export async function firebaseSignUp(email, password, nickname) {
       requested_at: now,
       created_at: now
     });
+    batch.set(doc(db, "public_members", credential.user.uid), {
+      nickname: cleanNickname,
+      character_class: "",
+      role: "member",
+      account_status: "pending",
+      created_at: now
+    });
     await batch.commit();
     await signOut(getAuth());
     return { email: normalizedEmail, status: "pending" };
