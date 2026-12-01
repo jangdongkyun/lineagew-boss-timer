@@ -2,16 +2,9 @@ name = "botam-boss-push-dryrun"
 main = "src/index.js"
 compatibility_date = "2026-12-01"
 
-[vars]
-FIREBASE_PROJECT_ID = "lineagew-boss-timer-seoul"
-FIREBASE_WEB_API_KEY = "AIzaSyAv9lAmiBhEVt_RMvAgKdtMrXPyFKJOusI"
-
-[[queues.producers]]
-binding = "BOTAM_ALERT_QUEUE"
-queue = "botam-boss-alerts"
-
+# Consumer retained only to acknowledge and drain old queued jobs.
 [[queues.consumers]]
 queue = "botam-boss-alerts"
 max_batch_size = 10
 max_batch_timeout = 1
-max_retries = 5
+max_retries = 1
