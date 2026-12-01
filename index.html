@@ -8684,6 +8684,31 @@ async function leaveApp(){
   if($("miniPopupBtn")) $("miniPopupBtn").style.display = "none";
 }
 
+// 로그아웃 버튼: Firebase 세션 종료가 성공한 뒤 로그인 화면으로 복귀합니다.
+$("logoutBtn")?.addEventListener("click", async () => {
+  const button = $("logoutBtn");
+  if (!user || button?.disabled) return;
+  if (button) {
+    button.disabled = true;
+    button.textContent = "로그아웃 중...";
+  }
+  try {
+    const api = await firebaseApiReady;
+    if (!api?.signOut) throw new Error("Firebase 로그아웃 기능을 불러오지 못했습니다.");
+    await api.signOut();
+    await leaveApp();
+    message("로그아웃되었습니다.");
+  } catch (error) {
+    console.error("[보탐봇] 로그아웃 실패:", error);
+    alert("로그아웃에 실패했습니다.\n" + (error?.message || error));
+  } finally {
+    if (button) {
+      button.disabled = false;
+      button.textContent = "로그아웃";
+    }
+  }
+});
+
 ["email","password"].forEach(id=>{
   const field=$(id);
   if(field)field.addEventListener("keydown",event=>{
