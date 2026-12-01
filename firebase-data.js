@@ -595,7 +595,7 @@ export async function getMembers() {
       return { id: d.id, nickname: p.nickname || "", character_class: p.character_class || "",
         role: p.role || "member", account_status: p.account_status || "active",
         created_at: p.created_at || null };
-    });
+    }).filter(member => member.account_status !== "withdrawn");
   }
   const snap = await getDocs(collection(db, "public_members"));
   return snap.docs.map(d => {
@@ -603,7 +603,7 @@ export async function getMembers() {
     return { id: d.id, nickname: p.nickname || "", character_class: p.character_class || "",
       role: p.role || "member", account_status: p.account_status || "active",
       created_at: p.created_at || null };
-  });
+  }).filter(member => member.account_status === "active");
 }
 export async function getPresence() {
   const snap = await getDocs(collection(getDb(), "presence"));
