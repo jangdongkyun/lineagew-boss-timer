@@ -26,8 +26,23 @@ async function isPushEnabled(){
 }
 messaging.onBackgroundMessage(async payload=>{
  if(!(await isPushEnabled())) return;
- const title=payload.notification?.title||payload.data?.title||"보탐봇 알림";
- await self.registration.showNotification(title,{body:payload.notification?.body||payload.data?.body||"보스 알림이 도착했습니다.",icon:"./assets/pwa-icon-512.png",badge:"./assets/pwa-icon-512.png",data:payload.data||{}});
+
+ // notification payload는 FCM이 백그라운드에서 자동 표시합니다.
+ // 여기서 다시 showNotification을 호출하면 같은 푸시가 중복 표시됩니다.
+ if(payload.notification) return;
+
+ // data-only 메시지만 서비스워커에서 직접 표시합니다.
+ const data=payload.data||{};
+ const title=data.title||"보탐봇 알림";
+ const eventKey=[data.bossId||"boss",data.serverId||"server",data.alert||"alert",data.eventAt||"time"].join("-");
+ await self.registration.showNotification(title,{
+  body:data.body||"보스 알림이 도착했습니다.",
+  icon:"./assets/pwa-icon-512.png",
+  badge:"./assets/pwa-icon-512.png",
+  tag:"botam-"+eventKey,
+  renotify:false,
+  data
+ });
 });
 self.addEventListener("install",event=>self.skipWaiting());
 self.addEventListener("activate",event=>event.waitUntil(self.clients.claim()));
