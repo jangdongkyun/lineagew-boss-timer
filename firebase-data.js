@@ -621,7 +621,7 @@ export async function saveMyProfile(uid, changes) {
   batch.update(doc(db, "profiles", uid), allowed);
   batch.set(doc(db, "public_members", uid), {
     nickname: next.nickname || "",
-    character_class: next.character_class || "",
+    character_class: Object.hasOwn(next, "character_class") ? next.character_class : "",
     role: next.role || "member",
     account_status: next.account_status || "active",
     created_at: next.created_at || null
