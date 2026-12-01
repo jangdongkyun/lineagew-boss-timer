@@ -7332,7 +7332,10 @@ async function resetAllBossTimes(){
     if(btn) btn.disabled = false;
   }
 }
-  
+
+// 전체 보스 시간 초기화 버튼 실행 연결
+$("resetAllBossBtn")?.addEventListener("click", resetAllBossTimes);
+
 async function changeNickname(){
   const nickname = $("newNick").value.trim();
   const characterClass = $("newClass").value;
