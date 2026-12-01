@@ -3598,19 +3598,33 @@ function latestCut(bossId){
     )
     // 마지막에 등록/수정한 컷을 현재 컷으로 사용합니다.
     .sort((a,b)=>
-      new Date(b.updated_at || b.cut_at) -
-      new Date(a.updated_at || a.cut_at)
+      new Date(b.cut_at) - new Date(a.cut_at)
     )[0] || null;
 }
 
-/* 최근 컷 또는 최초 출현 시각을 기준으로 다음 주기를 계산 */
-function nextAt(boss){
+/* 리셋 이후의 컷 또는 리셋 이후에 설정된 최초 출현 시각만 타이머 기준으로 사용 */
+function getBossTimerBase(boss){
   const last = latestCut(boss.id);
-  let base = last
-    ? new Date(last.cut_at).getTime()
-    : boss.initial_spawn_at
-      ? new Date(boss.initial_spawn_at).getTime()
-      : NaN;
+  if(last){
+    const cutAt = new Date(last.cut_at).getTime();
+    if(Number.isFinite(cutAt)) return cutAt;
+  }
+
+  const resetAt = boss?.timer_reset_at
+    ? new Date(boss.timer_reset_at).getTime()
+    : 0;
+  const initialAt = boss?.initial_spawn_at
+    ? new Date(boss.initial_spawn_at).getTime()
+    : NaN;
+
+  // 전체 리셋 이전에 저장된 최초 출현 시각은 다시 타이머 기준으로 사용하지 않습니다.
+  if(Number.isFinite(initialAt) && initialAt > resetAt) return initialAt;
+  return NaN;
+}
+
+/* 최근 컷 또는 리셋 이후 최초 출현 시각을 기준으로 다음 주기를 계산 */
+function nextAt(boss){
+  const base = getBossTimerBase(boss);
 
   if(!Number.isFinite(base)) return null;
 
@@ -3632,13 +3646,7 @@ function nextAt(boss){
 }
 /* 보스별 미등록 누적 횟수 계산 */
 function missedCount(boss){
-  const last = latestCut(boss.id);
-
-  const base = last
-    ? new Date(last.cut_at).getTime()
-    : boss.initial_spawn_at
-      ? new Date(boss.initial_spawn_at).getTime()
-      : NaN;
+  const base = getBossTimerBase(boss);
 
   if(!Number.isFinite(base)) return 0;
 
