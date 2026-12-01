@@ -22,15 +22,6 @@ export default {
       const body = await request.json();
       const serverId = Number(body.serverId);
       const bossId = String(body.bossId || "");
-      const cutRecordId = String(body.cutRecordId || "");
-      const cutAt = new Date(body.cutAt || "").getTime();
-      if (![1, 2, 3].includes(serverId) || !bossId || !cutRecordId || !Number.isFinite(cutAt)) {
-        return json({ error: "Invalid cut scheduling payload" }, 400);
-      }
-      const profile = await getDocument(env, "profiles", uid);
-      if (!profile || profile.account_status !== "active" || Number(profile.last_server_id) !== serverId) {
-        return json({ error: "Active member and selected server required" }, 403);
-      }
       const [boss, cuts] = await Promise.all([
         getDocument(env, "bosses", bossId),
         listCollection(env, "cut_records")
@@ -39,9 +30,10 @@ export default {
       const latest = cuts
         .filter(c => String(c.boss_id) === bossId && Number(c.server_id) === serverId && !c.pending_delete_at)
         .sort((a, b) => new Date(b.cut_at) - new Date(a.cut_at))[0];
-      if (!latest || latest.id !== cutRecordId || new Date(latest.cut_at).getTime() !== cutAt) {
-        return json({ ok: true, scheduled: 0, stale_request: true });
-      }
+      if (!latest) return json({ ok: true, scheduled: 0, reason: "No active cut to schedule" });
+      const cutRecordId = latest.id;
+      const cutAt = new Date(latest.cut_at).getTime();
+      if (!Number.isFinite(cutAt)) return json({ error: "Latest cut time is invalid" }, 400);
       const nextAt = calculateNextAt(boss, cutAt);
       if (!nextAt) return json({ ok: true, scheduled: 0, reason: "No valid respawn interval" });
       const now = Date.now();
