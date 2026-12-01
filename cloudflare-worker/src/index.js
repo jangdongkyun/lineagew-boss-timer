@@ -15,6 +15,23 @@ export default {
     if (request.method === "GET" && url.pathname === "/health") {
       return json({ ok: true, mode: "QUEUE_DRY_RUN_ONLY", actual_push_sent: false });
     }
+    if (request.method === "GET" && url.pathname === "/firebase-check") {
+      try {
+        const uid = await verifyFirebaseUser(request, env);
+        const profile = await getDocument(env, "profiles", uid);
+        return json({
+          ok: true,
+          firebase_auth: true,
+          firestore_read: true,
+          profile_found: Boolean(profile),
+          account_active: profile?.account_status === "active",
+          actual_push_sent: false
+        });
+      } catch (error) {
+        console.error("BOTAM_FIREBASE_CHECK_FAILED", error?.message || String(error));
+        return json({ ok: false, firebase_auth: false, firestore_read: false, error: String(error?.message || error) }, 401);
+      }
+    }
     if (request.method !== "POST" || url.pathname !== "/schedule-cut") {
       return json({ error: "Not found" }, 404);
     }
