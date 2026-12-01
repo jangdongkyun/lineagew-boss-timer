@@ -279,6 +279,9 @@ h3{font-size:14px;margin:0 0 10px}
   /* 미등록 누적 횟수 파란색 디자인 */
 .unregistered-count{
   display:inline-block;
+  width:max-content;
+  max-width:100%;
+  margin-bottom:2px;
   background:rgba(0,120,255,0.18);
   border:1px solid #2585ff;
   color:#58a6ff;
@@ -325,7 +328,7 @@ h3{font-size:14px;margin:0 0 10px}
   animation:none;
 }
 
-.timer-label{text-align:center;font-size:11px;color:var(--muted);margin-top:5px}
+.timer-label{text-align:center;font-size:7px;color:var(--muted);margin-top:5px}
 .boss-actions{
   display:grid;
   grid-template-columns:minmax(0,1fr) minmax(145px,1.2fr);
@@ -4453,9 +4456,9 @@ function renderBosses(){
       card.dataset.bossCard = b.id;
 card.innerHTML = `
   <div class="boss-main">
+    <div class="unregistered-count" data-missed></div>
     <div class="boss-name"></div>
     <div class="boss-alias"></div>
-    <div class="unregistered-count" data-missed></div>
   </div>
 
   <div class="boss-time-info">
@@ -5621,7 +5624,7 @@ body {
 #bossList.is-compact .boss-name{font-size:17px!important;line-height:1.05}
 #bossList.is-compact .boss-alias{font-size:9px!important;line-height:1.05;margin-top:1px}
 #bossList.is-compact .boss-time-info{gap:1px!important}
-#bossList.is-compact .timer-label{font-size:9px!important;line-height:1.05}
+#bossList.is-compact .timer-label{font-size:6px!important;line-height:1.05}
 #bossList.is-compact .timer-caption{font-size:8px!important}
 #bossList.is-compact .timer-row{gap:2px!important}
 #bossList.is-compact .timer-row .timer{font-size:13px!important;padding:2px!important;line-height:1.05}
@@ -5653,7 +5656,7 @@ body {
   }
   #bossList.is-compact .boss-name{font-size:12px!important}
   #bossList.is-compact .boss-alias{font-size:8px!important}
-  #bossList.is-compact .timer-label{font-size:8px!important}
+  #bossList.is-compact .timer-label{font-size:5px!important}
   #bossList.is-compact .timer-caption{font-size:8px!important}
   #bossList.is-compact .timer-row .timer{font-size:11px!important}
   #bossList.is-compact .boss-actions{
