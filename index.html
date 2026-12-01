@@ -5065,9 +5065,9 @@ function checkWeeklyLootVoice(nowMs=Date.now()){
     const at=new Date(baseDate.getFullYear(),baseDate.getMonth(),baseDate.getDate(),isEndOfDay?23:p[0],isEndOfDay?59:p[1],isEndOfDay?59:0,0).getTime();
     const ms=at-nowMs;
     const points=[
-      {ms:300000,text:"5분 전",enabled:settings.voice_alert_5m!==false},
-      {ms:180000,text:"3분 전",enabled:settings.voice_alert_3m===true},
-      {ms:60000,text:"1분 전",enabled:settings.voice_alert_1m},
+      {ms:300000,text:"5분 전",enabled:bs.__weekly_voice_5m!==undefined?bs.__weekly_voice_5m!==false:settings.voice_alert_5m!==false},
+      {ms:180000,text:"3분 전",enabled:bs.__weekly_voice_3m!==undefined?bs.__weekly_voice_3m===true:settings.voice_alert_3m===true},
+      {ms:60000,text:"1분 전",enabled:bs.__weekly_voice_1m!==undefined?bs.__weekly_voice_1m!==false:settings.voice_alert_1m},
     ];
     points.forEach(t=>{
       if(!t.enabled||ms<=0||ms>t.ms||ms<=t.ms-10000) return;
@@ -5075,7 +5075,8 @@ function checkWeeklyLootVoice(nowMs=Date.now()){
       if(hasVoiceAlerted(key)) return;
       markVoiceAlerted(key); speak("주간 룻권 보스 "+r.boss_name+", "+t.text+"입니다.",3);
     });
-    if(settings.voice_alert_spawn&&ms<=0&&ms>=-5000){
+    const weeklySpawnEnabled=bs.__weekly_voice_spawn!==undefined?bs.__weekly_voice_spawn!==false:settings.voice_alert_spawn;
+    if(weeklySpawnEnabled&&ms<=0&&ms>=-5000){
       const key=user.id+"-weekly-"+r.id+"-"+at+"-spawn";
       if(!hasVoiceAlerted(key)){markVoiceAlerted(key);speak("주간 룻권 보스 "+r.boss_name+", 출현 시간입니다.",3);}
     }
@@ -5107,15 +5108,15 @@ function checkFixedBossVoice(nowMs=Date.now()){
     const atDate=new Date(now.getFullYear(),now.getMonth(),now.getDate(),h===24?0:(isEndOfDay?23:h),isEndOfDay?59:min,isEndOfDay?59:0,0);
     const at=atDate.getTime(),ms=at-nowMs;
     [
-      {key:"5m",ms:300000,text:"5분 전",fallback:settings.voice_alert_5m!==false},
-      {key:"3m",ms:180000,text:"3분 전",fallback:settings.voice_alert_3m===true},
-      {key:"1m",ms:60000,text:"1분 전",fallback:settings.voice_alert_1m!==false},
+      {key:"5m",ms:300000,text:"5분 전",fallback:bs.__fixed_voice_5m!==undefined?bs.__fixed_voice_5m!==false:settings.voice_alert_5m!==false},
+      {key:"3m",ms:180000,text:"3분 전",fallback:bs.__fixed_voice_3m!==undefined?bs.__fixed_voice_3m===true:settings.voice_alert_3m===true},
+      {key:"1m",ms:60000,text:"1분 전",fallback:bs.__fixed_voice_1m!==undefined?bs.__fixed_voice_1m!==false:settings.voice_alert_1m!==false},
     ].forEach(t=>{
       if(!t.fallback||ms<=0||ms>t.ms||ms<=t.ms-10000)return;
       const alertKey=user.id+"-"+rowIndex+"-"+scheduleDayIndex+"-"+at+"-"+t.key;
       if(!hasVoiceAlerted(alertKey)){markVoiceAlerted(alertKey);speak("고정보스 "+selectedNames.join(", ")+", "+t.text+"입니다.",1);}
     });
-    const spawnEnabled=settings.voice_alert_spawn!==false;
+    const spawnEnabled=bs.__fixed_voice_spawn!==undefined?bs.__fixed_voice_spawn!==false:settings.voice_alert_spawn!==false;
     if(spawnEnabled&&ms<=0&&ms>=-5000){
       const alertKey=user.id+"-"+rowIndex+"-"+scheduleDayIndex+"-"+at+"-spawn";
       if(!hasVoiceAlerted(alertKey)){markVoiceAlerted(alertKey);speak("고정보스 "+selectedNames.join(", ")+", 출현 시간입니다.",1);}
@@ -5560,6 +5561,28 @@ function ensurePersonalAlertUI(){
     const vf=makePopup("personalVoiceFieldPopup","필드보스 음성 설정");
     const vx=makePopup("personalVoiceFixedPopup","고정보스 음성 설정");
     const vw=makePopup("personalVoiceWeeklyPopup","룻권보스 음성 설정");
+    const addCategoryTimingCard=(container,channel,category,title)=>{
+      const card=document.createElement("section");
+      card.style.cssText="padding:12px;margin:10px 0;background:#172438;border:1px solid #806b3e;border-radius:10px";
+      const heading=document.createElement("h3");
+      heading.textContent="알림 시점";
+      heading.style.cssText="margin:0 0 9px;color:#e8c879";
+      const grid=document.createElement("div");
+      grid.style.cssText="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px";
+      card.append(heading,grid);
+      [["5m","5분 전"],["3m","3분 전"],["1m","1분 전"],["spawn","출현"]].forEach(([key,label])=>{
+        const wrap=document.createElement("label");
+        wrap.style.cssText="display:flex;align-items:center;gap:6px;padding:8px;background:#202b3c;border:1px solid #46536a;border-radius:8px";
+        const input=document.createElement("input");
+        input.type="checkbox";
+        input.dataset.alertCategoryTiming=channel+":"+category+":"+key;
+        wrap.append(input,document.createTextNode(label));
+        grid.appendChild(wrap);
+      });
+      container.appendChild(card);
+    };
+    addCategoryTimingCard(vx,"voice","fixed","고정보스 음성 알림 시점");
+    addCategoryTimingCard(vw,"voice","weekly","주간 룻권 음성 알림 시점");
     vf.appendChild($("personalVoiceOptions"));
     const voiceCards=Array.from($("personalVoiceCategoryOptions").children).filter(n=>n.tagName==="DIV");
     if(voiceCards[0])vf.appendChild(voiceCards[0]);
@@ -5576,6 +5599,8 @@ function ensurePersonalAlertUI(){
     const pf=makePopup("personalPushFieldPopup","필드보스 푸시 설정");
     const px=makePopup("personalPushFixedPopup","고정보스 푸시 설정");
     const pw=makePopup("personalPushWeeklyPopup","주간 룻권보스 푸시 설정");
+    addCategoryTimingCard(px,"push","fixed","고정보스 푸시 알림 시점");
+    addCategoryTimingCard(pw,"push","weekly","주간 룻권 푸시 알림 시점");
     pf.appendChild($("personalPushOptions"));
     const pushBossHeading=document.createElement("p");
     pushBossHeading.textContent="푸시 알림을 받을 필드보스를 선택해 주세요.";
@@ -5799,6 +5824,13 @@ async function openPersonalAlertSettings(){
   $("personalWeeklyPushDetails").style.display = pushSettings.__weekly_enabled === true ? "block" : "none";
 
   const bossSettings = s.boss_settings || {};
+  document.querySelectorAll("[data-alert-category-timing]").forEach(input=>{
+    const [channel,category,key]=input.dataset.alertCategoryTiming.split(":");
+    const source=channel==="voice"?bossSettings:pushSettings;
+    const storedKey="__"+category+"_"+channel+"_"+key;
+    const globalKey=channel+"_alert_"+key;
+    input.checked=source[storedKey]!==undefined?source[storedKey]!==false:s[globalKey]===true || (key!=="3m" && key!=="spawn" && s[globalKey]!==false);
+  });
   $("personalFieldVoiceEnabled").checked = bossSettings.__field_voice_enabled !== false;
   $("personalWeeklyVoiceEnabled").checked = true;
   $("personalFixedVoiceEnabled").checked = bossSettings.__fixed_voice_enabled !== false;
@@ -6335,6 +6367,10 @@ async function savePersonalAlertSettings(){
     entries.forEach(entry=>{bossSettings[entry.key]=el.checked;});
   });
   document.querySelectorAll("[data-personal-fixed-voice-timing]").forEach(el=>{bossSettings[el.dataset.personalFixedVoiceTiming]=el.checked;});
+  document.querySelectorAll("[data-alert-category-timing^='voice:']").forEach(input=>{
+    const [channel,category,key]=input.dataset.alertCategoryTiming.split(":");
+    bossSettings["__"+category+"_voice_"+key]=input.checked;
+  });
 
   const updated = {
     ...myAlertSettings,
@@ -6374,6 +6410,10 @@ async function savePersonalAlertSettings(){
       document.querySelectorAll("[data-personal-push-day-slot]").forEach(el=>{
         let ids=[];try{ids=JSON.parse(el.dataset.personalPushDaySlot||"[]");}catch(_){}
         ids.forEach(id=>{settings["weekly_day:"+personalPushSelectedDay+":"+id]=el.checked;});
+      });
+      document.querySelectorAll("[data-alert-category-timing^='push:']").forEach(input=>{
+        const [channel,category,key]=input.dataset.alertCategoryTiming.split(":");
+        settings["__"+category+"_push_"+key]=input.checked;
       });
       return settings;
     })(),
