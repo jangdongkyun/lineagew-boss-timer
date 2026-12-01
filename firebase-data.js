@@ -551,21 +551,28 @@ export async function getMembers() {
   if (ownProfile.account_status !== "active") throw new Error("승인된 혈맹원 계정만 이용할 수 있습니다.");
   const db = getDb();
   if (ownProfile.role === "admin") {
-    const snap = await getDocs(collection(db, "profiles"));
-    // Backfill the safe public roster for existing members. Admin-only profile
-    // reads remain protected by Firestore rules.
-    const batch = writeBatch(db);
-    snap.docs.forEach(d => {
-      const p = d.data();
-      batch.set(doc(db, "public_members", d.id), {
-        nickname: p.nickname || "",
-        character_class: p.character_class || "",
-        role: p.role || "member",
-        account_status: p.account_status || "active",
-        created_at: p.created_at || null
+    const [snap, publicSnap] = await Promise.all([
+      getDocs(collection(db, "profiles")),
+      getDocs(collection(db, "public_members"))
+    ]);
+    // Backfill only missing safe roster rows for existing members. Do not
+    // rewrite every public row during the 30-second roster refresh.
+    const publicIds = new Set(publicSnap.docs.map(d => d.id));
+    const missing = snap.docs.filter(d => !publicIds.has(d.id));
+    if (missing.length) {
+      const batch = writeBatch(db);
+      missing.forEach(d => {
+        const p = d.data();
+        batch.set(doc(db, "public_members", d.id), {
+          nickname: p.nickname || "",
+          character_class: p.character_class || "",
+          role: p.role || "member",
+          account_status: p.account_status || "active",
+          created_at: p.created_at || null
+        });
       });
-    });
-    if (!snap.empty) await batch.commit();
+      await batch.commit();
+    }
     return snap.docs.map(d => {
       const p = d.data();
       return { id: d.id, nickname: p.nickname || "", character_class: p.character_class || "",
