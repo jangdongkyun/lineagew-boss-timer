@@ -1,6 +1,7 @@
 const PROJECT_ID = "lineagew-boss-timer-seoul";
 const ALERTS = [
   { key: "5m", offsetMs: 300000, setting: "push_alert_5m" },
+  { key: "3m", offsetMs: 180000, setting: "push_alert_3m" },
   { key: "1m", offsetMs: 60000, setting: "push_alert_1m" },
   { key: "spawn", offsetMs: 0, setting: "push_alert_spawn" }
 ];
@@ -329,6 +330,7 @@ async function processScheduledAlert(env, payload) {
 
   const bossName = String(boss.name || boss.boss_name || payload.bossId);
   const alertText = payload.alert === "5m" ? "5분 후 출현 예정입니다."
+    : payload.alert === "3m" ? "3분 후 출현 예정입니다."
     : payload.alert === "1m" ? "1분 후 출현 예정입니다."
     : "지금 출현 예정입니다.";
   const title = bossName + " 보스 알림";
