@@ -8564,13 +8564,22 @@ $("loginBtn").addEventListener("click",async()=>{
   const email = $("email").value.trim();
   const password = $("password").value;
 
+  const button=$("loginBtn");
+  if(button.disabled) return;
+  button.disabled=true;
+  button.textContent="로그인 확인 중...";
   try{
-    const api=window.botamFirebaseAPI;
-    if(!api?.signIn) throw new Error("Firebase 로그인 기능이 아직 준비되지 않았습니다.");
+    // Firebase 모듈 로딩이 끝나기 전에 버튼을 누르는 경우도 기다린 뒤 로그인합니다.
+    const api=await firebaseApiReady;
+    if(!api?.signIn) throw new Error("Firebase 로그인 기능을 불러오지 못했습니다. 새로고침 후 다시 시도해 주세요.");
     const result=await api.signIn(email,password);
     await enterApp(result.user,result.profile);
   }catch(error){
+    console.error("[보탐봇] 로그인 실패:",error);
     message("로그인 실패: "+(error.message||error));
+  }finally{
+    button.disabled=false;
+    button.textContent="로그인";
   }
 });
 
