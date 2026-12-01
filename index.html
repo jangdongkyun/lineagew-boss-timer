@@ -4194,6 +4194,16 @@ $("bossSearchModal")?.addEventListener("click",event=>{
 });
 
 async function finalizeCutRegistration(boss){
+  // 일반 혈맹원은 컷 등록 권한만 사용합니다.
+  // 기존 기록의 삭제 대기 해제/정리는 관리자 권한이 필요한 작업일 수 있으므로
+  // 회원 컷 등록이 후속 UPDATE 권한 오류로 실패 처리되지 않도록 건너뜁니다.
+  if(!isAdmin()){
+    await loadCuts();
+    await loadMembers();
+    renderAll();
+    return;
+  }
+
   // 새 컷 입력이 확정되면 해당 보스의 기존 삭제 대기를 취소
   const {error:cancelError} = await db
     .from("cut_records")
