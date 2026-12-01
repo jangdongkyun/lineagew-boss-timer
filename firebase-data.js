@@ -313,6 +313,7 @@ export const adminSetBossRespawnMultiplier = async value => {
     count++;
   }
   await batch.commit();
+  await refreshAllPushSchedules();
   return count;
 };
 
@@ -336,6 +337,7 @@ export const adminSetSelectedBossMultipliers = async updates => {
     updated_at: now
   }));
   await batch.commit();
+  await refreshAllPushSchedules();
   return rows.length;
 };
 
@@ -356,6 +358,7 @@ export const adminSaveBossBaseTimes = async updates => {
     updated_at: now
   }));
   await batch.commit();
+  await refreshAllPushSchedules();
   return rows.length;
 };
 
@@ -365,6 +368,7 @@ export const adminResetAllBossTimes = async () => {
   const batch = writeBatch(getDb()), now = new Date().toISOString();
   snap.docs.forEach(item => batch.update(item.ref, { timer_reset_at: now, updated_at: now }));
   await batch.commit();
+  await refreshAllPushSchedules();
   return snap.size;
 };
 
