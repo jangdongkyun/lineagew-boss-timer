@@ -96,6 +96,29 @@ function writeCutHistory(tx, db, payload) {
   tx.set(cutHistoryRef(db), { ...payload, changed_at: now, created_at: now });
 }
 
+async function requestFieldBossAlertSchedule(bossId, serverId) {
+  const workerUrl = String(window.BOTAM_PUSH_WORKER_URL || "").replace(/\/$/, "");
+  const user = window.botamFirebase?.auth?.currentUser;
+  if (!workerUrl || !user) return { skipped: true, reason: "Worker URL or signed-in user unavailable" };
+  try {
+    const idToken = await user.getIdToken();
+    const response = await fetch(workerUrl + "/schedule-cut", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "authorization": "Bearer " + idToken
+      },
+      body: JSON.stringify({ bossId: String(bossId), serverId: Number(serverId) })
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(result.error || "푸시 예약 요청에 실패했습니다.");
+    return result;
+  } catch (error) {
+    console.warn("[보탐봇] 컷 알림 예약 요청 실패:", error);
+    return { ok: false, error: String(error?.message || error) };
+  }
+}
+
 export async function addCut({ bossId, serverId, cutAt }) {
   const db = getDb(), uid = window.botamFirebase?.auth?.currentUser?.uid;
   const sid = Number(serverId), boss = String(bossId || ""), timestamp = cutTimestamp(cutAt);
@@ -129,6 +152,7 @@ export async function addCut({ bossId, serverId, cutAt }) {
         old_data: row.data, new_data: next, changed_by: uid });
     }
   });
+  await requestFieldBossAlertSchedule(boss, sid);
   return { ok: true, id: recordRef.id };
 }
 
@@ -138,10 +162,12 @@ export async function updateCutTime({ recordId, serverId, cutAt }) {
   if (!uid) throw new Error("로그인이 필요합니다.");
   if (!id || ![1, 2, 3].includes(sid)) throw new Error("수정할 기록과 서버 번호를 확인해 주세요.");
   const recordRef = doc(db, "cut_records", id), now = new Date().toISOString();
+  let scheduleBossId = "";
   await runTransaction(db, async tx => {
     const snap = await tx.get(recordRef);
     if (!snap.exists()) throw new Error("수정할 컷 기록이 없습니다.");
     const old = snap.data();
+    scheduleBossId = String(old.boss_id || "");
     if (Number(old.server_id) !== sid) throw new Error("선택한 서버의 기록이 아닙니다.");
     const rows = await readBossCutDocs(tx, db, old.boss_id, sid);
     const updates = { cut_at: timestamp, updated_at: now, updated_by: uid, pending_delete_at: null };
@@ -155,6 +181,7 @@ export async function updateCutTime({ recordId, serverId, cutAt }) {
         old_data: row.data, new_data: next, changed_by: uid });
     }
   });
+  if (scheduleBossId) await requestFieldBossAlertSchedule(scheduleBossId, sid);
   return { ok: true };
 }
 
@@ -164,10 +191,12 @@ export async function cancelOwnCut({ recordId, serverId }) {
   if (!uid) throw new Error("로그인이 필요합니다.");
   if (!id || ![1, 2, 3].includes(sid)) throw new Error("취소할 기록과 서버 번호를 확인해 주세요.");
   const recordRef = doc(db, "cut_records", id);
+  let scheduleBossId = "";
   await runTransaction(db, async tx => {
     const snap = await tx.get(recordRef);
     if (!snap.exists()) throw new Error("취소할 컷 기록이 없습니다.");
     const row = snap.data();
+    scheduleBossId = String(row.boss_id || "");
     if (Number(row.server_id) !== sid) {
       throw new Error("선택한 서버의 컷 기록만 취소할 수 있습니다.");
     }
@@ -180,6 +209,7 @@ export async function cancelOwnCut({ recordId, serverId }) {
     writeCutHistory(tx, db, { server_id: sid, action: "DELETE", record_id: id,
       old_data: row, changed_by: uid });
   });
+  if (scheduleBossId) await requestFieldBossAlertSchedule(scheduleBossId, sid);
   return { ok: true };
 }
 
@@ -202,6 +232,7 @@ export async function rollbackCut({ bossId, serverId, selectedRecordId }) {
         old_data: row.data, new_data: next, changed_by: uid });
     });
   });
+  await requestFieldBossAlertSchedule(boss, sid);
   return { ok: true };
 }
 
