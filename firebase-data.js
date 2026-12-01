@@ -14,6 +14,12 @@ function sortByDateDesc(rows, field) {
   return rows.sort((a, b) => new Date(b[field] || 0) - new Date(a[field] || 0));
 }
 
+function sortCutsByRegistration(rows) {
+  return rows.sort((a, b) =>
+    new Date(b.updated_at || b.cut_at || 0) - new Date(a.updated_at || a.cut_at || 0)
+  );
+}
+
 export async function getMainScreenData(uid, serverId) {
   if (!uid) throw new Error("로그인이 필요합니다.");
   if (![1, 2, 3].includes(Number(serverId))) throw new Error("잘못된 서버 번호입니다.");
@@ -49,14 +55,11 @@ export async function getCuts(serverId, maxRows = 150) {
   const safeLimit = Math.max(1, Math.min(500, Number(maxRows) || 150));
   const q = query(
     collection(getDb(), "cut_records"),
-    where("server_id", "==", Number(serverId)),
-    orderBy("updated_at", "desc"),
-    limit(safeLimit)
+    where("server_id", "==", Number(serverId))
   );
   const snap = await getDocs(q);
-  return sortByDateDesc(
-    snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(row => !row.pending_delete_at),
-    "updated_at"
+  return sortCutsByRegistration(
+    snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(row => !row.pending_delete_at)
   ).slice(0, safeLimit);
 }
 
@@ -240,14 +243,11 @@ export function watchCuts(serverId, callback, onError = console.error) {
   if (![1, 2, 3].includes(Number(serverId))) throw new Error("잘못된 서버 번호입니다.");
   const q = query(
     collection(getDb(), "cut_records"),
-    where("server_id", "==", Number(serverId)),
-    orderBy("updated_at", "desc"),
-    limit(150)
+    where("server_id", "==", Number(serverId))
   );
   return onSnapshot(q, snap => {
-    const rows = sortByDateDesc(
-      snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(row => !row.pending_delete_at),
-      "updated_at"
+    const rows = sortCutsByRegistration(
+      snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(row => !row.pending_delete_at)
     );
     callback(rows);
   }, onError);
