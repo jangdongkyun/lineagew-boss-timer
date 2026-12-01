@@ -361,11 +361,26 @@ export class PushScheduler {
     await this.arm();
   }
 }
+function corsResponse(request, response, env) {
+  const origin = request.headers.get("Origin") || "";
+  const allowed = String(env.ALLOWED_ORIGINS || "https://botam-lineagew-staging.web.app,https://botam-lineagew-staging.firebaseapp.com")
+    .split(",").map(x => x.trim()).filter(Boolean);
+  const headers = new Headers(response.headers);
+  if (allowed.includes(origin)) {
+    headers.set("access-control-allow-origin", origin);
+    headers.set("access-control-allow-methods", "GET, POST, OPTIONS");
+    headers.set("access-control-allow-headers", "authorization, content-type");
+    headers.set("access-control-max-age", "86400");
+    headers.append("vary", "Origin");
+  }
+  return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+}
 export default {
   async fetch(request, env) {
     const url=new URL(request.url);
-    if (request.method==="GET" && url.pathname==="/health") return Response.json({ok:true,service:"botam-push-worker"});
-    if (request.method!=="POST") return new Response("Not found",{status:404});
+    if (request.method==="OPTIONS") return corsResponse(request,new Response(null,{status:204}),env);
+    if (request.method==="GET" && url.pathname==="/health") return corsResponse(request,Response.json({ok:true,service:"botam-push-worker"}),env);
+    if (request.method!=="POST") return corsResponse(request,new Response("Not found",{status:404}),env);
     try {
       const {uid,profile}=await verifyUser(env,request);
       const body=await request.json();
@@ -374,21 +389,21 @@ export default {
       if (url.pathname==="/schedule/cut") {
         const bossId=String(body.bossId||"");
         const serverId=Number(body.serverId);
-        if (!bossId || ![1,2,3].includes(serverId)) return Response.json({error:"보스 또는 서버 번호가 올바르지 않습니다."},{status:400});
+        if (!bossId || ![1,2,3].includes(serverId)) return corsResponse(request,Response.json({error:"보스 또는 서버 번호가 올바르지 않습니다."},{status:400}),env);
         await scheduleFieldBoss(env,{schedule:(jobs,clearPrefix)=>stub.fetch("https://scheduler/schedule",{method:"POST",body:JSON.stringify({action:"schedule",jobs,clearPrefix})})},bossId,serverId);
-        return Response.json({ok:true});
+        return corsResponse(request,Response.json({ok:true}),env);
       }
       if (url.pathname==="/admin/rebuild") {
-        if (profile.role!=="admin") return Response.json({error:"관리자만 실행할 수 있습니다."},{status:403});
+        if (profile.role!=="admin") return corsResponse(request,Response.json({error:"관리자만 실행할 수 있습니다."},{status:403}),env);
         await scheduleWeekly(env,{schedule:(jobs,clearPrefix)=>stub.fetch("https://scheduler/schedule",{method:"POST",body:JSON.stringify({action:"schedule",jobs,clearPrefix})})});
         const bosses=await listCollection(env,"bosses");
         for (const boss of bosses.filter(b=>b.is_active!==false)) for (const serverId of [1,2,3]) await scheduleFieldBoss(env,{schedule:(jobs,clearPrefix)=>stub.fetch("https://scheduler/schedule",{method:"POST",body:JSON.stringify({action:"schedule",jobs,clearPrefix})})},boss.id,serverId);
-        return Response.json({ok:true,message:"예약을 등록했습니다."});
+        return corsResponse(request,Response.json({ok:true,message:"예약을 등록했습니다."}),env);
       }
-      return new Response("Not found",{status:404});
+      return corsResponse(request,new Response("Not found",{status:404}),env);
     } catch(e) {
       console.error(e);
-      return Response.json({error:e.message||"요청 처리 실패"},{status:400});
+      return corsResponse(request,Response.json({error:e.message||"요청 처리 실패"},{status:400}),env);
     }
   }
 };
