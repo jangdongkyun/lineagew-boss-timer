@@ -1323,6 +1323,7 @@ input,select{border-radius:8px;padding:9px 10px}
 /* 푸시 기능 영구 비활성화: 화면·테스트·등록 UI를 앱에서 제거합니다. */
 #adminPushSettings,
 #pushMasterBtn,
+#personalAlertModal .muted:has(+ label #personalPushEnabled),
 #personalAlertModal label:has(#personalPushEnabled),
 #personalAlertModal #personalPushAllOptions,
 #personalAlertModal [id^="personalPush"],
@@ -8770,7 +8771,6 @@ async function enterApp(currentUser, initialProfile=null){
   alerted = new Set();
   loadPersistedVoiceAlerts();
   loadVoiceMasterState();
-  loadPushMasterState();
   kobotLoadReplyMode();
 
   kobotReplyHistory = [];
@@ -8796,7 +8796,6 @@ await loadAll(initialProfile);
     }
     // 알림 설정과 접속 상태 저장은 보스 화면을 띄운 뒤 백그라운드에서 처리합니다.
     loadMyAlertSettings().catch(error=>console.warn("개인 알림 설정 초기 조회 실패:",error));
-    loadAdminPushSettings().catch(error=>console.warn("관리자 푸시 설정 초기 조회 실패:",error));
     updatePresence().catch(error=>console.warn("접속 상태 초기 저장 실패:",error));
     kobotSetStatus("코봇 시작 버튼을 누르면 사용할 수 있어요.");
     kobotSetMessage("컷 입력을 사용하려면 코봇 시작을 누르고 보스 이름과 컷 시간을 바로 말씀해 주세요.");
@@ -10456,7 +10455,7 @@ fixedBossUpdateHighlight();
 // PWA 실행 및 기존 푸시 알림이 같은 서비스 워커를 사용하도록 등록합니다.
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("./sw.js?v=20261201-fcm1", { updateViaCache: "none" })
+    navigator.serviceWorker.register("./sw.js?v=20261202-no-push1", { updateViaCache: "none" })
       .catch(error => console.warn("서비스 워커 등록 실패:", error));
   });
 }
