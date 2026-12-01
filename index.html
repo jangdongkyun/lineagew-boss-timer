@@ -3538,7 +3538,7 @@ function latestCut(bossId){
     .filter(c =>
       String(c.boss_id) === String(bossId) &&
       Number(c.server_id) === Number(currentServerId) &&
-      new Date(c.updated_at || c.created_at || c.cut_at).getTime() > resetAt &&
+      new Date(c.cut_at).getTime() > resetAt &&
       !c.pending_delete_at
     )
     // 마지막에 등록/수정한 컷을 현재 컷으로 사용합니다.
@@ -4113,7 +4113,7 @@ async function rollbackCut(bossId){
 .filter(c =>
   String(c.boss_id) === String(bossId) &&
   Number(c.server_id) === Number(currentServerId) &&
-  new Date(c.updated_at || c.created_at || c.cut_at).getTime() > resetAt &&
+  new Date(c.cut_at).getTime() > resetAt &&
   !c.pending_delete_at
 )
     .sort((a,b) =>
@@ -8101,7 +8101,7 @@ async function kobotRollbackLastCut(boss){
       .filter(c =>
         String(c.boss_id) === String(boss.id) &&
         Number(c.server_id) === Number(currentServerId) &&
-        new Date(c.updated_at || c.created_at || c.cut_at).getTime() > resetAt
+        new Date(c.cut_at).getTime() > resetAt
       )
       // 컷 기록의 실제 입력 시각(cut_at) 기준으로 최신/이전 기록을 정렬합니다.
       // 취소 처리 중 updated_at이 바뀌어도 기록 순서가 뒤집히지 않게 합니다.
