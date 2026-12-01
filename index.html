@@ -4379,6 +4379,7 @@ if(bossMoreControls){
 const bossCompactBtn = $("bossCompactBtn");
 if(bossCompactBtn){
   bossCompactBtn.addEventListener("click",()=>{
+    $("bossList")?.classList.add("is-compact");
     bossCardVisibleCount = BOSS_CARD_BATCH_SIZE;
     try{ localStorage.setItem("lineagew_boss_card_visible_count",String(BOSS_CARD_BATCH_SIZE)); }catch(e){}
     applyBossCardPagination();
@@ -5566,6 +5567,71 @@ body {
     grid-template-columns:minmax(0,.9fr) minmax(0,.95fr) minmax(0,.65fr) minmax(0,.65fr) !important;
   }
 }
+
+/* 간략히 모드: 보스 카드의 세로 높이와 내부 여백을 추가 축소 */
+#bossList.is-compact{gap:2px}
+#bossList.is-compact .boss-card{
+  padding:3px 6px!important;
+  gap:4px!important;
+  border-radius:6px;
+}
+#bossList.is-compact .boss-name{font-size:17px!important;line-height:1.05}
+#bossList.is-compact .boss-alias{font-size:9px!important;line-height:1.05;margin-top:1px}
+#bossList.is-compact .boss-time-info{gap:1px!important}
+#bossList.is-compact .timer-label{font-size:9px!important;line-height:1.05}
+#bossList.is-compact .timer-caption{font-size:8px!important}
+#bossList.is-compact .timer-row{gap:2px!important}
+#bossList.is-compact .timer-row .timer{font-size:13px!important;padding:2px!important;line-height:1.05}
+#bossList.is-compact .boss-actions{gap:2px!important;grid-template-rows:repeat(2,minmax(27px,auto))!important}
+#bossList.is-compact .boss-actions [data-quick]{
+  min-height:56px!important;
+  font-size:11px!important;
+  line-height:1.1!important;
+  padding:2px!important;
+}
+#bossList.is-compact .boss-actions button,
+#bossList.is-compact .cut-time button{
+  min-height:27px!important;
+  padding:2px 4px!important;
+  font-size:10px!important;
+  line-height:1.05!important;
+}
+#bossList.is-compact .boss-actions input{
+  min-height:27px!important;
+  height:27px!important;
+  padding:2px 4px!important;
+  font-size:10px!important;
+}
+#bossList.is-compact .boss-actions [data-rollback]{min-height:27px!important}
+@media(max-width:700px){
+  #bossList.is-compact .boss-card{
+    padding:3px 4px!important;
+    gap:2px!important;
+  }
+  #bossList.is-compact .boss-name{font-size:12px!important}
+  #bossList.is-compact .boss-alias{font-size:8px!important}
+  #bossList.is-compact .timer-label{font-size:8px!important}
+  #bossList.is-compact .timer-caption{font-size:8px!important}
+  #bossList.is-compact .timer-row .timer{font-size:11px!important}
+  #bossList.is-compact .boss-actions{
+    grid-template-columns:minmax(0,.95fr) minmax(0,1fr) minmax(0,.7fr) minmax(0,.7fr)!important;
+    grid-template-rows:repeat(2,minmax(25px,auto))!important;
+    gap:2px!important;
+  }
+  #bossList.is-compact .boss-actions [data-quick]{
+    min-height:52px!important;
+    font-size:10px!important;
+  }
+  #bossList.is-compact .boss-actions button,
+  #bossList.is-compact .cut-time button,
+  #bossList.is-compact .boss-actions input{
+    min-height:25px!important;
+    height:25px!important;
+    padding:1px 2px!important;
+    font-size:9px!important;
+  }
+}
+
 </style>
   ${bosses.length ? "" : '<p class="muted">등록된 필드보스가 없거나 목록을 불러오지 못했습니다.</p>'}
   <div class="personal-boss-grid">
