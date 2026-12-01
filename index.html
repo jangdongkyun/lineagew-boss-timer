@@ -8807,18 +8807,24 @@ async function togglePushMaster(){
   const btn=$("pushMasterBtn");
   if(btn)btn.disabled=true;
   try{
+    if(!api?.getAlertSettings || !api?.saveMyAlertSettings) {
+      throw new Error("Firebase 개인 푸시 설정 기능이 아직 준비되지 않았습니다. 새로고침 후 다시 시도해 주세요.");
+    }
+    const currentSettings = await api.getAlertSettings(user.id) || {};
     if(!pushMasterOn){
       if(!api?.enableAppPush)throw new Error("FCM 모듈이 아직 준비되지 않았습니다. 새로고침 후 다시 시도해 주세요.");
       await api.enableAppPush(user.id);
+      await api.saveMyAlertSettings(user.id, { ...currentSettings, push_enabled: true });
       pushMasterOn=true;
     }else{
+      await api.saveMyAlertSettings(user.id, { ...currentSettings, push_enabled: false });
       if(!api?.disableAppPush)throw new Error("FCM 모듈이 아직 준비되지 않았습니다.");
       await api.disableAppPush(user.id);
       pushMasterOn=false;
     }
     try{localStorage.setItem("botam_push_master_"+user.id,String(pushMasterOn));}catch(_){}
     applyPushMasterState();
-    if($("personalPushMessage"))$("personalPushMessage").textContent=pushMasterOn?"이 기기의 FCM 등록이 완료되었습니다. 자동 보스 알림 발송은 발송 서버 연결 후 사용할 수 있습니다.":"이 기기의 FCM 등록을 해제했습니다.";
+    if($("personalPushMessage"))$("personalPushMessage").textContent=pushMasterOn?"이 기기의 웹 푸시 등록과 개인 푸시 수신 설정이 완료되었습니다.":"이 기기의 웹 푸시 등록과 개인 푸시 수신 설정을 해제했습니다.";
   }catch(error){
     alert("푸시 설정 실패: "+(error?.message||error));
   }finally{if(btn)btn.disabled=false;}
