@@ -5046,10 +5046,12 @@ function checkWeeklyLootVoice(nowMs=Date.now()){
   }).forEach(r=>{
     if(bs["weekly:"+r.id]===false) return;
     const p=String(r.spawn_time||"").slice(0,5).split(":").map(Number);
-    if(p.length!==2||!Number.isFinite(p[0])||!Number.isFinite(p[1])) return;
+    if(p.length!==2||!Number.isInteger(p[0])||!Number.isInteger(p[1])||p[0]<0||p[0]>24||p[1]<0||p[1]>59||(p[0]===24&&p[1]!==0)) return;
     const previousDay=Number(r.day_of_week)===yesterday;
     const baseDate=new Date(now.getFullYear(),now.getMonth(),now.getDate()+(previousDay?-1:0));
-    const at=new Date(baseDate.getFullYear(),baseDate.getMonth(),baseDate.getDate(),p[0],p[1],0,0).getTime();
+    // 00:00은 해당 요일의 마지막 초(23:59:59), 24:00은 다음 날 00:00입니다.
+    const isEndOfDay=p[0]===0&&p[1]===0;
+    const at=new Date(baseDate.getFullYear(),baseDate.getMonth(),baseDate.getDate(),isEndOfDay?23:p[0],isEndOfDay?59:p[1],isEndOfDay?59:0,0).getTime();
     const ms=at-nowMs;
     const points=[
       {ms:300000,text:"5분 전",enabled:settings.voice_alert_5m!==false},
@@ -5087,7 +5089,10 @@ function checkFixedBossVoice(nowMs=Date.now()){
       return bs[key]!==false && (bs[key]!==undefined || bs[legacyFixedKey]!==false);
     });
     if(!selectedNames.length) return;
-    const atDate=new Date(now.getFullYear(),now.getMonth(),now.getDate(),h===24?0:h,min,0,0);
+    // 시간표 표시 규칙과 동일하게 00:00은 해당 요일의 23:59:59로 처리합니다.
+    // 24:00은 이전 요일에 등록된 일정의 다음 날 00:00입니다.
+    const isEndOfDay=h===0&&min===0;
+    const atDate=new Date(now.getFullYear(),now.getMonth(),now.getDate(),h===24?0:(isEndOfDay?23:h),isEndOfDay?59:min,isEndOfDay?59:0,0);
     const at=atDate.getTime(),ms=at-nowMs;
     [
       {key:"5m",ms:300000,text:"5분 전",fallback:settings.voice_alert_5m!==false},
