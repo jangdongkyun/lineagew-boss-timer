@@ -17,13 +17,12 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.role == 'admin';
     }
     function activeMemberOnServer(serverId) {
-      let memberServerId = get(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.last_server_id;
       return activeMember()
         && (
-          memberServerId == serverId
-          || (serverId == 1 && memberServerId == '1')
-          || (serverId == 2 && memberServerId == '2')
-          || (serverId == 3 && memberServerId == '3')
+          get(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.last_server_id == serverId
+          || (serverId == 1 && get(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.last_server_id == '1')
+          || (serverId == 2 && get(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.last_server_id == '2')
+          || (serverId == 3 && get(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.last_server_id == '3')
         );
     }
 
