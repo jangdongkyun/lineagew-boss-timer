@@ -2133,6 +2133,26 @@ let historyLoadToken = 0;
 let editingBossId = null;
 let realtimeChannels = [];
 let alerted = new Set();
+
+function voiceAlertStorageKey(){
+  return user?.id ? "botam_voice_alerted_v1_"+user.id : "";
+}
+function loadPersistedVoiceAlerts(){
+  const key=voiceAlertStorageKey();
+  if(!key)return;
+  try{
+    const saved=JSON.parse(localStorage.getItem(key)||"[]");
+    if(Array.isArray(saved)) saved.slice(-500).forEach(item=>{if(typeof item==="string")alerted.add(item);});
+  }catch(error){console.warn("음성 알림 중복 방지 기록을 불러오지 못했습니다.",error);}
+}
+function hasVoiceAlerted(key){return hasVoiceAlerted(key);}
+function markVoiceAlerted(key){
+  markVoiceAlerted(key);
+  const storageKey=voiceAlertStorageKey();
+  if(!storageKey)return;
+  try{localStorage.setItem(storageKey,JSON.stringify([...alerted].slice(-500)));}
+  catch(error){console.warn("음성 알림 중복 방지 기록을 저장하지 못했습니다.",error);}
+}
 let lastPresenceUpdate = 0;
 
 const $ = id => document.getElementById(id);
@@ -4968,7 +4988,7 @@ function checkVoice(boss, at, ms) {
 
     const key = `${user.id}-${boss.id}-${at}-${t.ms}`;
 
-    if (ms > 0 && ms <= t.ms && !alerted.has(key)) {
+    if (ms > 0 && ms <= t.ms && ms > t.ms - 10000 && !hasVoiceAlerted(key)) {
       alerted.add(key);
       speak(`${boss.name}, ${t.text}입니다.`,2);
     }
@@ -4980,9 +5000,9 @@ function checkVoice(boss, at, ms) {
     settings.voice_alert_spawn &&
     ms <= 0 &&
     ms >= -5000 &&
-    !alerted.has(spawnKey)
+    !hasVoiceAlerted(spawnKey)
   ) {
-    alerted.add(spawnKey);
+    markVoiceAlerted(spawnKey);
     speak(`${boss.name}, 출현 시간입니다.`,2);
   }
 }
@@ -5021,7 +5041,7 @@ function checkWeeklyLootVoice(nowMs=Date.now()){
       {ms:60000,text:"1분 전",enabled:settings.voice_alert_1m},
     ];
     points.forEach(t=>{
-      if(!t.enabled||ms<=0||ms>t.ms) return;
+      if(!t.enabled||ms<=0||ms>t.ms||ms<=t.ms-10000) return;
       const key=user.id+"-weekly-"+r.id+"-"+at+"-"+t.ms;
       if(alerted.has(key)) return;
       alerted.add(key); speak("주간 룻권 보스 "+r.boss_name+", "+t.text+"입니다.",3);
@@ -5058,14 +5078,14 @@ function checkFixedBossVoice(nowMs=Date.now()){
       {key:"5m",ms:300000,text:"5분 전",fallback:settings.voice_alert_5m!==false},
       {key:"1m",ms:60000,text:"1분 전",fallback:settings.voice_alert_1m!==false},
     ].forEach(t=>{
-      if(!t.fallback||ms<=0||ms>t.ms)return;
+      if(!t.fallback||ms<=0||ms>t.ms||ms<=t.ms-10000)return;
       const alertKey=user.id+"-"+rowIndex+"-"+scheduleDayIndex+"-"+at+"-"+t.key;
-      if(!alerted.has(alertKey)){alerted.add(alertKey);speak("고정보스 "+selectedNames.join(", ")+", "+t.text+"입니다.",1);}
+      if(!hasVoiceAlerted(alertKey)){markVoiceAlerted(alertKey);speak("고정보스 "+selectedNames.join(", ")+", "+t.text+"입니다.",1);}
     });
     const spawnEnabled=settings.voice_alert_spawn!==false;
     if(spawnEnabled&&ms<=0&&ms>=-5000){
       const alertKey=user.id+"-"+rowIndex+"-"+scheduleDayIndex+"-"+at+"-spawn";
-      if(!alerted.has(alertKey)){alerted.add(alertKey);speak("고정보스 "+selectedNames.join(", ")+", 출현 시간입니다.",1);}
+      if(!hasVoiceAlerted(alertKey)){alerted.add(alertKey);speak("고정보스 "+selectedNames.join(", ")+", 출현 시간입니다.",1);}
     }
   });
 }
@@ -7257,6 +7277,7 @@ async function resetAllBossTimes(){
 
     await Promise.all([loadBosses(),loadCuts()]);
     alerted.clear();
+    try{const alertKey=voiceAlertStorageKey();if(alertKey)localStorage.removeItem(alertKey);}catch(_){}
     renderAll();
 
     alert(`초기화 완료! ${data ?? 0}개 보스가 초기화되었습니다.`);
@@ -8572,6 +8593,8 @@ function stopKobot(){
 
 async function enterApp(currentUser, initialProfile=null){
   user = currentUser ? {...currentUser,id:currentUser.uid||currentUser.id} : null;
+  alerted = new Set();
+  loadPersistedVoiceAlerts();
   loadVoiceMasterState();
   loadPushMasterState();
   kobotLoadReplyMode();
