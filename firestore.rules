@@ -58,7 +58,7 @@ service cloud.firestore {
         && request.resource.data.nickname.size() >= 1
         && request.resource.data.nickname.size() <= 24
         && request.resource.data.role == 'member'
-        && request.resource.data.account_status == 'pending'
+        && request.resource.data.account_status == 'active'
         && request.resource.data.last_server_id == 1
         && request.resource.data.created_at is string
         && request.resource.data.updated_at is string;
