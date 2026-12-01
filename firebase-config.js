@@ -11,6 +11,7 @@ export const firebaseConfig = {
   messagingSenderId: "545909686474",
   appId: "1:545909686474:web:326a640c32149a32d37433"
 };
+window.BOTAM_PUSH_WORKER_URL = "https://botam-boss-push-dryrun.applepodo.workers.dev";
 export const BOTAM_VAPID_PUBLIC_KEY = "BBCfrBA_pMJQPyVivJWgKcPw5AYVdXB2S60WimPeSqTT27RRt2SHz4lWnCFveypAlpf9rawsuNIiNNd4764yn_Q";
 export const firebaseApp = getApps().length ? getApps()[0] : initializeApp(firebaseConfig);
 const firebaseAuth = getAuth(firebaseApp);
