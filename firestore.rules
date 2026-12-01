@@ -202,38 +202,24 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly([
           'user_id', 'voice_enabled', 'voice_alert_5m', 'voice_alert_3m',
           'voice_alert_1m', 'voice_alert_30s', 'voice_alert_10s', 'voice_alert_spawn',
-          'push_enabled', 'push_alert_5m', 'push_alert_3m', 'push_alert_1m',
-          'push_alert_30s', 'push_alert_10s', 'push_alert_spawn',
-          'boss_settings', 'push_boss_settings',
+          'boss_settings',
           'voice_quiet_hours_enabled', 'voice_quiet_hours_start', 'voice_quiet_hours_end',
-          'push_quiet_hours_enabled', 'push_quiet_hours_start', 'push_quiet_hours_end',
           'timezone', 'voice_name', 'updated_at'
         ])
         && (!('voice_enabled' in request.resource.data) || request.resource.data.voice_enabled is bool)
-        && (!('push_enabled' in request.resource.data) || request.resource.data.push_enabled is bool)
         && (!('voice_quiet_hours_enabled' in request.resource.data) || request.resource.data.voice_quiet_hours_enabled is bool)
-        && (!('push_quiet_hours_enabled' in request.resource.data) || request.resource.data.push_quiet_hours_enabled is bool)
         && (!('boss_settings' in request.resource.data) || request.resource.data.boss_settings is map)
-        && (!('push_boss_settings' in request.resource.data) || request.resource.data.push_boss_settings is map)
         && (!('timezone' in request.resource.data) || request.resource.data.timezone == 'Asia/Seoul')
         && (!('voice_name' in request.resource.data) || (request.resource.data.voice_name is string && request.resource.data.voice_name.size() <= 80))
         && (!('updated_at' in request.resource.data) || request.resource.data.updated_at is string)
         && (!('voice_quiet_hours_start' in request.resource.data) || request.resource.data.voice_quiet_hours_start is string)
         && (!('voice_quiet_hours_end' in request.resource.data) || request.resource.data.voice_quiet_hours_end is string)
-        && (!('push_quiet_hours_start' in request.resource.data) || request.resource.data.push_quiet_hours_start is string)
-        && (!('push_quiet_hours_end' in request.resource.data) || request.resource.data.push_quiet_hours_end is string)
         && (!('voice_alert_5m' in request.resource.data) || request.resource.data.voice_alert_5m is bool)
         && (!('voice_alert_3m' in request.resource.data) || request.resource.data.voice_alert_3m is bool)
         && (!('voice_alert_1m' in request.resource.data) || request.resource.data.voice_alert_1m is bool)
         && (!('voice_alert_30s' in request.resource.data) || request.resource.data.voice_alert_30s is bool)
         && (!('voice_alert_10s' in request.resource.data) || request.resource.data.voice_alert_10s is bool)
         && (!('voice_alert_spawn' in request.resource.data) || request.resource.data.voice_alert_spawn is bool)
-        && (!('push_alert_5m' in request.resource.data) || request.resource.data.push_alert_5m is bool)
-        && (!('push_alert_3m' in request.resource.data) || request.resource.data.push_alert_3m is bool)
-        && (!('push_alert_1m' in request.resource.data) || request.resource.data.push_alert_1m is bool)
-        && (!('push_alert_30s' in request.resource.data) || request.resource.data.push_alert_30s is bool)
-        && (!('push_alert_10s' in request.resource.data) || request.resource.data.push_alert_10s is bool)
-        && (!('push_alert_spawn' in request.resource.data) || request.resource.data.push_alert_spawn is bool);
       allow delete: if false;
     }
 
@@ -257,17 +243,6 @@ service cloud.firestore {
     match /weekly_loot_schedule/{scheduleId} {
       allow read: if activeMember();
       allow write: if admin();
-    }
-
-    match /fcm_tokens/{deviceId} {
-      allow read: if activeMember() && resource.data.user_id == request.auth.uid;
-      allow create, update: if activeMember()
-        && request.resource.data.user_id == request.auth.uid
-        && request.resource.data.keys().hasOnly(['user_id', 'token', 'platform', 'enabled', 'updated_at'])
-        && request.resource.data.token is string && request.resource.data.token.size() >= 20
-        && request.resource.data.platform == 'web-pwa' && request.resource.data.enabled == true
-        && request.resource.data.updated_at is string;
-      allow delete: if activeMember() && resource.data.user_id == request.auth.uid;
     }
 
     // Chat bridge data and all unspecified collections remain server-only until individually reviewed.
