@@ -272,7 +272,7 @@ async function scheduleFieldBoss(env, scheduler, bossId, serverId) {
     return;
   }
   let next = base + interval;
-  while (next < Date.now() - 300000) next += interval;
+  while (next <= Date.now()) next += interval;
   const event = { id:"field:"+serverId+":"+bossId+":"+next, category:"field", bossId:String(bossId), bossName:String(boss.name || bossId), serverId:Number(serverId), at:next, intervalMs:interval };
   await scheduler.schedule(eventJobs(event), clearPrefix);
 }
