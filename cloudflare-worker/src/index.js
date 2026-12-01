@@ -76,7 +76,7 @@ export default {
       }
       return json({
         ok: true,
-        mode: "QUEUE_DRY_RUN_ONLY",
+        mode: "QUEUE_FCM_ENABLED",
         actual_push_sent: false,
         scheduled,
         server_id: serverId,
@@ -166,7 +166,7 @@ async function googleAccessToken(env) {
   const header = encode(JSON.stringify({ alg: "RS256", typ: "JWT" }));
   const claim = encode(JSON.stringify({
     iss: account.client_email,
-    scope: "https://www.googleapis.com/auth/datastore",
+    scope: "https://www.googleapis.com/auth/datastore https://www.googleapis.com/auth/firebase.messaging",
     aud: "https://oauth2.googleapis.com/token",
     iat: now,
     exp: now + 3600
@@ -249,6 +249,30 @@ function quietNow(settings, now) {
   const parts = localParts(now), current = parts.hour * 60 + parts.minute;
   return start < end ? current >= start && current < end : current >= start || current < end;
 }
+async function sendFcmMessage(env, token, message) {
+  const accessToken = await googleAccessToken(env);
+  const response = await fetch(
+    "https://fcm.googleapis.com/v1/projects/" + PROJECT_ID + "/messages:send",
+    {
+      method: "POST",
+      headers: {
+        authorization: "Bearer " + accessToken,
+        "content-type": "application/json"
+      },
+      body: JSON.stringify({ message: { token, ...message } })
+    }
+  );
+  const result = await response.json().catch(() => ({}));
+  if (response.ok) return { sent: true };
+  const details = result.error?.details || [];
+  const errorCode = details.find(item => item.errorCode)?.errorCode || "";
+  if (errorCode === "UNREGISTERED" || errorCode === "INVALID_ARGUMENT") {
+    console.warn("BOTAM_FCM_STALE_TOKEN", errorCode);
+    return { sent: false, stale: true };
+  }
+  throw new Error("FCM send failed (" + response.status + "): " + JSON.stringify(result.error || result));
+}
+
 async function processScheduledAlert(env, payload) {
   if (!payload || payload.type !== "field_boss_alert") throw new Error("Unknown queue message.");
   const deliverAt = Number(payload.deliverAt);
@@ -300,19 +324,43 @@ async function processScheduledAlert(env, payload) {
     if (quietNow(userSettings, now)) continue;
     if (userSettings.push_boss_settings?.[String(payload.bossId)] === false) continue;
     const devices = tokensByUser.get(profile.id) || [];
-    if (devices.length) recipients.push({ user_id: profile.id, devices: devices.length });
+    if (devices.length) recipients.push({ user_id: profile.id, devices });
   }
-  console.log("BOTAM_QUEUE_DRY_RUN", JSON.stringify({
-    mode: "DRY_RUN_ONLY",
-    actual_push_sent: false,
+
+  const bossName = String(boss.name || boss.boss_name || payload.bossId);
+  const alertText = payload.alert === "5m" ? "5분 후 출현 예정입니다."
+    : payload.alert === "1m" ? "1분 후 출현 예정입니다."
+    : "지금 출현 예정입니다.";
+  const title = bossName + " 보스 알림";
+  const body = alertText;
+  let sent = 0, stale = 0;
+  for (const recipient of recipients) {
+    for (const device of recipient.devices) {
+      const result = await sendFcmMessage(env, device.token, {
+        notification: { title, body },
+        data: {
+          title,
+          body,
+          bossId: String(payload.bossId),
+          serverId: String(payload.serverId),
+          alert: String(payload.alert),
+          eventAt: String(payload.eventAt)
+        },
+        webpush: {
+          headers: { Urgency: "high" },
+          notification: { icon: "/assets/pwa-icon-512.png", badge: "/assets/pwa-icon-512.png" }
+        }
+      });
+      if (result.sent) sent++;
+      else if (result.stale) stale++;
+    }
+  }
+  console.log("BOTAM_FCM_DELIVERY", JSON.stringify({
     checked_at: new Date(now).toISOString(),
-    event: {
-      boss: boss.name || boss.boss_name || payload.bossId,
-      server_id: payload.serverId,
-      alert: payload.alert,
-      spawn_at: payload.eventAt
-    },
+    event: { boss: bossName, server_id: payload.serverId, alert: payload.alert, spawn_at: payload.eventAt },
     recipient_count: recipients.length,
-    recipients
+    device_count: recipients.reduce((sum, row) => sum + row.devices.length, 0),
+    sent,
+    stale_tokens: stale
   }));
 }
