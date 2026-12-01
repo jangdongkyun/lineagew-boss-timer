@@ -7777,10 +7777,18 @@ function kobotParseCutTimeFromSpeech(text){
 
   let hour = NaN, minute = NaN;
   const period = /(오후|저녁|밤)/.test(compact) ? "pm" : /(오전|새벽|아침)/.test(compact) ? "am" : "";
+  // "지금", "현재", "방금"은 기기 현지 시각 그대로 컷 시각으로 사용합니다.
+  if(/(지금|현재|방금|바로)/.test(compact)){
+    const now = new Date();
+    now.kobotUseManualForm = true;
+    return now;
+  }
+
   let match = compact.match(/([0-9영공일이삼사오육륙칠팔구한두세네다섯여섯일곱여덟아홉열]+)시([0-9영공일이삼사오육칠팔구십]+)?분?/);
   if(match){
     hour = kobotParseSpokenNumber(match[1]);
-    minute = match[2] ? kobotParseSpokenNumber(match[2]) : 0;
+    // "세시 반", "오후 열한시반"은 30분으로 처리합니다.
+    minute = /시반/.test(compact) ? 30 : (match[2] ? kobotParseSpokenNumber(match[2]) : 0);
   }
 
   if(!Number.isFinite(hour)){
