@@ -3535,9 +3535,11 @@ function latestCut(bossId){
       new Date(c.cut_at).getTime() > resetAt &&
       !c.pending_delete_at
     )
+    // 컷 시각(cut_at)이 아니라 실제 등록/수정 순서(updated_at)를 기준으로
+    // 마지막에 입력한 회원의 기록을 현재 컷으로 사용합니다.
     .sort((a,b)=>
-      new Date(b.cut_at) -
-      new Date(a.cut_at)
+      new Date(b.updated_at || b.cut_at) -
+      new Date(a.updated_at || a.cut_at)
     )[0] || null;
 }
 
