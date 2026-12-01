@@ -3535,9 +3535,10 @@ function latestCut(bossId){
       new Date(c.cut_at).getTime() > resetAt &&
       !c.pending_delete_at
     )
+    // 마지막에 등록/수정한 컷을 현재 컷으로 사용합니다.
     .sort((a,b)=>
-      new Date(b.cut_at) -
-      new Date(a.cut_at)
+      new Date(b.updated_at || b.cut_at) -
+      new Date(a.updated_at || a.cut_at)
     )[0] || null;
 }
 
@@ -3667,8 +3668,12 @@ function parseCutTime(value){
     hour,minute,0,0
   );
 
-  /* 입력 시간이 현재보다 미래면 전날 컷으로 처리 */
-  if(result.getTime() > Date.now() + 60000){
+  /*
+    시간만 입력한 컷은 현재 시각과 12시간 이내의 가장 가까운 날짜로 해석합니다.
+    1분 경계에서 날짜가 갑자기 전환되어 같은 시각 입력의 젠 안내가 달라지는 현상을 방지합니다.
+    입력 시각이 현재보다 12시간을 초과해 미래인 경우에만 전날 컷으로 처리합니다.
+  */
+  if(result.getTime() > Date.now() + 12 * 60 * 60 * 1000){
     result.setDate(result.getDate()-1);
   }
   return result.toISOString();
