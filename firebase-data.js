@@ -168,8 +168,13 @@ export async function cancelOwnCut({ recordId, serverId }) {
     const snap = await tx.get(recordRef);
     if (!snap.exists()) throw new Error("취소할 컷 기록이 없습니다.");
     const row = snap.data();
-    if (Number(row.server_id) !== sid || row.created_by !== uid) {
-      throw new Error("본인이 현재 서버에 등록한 컷 기록만 취소할 수 있습니다.");
+    if (Number(row.server_id) !== sid) {
+      throw new Error("선택한 서버의 컷 기록만 취소할 수 있습니다.");
+    }
+    const profileSnap = await tx.get(doc(db, "profiles", uid));
+    if (!profileSnap.exists() || profileSnap.data().account_status !== "active"
+        || Number(profileSnap.data().last_server_id) !== sid) {
+      throw new Error("현재 선택한 서버의 승인된 혈맹원만 컷 기록을 취소할 수 있습니다.");
     }
     tx.delete(recordRef);
     writeCutHistory(tx, db, { server_id: sid, action: "DELETE", record_id: id,
