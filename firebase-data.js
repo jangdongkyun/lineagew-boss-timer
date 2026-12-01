@@ -56,7 +56,7 @@ export async function getCuts(serverId, maxRows = 150) {
   const snap = await getDocs(q);
   return sortByDateDesc(
     snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(row => !row.pending_delete_at),
-    "cut_at"
+    "updated_at"
   ).slice(0, safeLimit);
 }
 
@@ -241,13 +241,13 @@ export function watchCuts(serverId, callback, onError = console.error) {
   const q = query(
     collection(getDb(), "cut_records"),
     where("server_id", "==", Number(serverId)),
-    orderBy("cut_at", "desc"),
+    orderBy("updated_at", "desc"),
     limit(150)
   );
   return onSnapshot(q, snap => {
     const rows = sortByDateDesc(
       snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(row => !row.pending_delete_at),
-      "cut_at"
+      "updated_at"
     );
     callback(rows);
   }, onError);
