@@ -5584,6 +5584,7 @@ function ensurePersonalAlertUI(){
     addCategoryTimingCard(vx,"voice","fixed","고정보스 음성 알림 시점");
     addCategoryTimingCard(vw,"voice","weekly","주간 룻권 음성 알림 시점");
     vf.appendChild($("personalVoiceOptions"));
+    vf.appendChild(voiceTimingCard);
     const voiceCards=Array.from($("personalVoiceCategoryOptions").children).filter(n=>n.tagName==="DIV");
     if(voiceCards[0])vf.appendChild(voiceCards[0]);
     if(voiceCards[2])vx.appendChild(voiceCards[2]);
@@ -5602,6 +5603,7 @@ function ensurePersonalAlertUI(){
     addCategoryTimingCard(px,"push","fixed","고정보스 푸시 알림 시점");
     addCategoryTimingCard(pw,"push","weekly","주간 룻권 푸시 알림 시점");
     pf.appendChild($("personalPushOptions"));
+    pf.appendChild(pushTimingCard);
     const pushBossHeading=document.createElement("p");
     pushBossHeading.textContent="푸시 알림을 받을 필드보스를 선택해 주세요.";
     pushBossHeading.style.cssText="margin:12px 0 8px;color:#d8c99f;font-size:13px";
