@@ -3635,10 +3635,16 @@ function getBossNameVariants(boss){
     ? boss.aliases
     : String(boss?.aliases || "").split(/[,;\/、\n]+/);
 
-  return [boss?.name,...rawAliases]
+  const variants = [boss?.name,...rawAliases]
     .flatMap(value=>String(value || "").split(/[,;\/、\n]+/))
     .map(value=>String(value).trim())
     .filter(Boolean);
+
+  // 크로울링 음성 인식 별칭: 발음이 달라도 등록된 동일 보스로 연결합니다.
+  if(normalizeBossName(boss?.name) === "크로울링"){
+    variants.push("크롤링","쿠로울링","끄로울링","크로울림","꾸로울링");
+  }
+  return [...new Set(variants)];
 }
 
 function normalizeBossName(value){
@@ -8170,8 +8176,9 @@ function kobotHandleCommand(transcript){
     return;
   }
 
-  // 이전 저장 확인이 남아 있어도 새 보스 컷 명령을 우선 처리합니다.
-  if(boss && cutWord && !cutAt && kobotPendingConfirmation){
+  // 이전 저장 확인 중 새 보스 이름이 들어오면 새 명령을 우선 처리합니다.
+  // 기존 확인 대기와 무관하게 다음 보스 컷 명령을 연속으로 입력할 수 있습니다.
+  if(boss && kobotPendingConfirmation){
     kobotPendingConfirmation=null;
     kobotPendingCut=null;
     kobotPendingCutTime=null;
@@ -8190,6 +8197,13 @@ function kobotHandleCommand(transcript){
   // 보스와 시간이 모두 인식되면 바로 저장하지 않고 한 번 더 확인합니다.
   // 확인 대기 중에는 '네/예/맞아/등록해'만 저장을 진행하고, 취소 표현은 위에서 처리합니다.
   if(kobotPendingConfirmation){
+    // 저장 확인 중 보스 이름 없이 새 시각만 말하면 같은 보스의 컷 시각을 정정합니다.
+    if(cutAt){
+      const pendingBoss = kobotPendingConfirmation.boss;
+      kobotPendingConfirmation = null;
+      kobotRequestCutConfirmation(pendingBoss,cutAt);
+      return;
+    }
     if(kobotIsPositiveConfirmation(compact)){
       const confirmed = kobotPendingConfirmation;
       kobotPendingConfirmation = null;
