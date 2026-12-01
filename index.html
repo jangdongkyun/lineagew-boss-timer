@@ -2057,6 +2057,18 @@ function loadVoiceMasterState(){
   voiceMasterOn = saved === null ? true : saved === "true";
   applyVoiceMasterState();
 }
+function stopAllBossVoice(){
+  const batch=window.__bossSpeechBatch;
+  if(batch?.timer) clearTimeout(batch.timer);
+  if(batch){batch.timer=null;batch.priority=-1;batch.texts=[];}
+  if("speechSynthesis" in window){try{window.speechSynthesis.cancel();}catch(e){}}
+}
+window.addEventListener("storage",event=>{
+  if(!user?.id || event.key!=="boss_voice_master_"+user.id) return;
+  voiceMasterOn=event.newValue==="true";
+  applyVoiceMasterState();
+  if(!voiceMasterOn) stopAllBossVoice();
+});
 function applyVoiceMasterState(){
   soundOn = !!(voiceMasterOn && myAlertSettings?.voice_enabled);
   const btn = $("voiceMasterBtn");
@@ -2071,9 +2083,7 @@ function toggleVoiceMaster(){
   voiceMasterOn = !voiceMasterOn;
   try{ localStorage.setItem("boss_voice_master_" + user.id,String(voiceMasterOn)); }catch(e){}
   applyVoiceMasterState();
-  if(!voiceMasterOn && "speechSynthesis" in window){
-    try{ window.speechSynthesis.cancel(); }catch(e){}
-  }
+  if(!voiceMasterOn) stopAllBossVoice();
 }
 
 // KOBOT 음성 비서 상태
@@ -5087,6 +5097,7 @@ function speak(text, priority=0){
 }
 
 function playBossSpeech(text){
+  if(!voiceMasterOn || !soundOn) return;
   try{
     const synth = window.speechSynthesis;
     const resumeKobot = kobotActive && !kobotPauseRecognition;
@@ -8692,6 +8703,11 @@ async function togglePushMaster(){
 }
 
 $("pushMasterBtn")?.addEventListener("click",togglePushMaster);
+window.addEventListener("storage",event=>{
+  if(!user?.id || event.key!=="botam_push_master_"+user.id) return;
+  pushMasterOn=event.newValue==="true";
+  applyPushMasterState();
+});
 
 
 $("personalAlertBtn").addEventListener("click",async()=>{
