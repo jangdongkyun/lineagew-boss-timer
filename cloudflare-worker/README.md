@@ -4,7 +4,7 @@
 - 컷 기록 저장/수정/취소 후 Cloudflare Worker가 보스 출현 예정 시각의 푸시를 Cloudflare Queue에 예약합니다.
 - Queue 소비자가 예약 시각에 Firestore의 최신 컷 기록, 서버, 회원 설정, 기기 토큰을 다시 확인합니다.
 - 조건을 만족한 승인 회원의 활성 FCM 기기로 Firebase Cloud Messaging HTTP v1을 통해 푸시를 발송합니다.
-- 알림 시점: 5분 전, 1분 전, 출현 시각.
+- 필드보스 푸시 알림 시점: 5분 전, 3분 전, 1분 전, 출현 시각.
 - 회원별 푸시 켜기/끄기, 알림 시점, 조용한 시간, 보스별 수신 설정을 적용합니다.
 - Firebase Blaze 및 Cloud Functions는 사용하지 않습니다. Cloudflare Workers/Queues와 Firebase Cloud Messaging을 사용합니다.
 
