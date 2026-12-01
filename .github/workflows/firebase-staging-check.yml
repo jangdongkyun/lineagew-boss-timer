@@ -32,19 +32,23 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Check Firebase client module syntax
+      - name: Check Firebase config syntax
+        run: node --input-type=module --check < firebase-config.js
+      - name: Check Firebase auth syntax
+        run: node --input-type=module --check < firebase-auth.js
+      - name: Check Firebase data syntax
+        run: node --input-type=module --check < firebase-data.js
+      - name: Check Firebase bridge syntax
+        run: node --input-type=module --check < firebase-main-bridge.js
+      - name: Check Firebase messaging syntax
+        run: node --input-type=module --check < firebase-messaging.js
+      - name: Check remaining client scripts
         run: |
-          node --input-type=module --check < firebase-config.js
-          node --input-type=module --check < firebase-auth.js
-          node --input-type=module --check < firebase-data.js
-          node --input-type=module --check < firebase-main-bridge.js
-          node --input-type=module --check < firebase-messaging.js
-          node --input-type=module --check < firebase-auth.js
-          node --input-type=module --check < firebase-main-bridge.js
           node --check push.js
           node --check sw.js
           node --check chat-command-parser.js
-          node tests/firebase-api-contract.test.js
+      - name: Run Firebase API contract test
+        run: node tests/firebase-api-contract.test.js
       - name: Prevent legacy Supabase client calls
         run: |
           if grep -nE '\.from[[:space:]]*\\(|\.rpc[[:space:]]*\\(|functions\.invoke|createClient[[:space:]]*\\(' index.html mini.html push.js sw.js firebase-config.js firebase-data.js firebase-auth.js; then
