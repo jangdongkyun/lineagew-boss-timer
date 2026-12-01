@@ -210,7 +210,7 @@ service cloud.firestore {
         && (!('voice_alert_1m' in request.resource.data) || request.resource.data.voice_alert_1m is bool)
         && (!('voice_alert_30s' in request.resource.data) || request.resource.data.voice_alert_30s is bool)
         && (!('voice_alert_10s' in request.resource.data) || request.resource.data.voice_alert_10s is bool)
-        && (!('voice_alert_spawn' in request.resource.data) || request.resource.data.voice_alert_spawn is bool)
+        && (!('voice_alert_spawn' in request.resource.data) || request.resource.data.voice_alert_spawn is bool);
       allow delete: if admin();
     }
 
@@ -236,14 +236,7 @@ service cloud.firestore {
       allow write: if admin();
     }
 
-      allow create, update: if activeMember()
-        && request.resource.data.user_id == request.auth.uid
-        && request.resource.data.keys().hasOnly(['user_id', 'token', 'platform', 'enabled', 'updated_at'])
-        && request.resource.data.token is string && request.resource.data.token.size() >= 20
-        && request.resource.data.updated_at is string;
-      allow read: if activeMember() && (resource.data.user_id == request.auth.uid || admin());
-      allow delete: if admin() || (activeMember() && resource.data.user_id == request.auth.uid);
-    }
+
 
     // Chat bridge data and all unspecified collections remain server-only until individually reviewed.
     match /{document=**} {
