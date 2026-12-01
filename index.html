@@ -1766,55 +1766,6 @@ input,select{border-radius:8px;padding:9px 10px}
   <button class="primary" id="saveAdminVoiceSettingsBtn" type="button" style="width:100%;margin-top:12px">관리자 음성 설정 저장</button>
   <div id="adminVoiceMessage" class="muted"></div>
 </div>
-<div class="panel" id="adminPushSettings">
-  <h3>📲 관리자 푸시 알림 설정</h3>
-
-  <label>
-    <input type="checkbox" id="adminPushEnabled">
-    관리자 푸시 알림 사용
-  </label>
-
-
-<div id="adminPushOptions" style="margin-top:12px">
-  <p style="color:#e8c879;font-weight:bold">필드보스 푸시 알림 시점</p>
-  <label><input type="checkbox" id="adminPush3m"> 3분 전</label><br>
-  <label><input type="checkbox" id="adminPush1m"> 1분 전</label><br>
-  <label><input type="checkbox" id="adminPush10s"> 10초 전</label><br>
-  <label><input type="checkbox" id="adminPushSpawn"> 보스 출현</label>
-
-  <hr style="border-color:#806b3e;margin:14px 0">
-
-  <p style="color:#e8c879;font-weight:bold">보스별 푸시 알림 선택</p>
-  <div id="adminPushBossOptions"
-       style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">
-  </div>
-</div>
-
-  <hr style="border-color:#806b3e;margin:14px 0">
-  <h3>주간 룻권 보스 푸시 알림</h3>
-  <label><input type="checkbox" id="adminWeeklyPushEnabled"> 주간 룻권 보스 푸시 알림 사용</label>
-  <div id="adminWeeklyPushDetails">
-    <p style="color:#e8c879;font-weight:bold;margin:10px 0 6px">주간 룻권 알림 시점</p>
-    <label><input type="checkbox" id="adminWeeklyPush10m"> 예정 시각 10분 전</label><br>
-    <label><input type="checkbox" id="adminWeeklyPush5m"> 예정 시각 5분 전</label><br>
-    <label><input type="checkbox" id="adminWeeklyPush1m"> 예정 시각 1분 전</label>
-    <p style="color:#e8c879;font-weight:bold;margin:12px 0 7px">요일별 룻권 보스 선택</p>
-    <div id="adminWeeklyPushDayTabs" style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin:8px 0"></div>
-    <label style="display:flex;align-items:center;gap:8px;padding:10px;background:#30291b;border:1px solid #b89542;border-radius:8px;font-weight:800">
-      <input type="checkbox" id="adminWeeklyPushDayAll" checked>
-      해당 요일 룻권 보스 전체 알림
-    </label>
-    <div id="adminWeeklyPushBossOptions" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-top:9px"></div>
-    <div class="muted" style="margin-top:6px;font-size:12px">전체 알림을 해제하면 해당 요일의 보스를 개별 선택할 수 있습니다. 요일별 설정은 저장 후 계속 유지됩니다.</div>
-  </div>
-  <div class="muted" style="margin-top:8px">필드보스 푸시와 주간 룻권 푸시는 별도 설정입니다.</div>
-
-  <button class="primary" id="saveAdminPushSettingsBtn" type="button">
-    관리자 푸시 설정 저장
-  </button>
-  <div id="adminPushMessage" class="muted"></div>
-</div>
-    
   <div class="panel admin-only" id="adminPanel">
     <h2>관리자 · 보스 관리</h2>
     
@@ -2401,71 +2352,6 @@ async function loadMyAlertSettings() {
   applyVoiceMasterState();
 
 }
-// =========================================
-// 관리자 주간 룻권 푸시: 요일별 전체/개별 선택
-// =========================================
-let adminWeeklyPushDraft = {};
-let adminWeeklyPushSelectedDay = 1;
-const adminWeeklyPushDays = [
-  {id:1,name:"월"},{id:2,name:"화"},{id:3,name:"수"},
-  {id:4,name:"목"},{id:5,name:"금"},{id:6,name:"토"},{id:0,name:"일"}
-];
-
-function renderAdminWeeklyPushOptions(){
-  const tabs=$("adminWeeklyPushDayTabs");
-  const master=$("adminWeeklyPushDayAll");
-  const options=$("adminWeeklyPushBossOptions");
-  if(!tabs||!master||!options) return;
-
-  tabs.innerHTML=adminWeeklyPushDays.map(day=>
-    '<button type="button" data-admin-weekly-day="'+day.id+'" style="padding:8px 2px;font-size:12px;border:1px solid '+(day.id===adminWeeklyPushSelectedDay?'#e6bd68':'#46536a')+';background:'+(day.id===adminWeeklyPushSelectedDay?'#80602c':'#202b3c')+';color:#fff;border-radius:7px;font-weight:800">'+day.name+'</button>'
-  ).join("");
-
-  const allKey="__weekly_day_all_"+adminWeeklyPushSelectedDay;
-  const allEnabled=adminWeeklyPushDraft[allKey]!==false;
-  master.checked=allEnabled;
-
-  const dayRows=(weeklyLootRows||[]).filter(row=>Number(row.day_of_week)===adminWeeklyPushSelectedDay);
-  if(!dayRows.length){
-    options.innerHTML='<div class="muted" style="grid-column:1/-1">이 요일에 등록된 룻권 보스가 없습니다.</div>';
-    return;
-  }
-
-  if(allEnabled){
-    options.innerHTML='<div class="muted" style="grid-column:1/-1;padding:8px">전체 알림이 켜져 있어 이 요일의 룻권 보스 '+dayRows.length+'개가 모두 푸시 대상입니다.</div>';
-    return;
-  }
-
-  options.innerHTML=dayRows.map(row=>{
-    const key="weekly_day:"+adminWeeklyPushSelectedDay+":"+row.id;
-    const checked=adminWeeklyPushDraft[key]!==undefined
-      ? adminWeeklyPushDraft[key]!==false
-      : adminWeeklyPushDraft["weekly:"+row.id]!==false;
-    return '<label style="display:flex;align-items:center;gap:7px;padding:8px;background:#202b3c;border:1px solid #66552f;border-radius:8px;font-size:12px">'+
-      '<input type="checkbox" data-admin-weekly-day-boss="'+escapeHtml(row.id)+'" '+(checked?'checked':'')+'>'+
-      '<span>'+escapeHtml(row.boss_name)+' · '+escapeHtml(row.spawn_time||'')+'</span></label>';
-  }).join("");
-}
-
-$("adminWeeklyPushDayTabs")?.addEventListener("click",event=>{
-  const button=event.target.closest("[data-admin-weekly-day]");
-  if(!button) return;
-  adminWeeklyPushSelectedDay=Number(button.dataset.adminWeeklyDay);
-  renderAdminWeeklyPushOptions();
-});
-$("adminWeeklyPushDayAll")?.addEventListener("change",event=>{
-  adminWeeklyPushDraft["__weekly_day_all_"+adminWeeklyPushSelectedDay]=event.target.checked;
-  renderAdminWeeklyPushOptions();
-});
-$("adminWeeklyPushBossOptions")?.addEventListener("change",event=>{
-  const input=event.target.closest("[data-admin-weekly-day-boss]");
-  if(!input) return;
-  const key="weekly_day:"+adminWeeklyPushSelectedDay+":"+input.dataset.adminWeeklyDayBoss;
-  adminWeeklyPushDraft[key]=input.checked;
-});
-
-// =========================================
-// 관리자 푸시 알림 설정 불러오기
 // =========================================
 async function saveAdminVoiceSettings(){
   if(!isAdmin()||!user) return alert("관리자만 설정할 수 있습니다.");
