@@ -4602,16 +4602,16 @@ await Promise.all([
   loadCuts()
 ]);
 
-// 관리자에게만 계정 복구 요청 목록 표시
-if(profile && profile.role === "admin"){
-  await loadAdminPendingTasks();
-}
-
-
-  // 실시간 데이터 구독 시작
+// 실시간 데이터 구독은 한 번만 연결합니다.
   setupRealtime();
-
   renderAll();
+
+  // 관리자 대기 업무는 첫 화면 표시를 막지 않도록 백그라운드에서 조회합니다.
+  if(profile && profile.role === "admin"){
+    loadAdminPendingTasks().catch(error=>{
+      console.error("관리자 대기 업무 초기 조회 실패:",error);
+    });
+  }
 }
   
 async function updatePresence(){
@@ -8505,10 +8505,6 @@ async function enterApp(currentUser, initialProfile=null){
 
 try{
 await loadAll(initialProfile);
-try{await weeklyLootLoad();}catch(e){console.warn("주간 룻권 시간표 초기 로드 실패:",e.message);}
-await loadMyAlertSettings();
-await loadAdminPushSettings();
-
 
   const accountStatus = profile.account_status || "active";
 
@@ -8518,8 +8514,10 @@ await loadAdminPushSettings();
       alert(accountStatus==="banned" ? "관리자에 의해 영구 추방된 계정입니다." : "탈퇴 처리된 계정입니다. 관리자에게 문의하세요.");
       return;
     }
-    await updatePresence();
-    setupRealtime();
+    // 알림 설정과 접속 상태 저장은 보스 화면을 띄운 뒤 백그라운드에서 처리합니다.
+    loadMyAlertSettings().catch(error=>console.warn("개인 알림 설정 초기 조회 실패:",error));
+    loadAdminPushSettings().catch(error=>console.warn("관리자 푸시 설정 초기 조회 실패:",error));
+    updatePresence().catch(error=>console.warn("접속 상태 초기 저장 실패:",error));
     kobotSetStatus("코봇 시작 버튼을 누르면 사용할 수 있어요.");
     kobotSetMessage("컷 입력을 사용하려면 코봇 시작을 누르고 보스 이름과 컷 시간을 바로 말씀해 주세요.");
   }catch(e){
