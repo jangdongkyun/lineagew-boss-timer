@@ -473,7 +473,6 @@ async function purgeMemberFirestoreData(userId, email) {
   deleted += await deleteMatchingDocs(db, "monthly_participation_summary", "user_id", userId);
   deleted += await deleteMatchingDocs(db, "account_recovery_requests", "user_id", userId);
   if (email) deleted += await deleteMatchingDocs(db, "account_recovery_requests", "email", email);
-  deleted += await deleteMatchingDocs(db, "fcm_tokens", "user_id", userId);
   deleted += await deleteMemberDocument(db, "presence", userId);
   deleted += await deleteMemberDocument(db, "user_alert_settings", userId);
   deleted += await deleteMemberDocument(db, "member_access", userId);
