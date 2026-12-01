@@ -5466,6 +5466,22 @@ function ensurePersonalAlertUI(){
     const addButtons=(row,items)=>items.forEach(item=>{const b=document.createElement("button");b.type="button";b.className="ghost";b.textContent=item.label;b.dataset.alertPopupOpen=item.id;b.style.cssText="min-width:0;padding:11px 4px;font-size:12px";row.appendChild(b);});
     const voiceRow=makeRow("personalVoiceCategoryButtons");
     addButtons(voiceRow,[{id:"personalVoiceFieldPopup",label:"필드보스"},{id:"personalVoiceFixedPopup",label:"고정보스"},{id:"personalVoiceWeeklyPopup",label:"룻권보스"}]);
+    // 개인 알림 설정 첫 화면에서 음성/푸시 테스트를 바로 실행할 수 있도록 배치합니다.
+    const testBar=document.createElement("div");
+    testBar.id="personalAlertTestBar";
+    testBar.style.cssText="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0 16px";
+    const voiceTestBtn=document.createElement("button");
+    voiceTestBtn.type="button";voiceTestBtn.className="ghost";
+    voiceTestBtn.textContent="🔊 음성 테스트";voiceTestBtn.dataset.personalVoiceTest="1";
+    voiceTestBtn.style.cssText="padding:12px 6px;font-weight:800";
+    const pushTestBtn=document.createElement("button");
+    pushTestBtn.type="button";pushTestBtn.className="ghost";
+    pushTestBtn.textContent="🔔 푸시 테스트";pushTestBtn.dataset.personalPushTest="1";
+    pushTestBtn.style.cssText="padding:12px 6px;font-weight:800";
+    testBar.append(voiceTestBtn,pushTestBtn);
+    const modalHeader=modal.querySelector(":scope > div > .row");
+    if(modalHeader)modalHeader.insertAdjacentElement("afterend",testBar);
+
     // 카테고리 선택 버튼은 체크박스 label 내부가 아니라 바로 아래 독립 영역에 배치합니다.
     const voiceEnabledLabel=$("personalVoiceEnabled").closest("label");
     if(voiceEnabledLabel) voiceEnabledLabel.insertAdjacentElement("afterend",voiceRow);
@@ -5571,6 +5587,7 @@ function ensurePersonalAlertUI(){
 // 개인 알림 설정 버튼 이벤트 연결
 modal.addEventListener("click",event=>{
   if(event.target.closest("[data-personal-voice-test]")) previewPersonalVoice();
+  if(event.target.closest("[data-personal-push-test]")) previewPersonalPush();
 });
 $("refreshPersonalVoices")?.addEventListener("click",()=>{
   loadPersonalVoiceList();
@@ -6160,6 +6177,43 @@ function loadPersonalVoiceList(){
       synth.onvoiceschanged = fillVoices;
     }
     personalVoiceChangeListenerReady = true;
+  }
+}
+
+async function previewPersonalPush(){
+  const btn=$("personalAlertTestBar")?.querySelector("[data-personal-push-test]");
+  if(btn){btn.disabled=true;btn.textContent="알림 확인 중…";}
+  try{
+    if(!("Notification" in window)){
+      alert("이 브라우저는 알림 기능을 지원하지 않습니다.");
+      return;
+    }
+    let permission=Notification.permission;
+    if(permission==="default") permission=await Notification.requestPermission();
+    if(permission!=="granted"){
+      alert(permission==="denied"?"브라우저 알림 권한이 차단되어 있습니다. 사이트 알림 권한을 허용해 주세요.":"알림 권한을 허용해야 테스트할 수 있습니다.");
+      return;
+    }
+    const registration=await navigator.serviceWorker?.getRegistration?.();
+    const options={
+      body:"보탐봇 기기 알림 테스트입니다. 알림창이 보이면 이 기기의 알림 표시가 정상입니다.",
+      icon:"./icons/icon-192.png",
+      badge:"./icons/icon-192.png",
+      tag:"botam-device-push-test",
+      renotify:true
+    };
+    if(registration?.showNotification){
+      await registration.showNotification("보탐봇 푸시 테스트",options);
+    }else{
+      new Notification("보탐봇 푸시 테스트",options);
+    }
+    const msg=$("personalPushMessage");
+    if(msg)msg.textContent="테스트 알림을 보냈습니다. 실제 서버 푸시 발송 여부가 아닌 이 기기의 알림 표시를 확인하는 테스트입니다.";
+  }catch(error){
+    console.error("푸시 테스트 오류:",error);
+    alert("푸시 테스트에 실패했습니다. 브라우저 알림 권한과 서비스워커 등록 상태를 확인해 주세요.");
+  }finally{
+    if(btn){btn.disabled=false;btn.textContent="🔔 푸시 테스트";}
   }
 }
 
