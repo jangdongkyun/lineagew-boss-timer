@@ -433,6 +433,62 @@ export const adminSaveFixedBossSchedule = async rows => {
   return { success: true, count: cleanRows.length };
 };
 
+// Permanently purge Firestore data associated with a withdrawn member.
+// Firebase Authentication users cannot be deleted by another client on the Spark plan;
+// the Auth user must be removed separately in Firebase Console.
+async function deleteMatchingDocs(db, collectionName, field, value) {
+  if (value == null || value === "") return 0;
+  let total = 0;
+  while (true) {
+    const snap = await getDocs(query(collection(db, collectionName), where(field, "==", value), limit(400)));
+    if (snap.empty) break;
+    const batch = writeBatch(db);
+    snap.docs.forEach(item => batch.delete(item.ref));
+    await batch.commit();
+    total += snap.size;
+    if (snap.size < 400) break;
+  }
+  return total;
+}
+
+async function deleteMemberDocument(db, collectionName, id) {
+  const ref = doc(db, collectionName, id);
+  const snap = await getDoc(ref);
+  if (snap.exists()) {
+    const batch = writeBatch(db);
+    batch.delete(ref);
+    await batch.commit();
+    return 1;
+  }
+  return 0;
+}
+
+async function purgeMemberFirestoreData(userId, email) {
+  const db = getDb();
+  let deleted = 0;
+  // Delete every cut row created or last edited by this member.
+  deleted += await deleteMatchingDocs(db, "cut_records", "created_by", userId);
+  deleted += await deleteMatchingDocs(db, "cut_records", "updated_by", userId);
+  // Delete history rows where this member performed the action or appears in snapshots.
+  for (const field of [
+    "changed_by", "old_data.created_by", "new_data.created_by",
+    "old_data.updated_by", "new_data.updated_by"
+  ]) {
+    deleted += await deleteMatchingDocs(db, "cut_record_history", field, userId);
+  }
+  deleted += await deleteMatchingDocs(db, "member_activity_log", "user_id", userId);
+  deleted += await deleteMatchingDocs(db, "monthly_participation_summary", "user_id", userId);
+  deleted += await deleteMatchingDocs(db, "account_recovery_requests", "user_id", userId);
+  if (email) deleted += await deleteMatchingDocs(db, "account_recovery_requests", "email", email);
+  deleted += await deleteMatchingDocs(db, "fcm_tokens", "user_id", userId);
+  deleted += await deleteMemberDocument(db, "presence", userId);
+  deleted += await deleteMemberDocument(db, "user_alert_settings", userId);
+  deleted += await deleteMemberDocument(db, "member_access", userId);
+  // Remove the profile last so admin authorization remains valid throughout cleanup.
+  deleted += await deleteMemberDocument(db, "profiles", userId);
+  return { success: true, deleted_documents: deleted, auth_deletion_required: true };
+}
+
 // Member administration runs directly against Firestore; rules enforce admin privileges.
 export const adminSetMemberStatus = async (userId, status) => {
   await requireAdminClient();
@@ -443,6 +499,12 @@ export const adminSetMemberStatus = async (userId, status) => {
   const ref = doc(getDb(), "profiles", id);
   const snap = await getDoc(ref);
   if (!snap.exists()) throw new Error("회원을 찾을 수 없습니다.");
+  if (status === "withdrawn") {
+    if (id === window.botamFirebase?.auth?.currentUser?.uid) {
+      throw new Error("현재 로그인한 관리자 계정은 여기서 탈퇴 처리할 수 없습니다.");
+    }
+    return await purgeMemberFirestoreData(id, snap.data().email || "");
+  }
   await updateDoc(ref, { account_status: status, updated_at: new Date().toISOString() });
   return { success: true };
 };
