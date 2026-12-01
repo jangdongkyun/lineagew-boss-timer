@@ -1264,6 +1264,19 @@ body {
   #bossSearchModalCard .boss-actions [data-rollback]{font-size:9px!important}
 }
 
+
+/* Push notifications permanently removed from all app screens. */
+#adminPushSettings,
+#pushMasterBtn,
+#personalAlertModal .muted:has(+ label #personalPushEnabled),
+#personalAlertModal label:has(#personalPushEnabled),
+#personalAlertModal #personalPushAllOptions,
+#personalAlertModal [id^="personalPush"],
+#personalAlertModal [id^="personalFixedPush"],
+#personalAlertModal [id^="personalWeeklyPush"],
+#personalAlertModal [data-personal-push-test],
+#personalAlertTestBar [data-personal-push-test] { display:none !important; }
+
 </style>
 </head>
 <body>
@@ -1333,7 +1346,6 @@ body {
       <button class="ghost" id="nickToggle" type="button">닉네임 설정</button>
       <button class="ghost" id="clanMembersBtn" type="button">혈맹원 조회</button>
       <button class="alert-master-btn is-on" id="voiceMasterBtn" type="button" aria-pressed="true">음성 ON</button>
-      <button class="alert-master-btn is-off" id="pushMasterBtn" type="button" aria-pressed="false">푸시 OFF</button>
       <button class="danger" id="logoutBtn" type="button">로그아웃</button>
     </div>
 
@@ -1699,55 +1711,6 @@ body {
   <button class="primary" id="saveAdminVoiceSettingsBtn" type="button" style="width:100%;margin-top:12px">관리자 음성 설정 저장</button>
   <div id="adminVoiceMessage" class="muted"></div>
 </div>
-<div class="panel" id="adminPushSettings">
-  <h3>📲 관리자 푸시 알림 설정</h3>
-
-  <label>
-    <input type="checkbox" id="adminPushEnabled">
-    관리자 푸시 알림 사용
-  </label>
-
-
-<div id="adminPushOptions" style="margin-top:12px">
-  <p style="color:#e8c879;font-weight:bold">필드보스 푸시 알림 시점</p>
-  <label><input type="checkbox" id="adminPush3m"> 3분 전</label><br>
-  <label><input type="checkbox" id="adminPush1m"> 1분 전</label><br>
-  <label><input type="checkbox" id="adminPush10s"> 10초 전</label><br>
-  <label><input type="checkbox" id="adminPushSpawn"> 보스 출현</label>
-
-  <hr style="border-color:#806b3e;margin:14px 0">
-
-  <p style="color:#e8c879;font-weight:bold">보스별 푸시 알림 선택</p>
-  <div id="adminPushBossOptions"
-       style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">
-  </div>
-</div>
-
-  <hr style="border-color:#806b3e;margin:14px 0">
-  <h3>주간 룻권 보스 푸시 알림</h3>
-  <label><input type="checkbox" id="adminWeeklyPushEnabled"> 주간 룻권 보스 푸시 알림 사용</label>
-  <div id="adminWeeklyPushDetails">
-    <p style="color:#e8c879;font-weight:bold;margin:10px 0 6px">주간 룻권 알림 시점</p>
-    <label><input type="checkbox" id="adminWeeklyPush10m"> 예정 시각 10분 전</label><br>
-    <label><input type="checkbox" id="adminWeeklyPush5m"> 예정 시각 5분 전</label><br>
-    <label><input type="checkbox" id="adminWeeklyPush1m"> 예정 시각 1분 전</label>
-    <p style="color:#e8c879;font-weight:bold;margin:12px 0 7px">요일별 룻권 보스 선택</p>
-    <div id="adminWeeklyPushDayTabs" style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin:8px 0"></div>
-    <label style="display:flex;align-items:center;gap:8px;padding:10px;background:#30291b;border:1px solid #b89542;border-radius:8px;font-weight:800">
-      <input type="checkbox" id="adminWeeklyPushDayAll" checked>
-      해당 요일 룻권 보스 전체 알림
-    </label>
-    <div id="adminWeeklyPushBossOptions" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-top:9px"></div>
-    <div class="muted" style="margin-top:6px;font-size:12px">전체 알림을 해제하면 해당 요일의 보스를 개별 선택할 수 있습니다. 요일별 설정은 저장 후 계속 유지됩니다.</div>
-  </div>
-  <div class="muted" style="margin-top:8px">필드보스 푸시와 주간 룻권 푸시는 별도 설정입니다.</div>
-
-  <button class="primary" id="saveAdminPushSettingsBtn" type="button">
-    관리자 푸시 설정 저장
-  </button>
-  <div id="adminPushMessage" class="muted"></div>
-</div>
-    
   <div class="panel admin-only" id="adminPanel">
     <h2>관리자 · 보스 관리</h2>
     
@@ -2071,16 +2034,10 @@ window.addEventListener("storage",event=>{
 });
 function updatePersonalAlertTestButtons(){
   const voiceAllowed=!!(voiceMasterOn&&soundOn);
-  const pushAllowed=!!pushMasterOn;
   document.querySelectorAll('[data-personal-voice-test]').forEach(btn=>{
     btn.disabled=!voiceAllowed;
     btn.title=voiceAllowed?'음성 테스트':'메인페이지 음성 ON 상태에서 테스트할 수 있습니다.';
     btn.style.opacity=voiceAllowed?'1':'0.45';
-  });
-  document.querySelectorAll('[data-personal-push-test]').forEach(btn=>{
-    btn.disabled=!pushAllowed;
-    btn.title=pushAllowed?'푸시 테스트':'메인페이지 푸시 ON 상태에서 테스트할 수 있습니다.';
-    btn.style.opacity=pushAllowed?'1':'0.45';
   });
 }
 function applyVoiceMasterState(){
@@ -2277,7 +2234,6 @@ async function loadMyAlertSettings() {
       voice_alert_5m: true, voice_alert_3m: false,
       voice_alert_1m: true, voice_alert_30s: false,
       voice_alert_10s: true, voice_alert_spawn: true,
-      push_enabled: false,
       push_alert_5m: false, push_alert_3m: false,
       push_alert_1m: false, push_alert_30s: false,
       push_alert_10s: false, push_alert_spawn: false,
@@ -2285,9 +2241,6 @@ async function loadMyAlertSettings() {
       voice_quiet_hours_enabled: false,
       voice_quiet_hours_start: "22:00:00",
       voice_quiet_hours_end: "08:00:00",
-      push_quiet_hours_enabled: false,
-      push_quiet_hours_start: "22:00:00",
-      push_quiet_hours_end: "08:00:00",
       timezone: "Asia/Seoul", voice_name: ""
     };
     window.personalAlertLoadWarning = "기존 개인 알림 설정을 불러오지 못했습니다. 기본값으로 표시합니다. 저장을 누르면 다시 저장을 시도합니다.";
@@ -2306,25 +2259,11 @@ async function loadMyAlertSettings() {
       voice_alert_30s: false,
       voice_alert_10s: true,
       voice_alert_spawn: true,
-
-      push_enabled: false,
-      push_alert_5m: false,
-      push_alert_3m: false,
-      push_alert_1m: false,
-      push_alert_30s: false,
-      push_alert_10s: false,
-      push_alert_spawn: false,
-
       boss_settings: {},
 
       voice_quiet_hours_enabled: false,
       voice_quiet_hours_start: "22:00:00",
       voice_quiet_hours_end: "08:00:00",
-
-      push_quiet_hours_enabled: false,
-      push_quiet_hours_start: "22:00:00",
-      push_quiet_hours_end: "08:00:00",
-
       timezone: "Asia/Seoul",
       updated_at: new Date().toISOString(),
       voice_name: ""
@@ -2362,245 +2301,6 @@ async function loadMyAlertSettings() {
 
 }
 // =========================================
-// 관리자 주간 룻권 푸시: 요일별 전체/개별 선택
-// =========================================
-let adminWeeklyPushDraft = {};
-let adminWeeklyPushSelectedDay = 1;
-const adminWeeklyPushDays = [
-  {id:1,name:"월"},{id:2,name:"화"},{id:3,name:"수"},
-  {id:4,name:"목"},{id:5,name:"금"},{id:6,name:"토"},{id:0,name:"일"}
-];
-
-function renderAdminWeeklyPushOptions(){
-  const tabs=$("adminWeeklyPushDayTabs");
-  const master=$("adminWeeklyPushDayAll");
-  const options=$("adminWeeklyPushBossOptions");
-  if(!tabs||!master||!options) return;
-
-  tabs.innerHTML=adminWeeklyPushDays.map(day=>
-    '<button type="button" data-admin-weekly-day="'+day.id+'" style="padding:8px 2px;font-size:12px;border:1px solid '+(day.id===adminWeeklyPushSelectedDay?'#e6bd68':'#46536a')+';background:'+(day.id===adminWeeklyPushSelectedDay?'#80602c':'#202b3c')+';color:#fff;border-radius:7px;font-weight:800">'+day.name+'</button>'
-  ).join("");
-
-  const allKey="__weekly_day_all_"+adminWeeklyPushSelectedDay;
-  const allEnabled=adminWeeklyPushDraft[allKey]!==false;
-  master.checked=allEnabled;
-
-  const dayRows=(weeklyLootRows||[]).filter(row=>Number(row.day_of_week)===adminWeeklyPushSelectedDay);
-  if(!dayRows.length){
-    options.innerHTML='<div class="muted" style="grid-column:1/-1">이 요일에 등록된 룻권 보스가 없습니다.</div>';
-    return;
-  }
-
-  if(allEnabled){
-    options.innerHTML='<div class="muted" style="grid-column:1/-1;padding:8px">전체 알림이 켜져 있어 이 요일의 룻권 보스 '+dayRows.length+'개가 모두 푸시 대상입니다.</div>';
-    return;
-  }
-
-  options.innerHTML=dayRows.map(row=>{
-    const key="weekly_day:"+adminWeeklyPushSelectedDay+":"+row.id;
-    const checked=adminWeeklyPushDraft[key]!==undefined
-      ? adminWeeklyPushDraft[key]!==false
-      : adminWeeklyPushDraft["weekly:"+row.id]!==false;
-    return '<label style="display:flex;align-items:center;gap:7px;padding:8px;background:#202b3c;border:1px solid #66552f;border-radius:8px;font-size:12px">'+
-      '<input type="checkbox" data-admin-weekly-day-boss="'+escapeHtml(row.id)+'" '+(checked?'checked':'')+'>'+
-      '<span>'+escapeHtml(row.boss_name)+' · '+escapeHtml(row.spawn_time||'')+'</span></label>';
-  }).join("");
-}
-
-$("adminWeeklyPushDayTabs")?.addEventListener("click",event=>{
-  const button=event.target.closest("[data-admin-weekly-day]");
-  if(!button) return;
-  adminWeeklyPushSelectedDay=Number(button.dataset.adminWeeklyDay);
-  renderAdminWeeklyPushOptions();
-});
-$("adminWeeklyPushDayAll")?.addEventListener("change",event=>{
-  adminWeeklyPushDraft["__weekly_day_all_"+adminWeeklyPushSelectedDay]=event.target.checked;
-  renderAdminWeeklyPushOptions();
-});
-$("adminWeeklyPushBossOptions")?.addEventListener("change",event=>{
-  const input=event.target.closest("[data-admin-weekly-day-boss]");
-  if(!input) return;
-  const key="weekly_day:"+adminWeeklyPushSelectedDay+":"+input.dataset.adminWeeklyDayBoss;
-  adminWeeklyPushDraft[key]=input.checked;
-});
-
-// =========================================
-// 관리자 푸시 알림 설정 불러오기
-// =========================================
-async function loadAdminPushSettings(){
-  if(!isAdmin() || !user) return;
-
-  // 관리자 푸시 설정 화면이 없으면 건너뜁니다.
-  const requiredIds = [
-    "adminPushEnabled",
-    "adminPush3m",
-    "adminPush1m",
-    "adminPush10s",
-    "adminPushSpawn",
-    "adminPushBossOptions",
-    "adminPushOptions",
-    "adminWeeklyPushEnabled",
-    "adminWeeklyPushBossOptions",
-    "adminFieldVoiceEnabled",
-    "adminWeeklyVoiceEnabled"
-  ];
-
-  if(requiredIds.some(id => !$(id))){
-    console.warn("관리자 푸시 설정 화면의 일부 요소를 찾을 수 없습니다.");
-    return;
-  }
-
-  let data=null;
-  try{
-    const api=window.botamFirebaseAPI;
-    if(!api?.getAlertSettings) throw new Error("Firebase 알림 설정 기능이 준비되지 않았습니다.");
-    data=await api.getAlertSettings(user.id);
-  }catch(error){
-    console.error("관리자 푸시 설정 불러오기 실패:",error);
-    return;
-  }
-  if(!data) return;
-
-  $("adminPushEnabled").checked = !!data.push_enabled;
-  $("adminPush3m").checked = !!data.push_alert_3m;
-  $("adminPush1m").checked = !!data.push_alert_1m;
-  $("adminPush10s").checked = !!data.push_alert_10s;
-  $("adminPushSpawn").checked = !!data.push_alert_spawn;
-
-
-  const pushBossSettings = data.push_boss_settings || {};
-  adminWeeklyPushDraft = {...pushBossSettings};
-  const voiceBossSettings = data.boss_settings || {};
-  $("adminFieldVoiceEnabled").checked = voiceBossSettings.__admin_field_voice_enabled !== false;
-  $("adminWeeklyVoiceEnabled").checked = voiceBossSettings.__admin_weekly_voice_enabled !== false;
-  $("adminWeeklyPushEnabled").checked = pushBossSettings.__weekly_enabled === true;
-  $("adminWeeklyPush10m").checked = pushBossSettings.__weekly_10m !== false;
-  $("adminWeeklyPush5m").checked = pushBossSettings.__weekly_5m !== false;
-  $("adminWeeklyPush1m").checked = pushBossSettings.__weekly_1m !== false;
-
-  $("adminPushBossOptions").innerHTML = `
-    <style>
-#adminPushBossOptions .admin-push-boss-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  grid-auto-columns: calc((100% - 14px) / 3);
-  gap: 7px;
-  width: 200%;
-}
-      #adminPushBossOptions .admin-push-boss-card {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 6px;
-        min-width: 0;
-        min-height: 42px;
-        box-sizing: border-box;
-        padding: 9px 8px;
-        background: linear-gradient(145deg,#202b3c,#101722);
-        border: 1px solid #66552f;
-        border-radius: 8px;
-        color: #eee0bd;
-        font-size: 12px;
-        line-height: 1.35;
-        cursor: pointer;
-      }
-
-      #adminPushBossOptions .admin-push-boss-card span {
-        display: block;
-        flex: 1;
-        min-width: 0;
-        color: #eee0bd;
-        white-space: normal;
-        overflow: visible;
-        text-overflow: clip;
-        overflow-wrap: break-word;
-        word-break: keep-all;
-      }
-
-      #adminPushBossOptions .admin-push-boss-card input {
-        appearance: none;
-        -webkit-appearance: none;
-        flex-shrink: 0;
-        width: 30px;
-        height: 17px;
-        margin: 0;
-        border-radius: 20px;
-        background: #555;
-        position: relative;
-        cursor: pointer;
-        transition: .2s;
-      }
-
-      #adminPushBossOptions .admin-push-boss-card input:checked {
-        background: #b89542;
-      }
-
-      #adminPushBossOptions .admin-push-boss-card input:before {
-        content: "";
-        position: absolute;
-        width: 13px;
-        height: 13px;
-        left: 2px;
-        top: 2px;
-        border-radius: 50%;
-        background: #eee;
-        transition: .2s;
-      }
-
-      #adminPushBossOptions .admin-push-boss-card input:checked:before {
-        transform: translateX(13px);
-        background: #fff5d8;
-      }
-
-@media (max-width: 480px) {
-  #adminPushBossOptions .admin-push-boss-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 5px;
-  }
-
-  #adminPushBossOptions .admin-push-boss-card {
-    padding: 7px 4px;
-    gap: 3px;
-    font-size: 10px;
-  }
-
-  #adminPushBossOptions .admin-push-boss-card input {
-    width: 25px;
-    height: 15px;
-  }
-
-  #adminPushBossOptions .admin-push-boss-card input:before {
-    width: 11px;
-    height: 11px;
-  }
-
-  #adminPushBossOptions .admin-push-boss-card input:checked:before {
-    transform: translateX(10px);
-  }
-}
-    </style>
-
-    <div class="admin-push-boss-grid">
-      ${bosses.map(b=>`
-        <label class="admin-push-boss-card">
-          <span>${escapeHtml(b.name)}</span>
-          <input type="checkbox"
-            data-admin-push-boss="${escapeHtml(b.id)}"
-            ${pushBossSettings[b.id] !== false ? "checked" : ""}>
-        </label>
-      `).join("")}
-    </div>
-  `;
-
-
-  renderAdminWeeklyPushOptions();
-
-  $("adminPushOptions").style.display = data.push_enabled ? "block" : "none";
-  $("adminWeeklyPushDetails").style.display = pushBossSettings.__weekly_enabled === true ? "block" : "none";
-  $("adminWeeklyPushEnabled").checked = pushBossSettings.__weekly_enabled === true;
-}
-
-
 async function saveAdminVoiceSettings(){
   if(!isAdmin()||!user) return alert("관리자만 설정할 수 있습니다.");
   const btn=$("saveAdminVoiceSettingsBtn");btn.disabled=true;
@@ -2618,87 +2318,6 @@ async function saveAdminVoiceSettings(){
 }
 $("saveAdminVoiceSettingsBtn")?.addEventListener("click",saveAdminVoiceSettings);
 
-async function saveAdminPushSettings(){
-  if(!isAdmin() || !user){
-    alert("관리자만 설정할 수 있습니다.");
-    return;
-  }
-
-  const btn = $("saveAdminPushSettingsBtn");
-  btn.disabled = true;
-  btn.textContent = "저장 중...";
-
-  const pushBossSettings = {...adminWeeklyPushDraft};
-
-  document.querySelectorAll("[data-admin-push-boss]").forEach(el=>{
-    pushBossSettings[el.dataset.adminPushBoss] = el.checked;
-  });
-  pushBossSettings.__weekly_enabled = $("adminWeeklyPushEnabled").checked;
-  pushBossSettings.__weekly_10m = $("adminWeeklyPush10m").checked;
-  pushBossSettings.__weekly_5m = $("adminWeeklyPush5m").checked;
-  pushBossSettings.__weekly_1m = $("adminWeeklyPush1m").checked;
-  document.querySelectorAll("[data-admin-weekly-push-boss]").forEach(el=>{
-    pushBossSettings["weekly:" + el.dataset.adminWeeklyPushBoss] = el.checked;
-  });
-
-  const updated = {
-    ...(myAlertSettings || {}),
-    user_id: user.id,
-    push_enabled: $("adminPushEnabled").checked,
-    push_alert_3m: $("adminPush3m").checked,
-    push_alert_1m: $("adminPush1m").checked,
-    push_alert_30s: false,
-    push_alert_10s: $("adminPush10s").checked,
-    push_alert_spawn: $("adminPushSpawn").checked,
-    push_boss_settings: pushBossSettings,
-    updated_at: new Date().toISOString()
-  };
-
-  try{
-    const api=window.botamFirebaseAPI;
-    if(!api?.saveMyAlertSettings) throw new Error("Firebase 알림 저장 기능이 준비되지 않았습니다.");
-    await api.saveMyAlertSettings(user.id,updated);
-    myAlertSettings = { ...myAlertSettings, ...updated };
-
-    $("adminPushMessage").textContent =
-      "푸시 설정값을 저장했습니다. 주간 룻권 푸시는 서버에서 설정된 시각에 발송됩니다. 기기 알림 권한과 푸시 등록 상태를 확인해 주세요.";
-  }catch(e){
-    console.error("관리자 푸시 설정 저장 실패:",e);
-    $("adminPushMessage").textContent =
-      "저장 실패: " + e.message;
-  }finally{
-    btn.disabled = false;
-    btn.textContent = "관리자 푸시 설정 저장";
-  }
-}
-
-
-
-
-// 저장 버튼 연결
-
-const saveAdminPushBtn = $("saveAdminPushSettingsBtn");
-
-if(saveAdminPushBtn){
-  saveAdminPushBtn.addEventListener(
-    "click",
-    saveAdminPushSettings
-  );
-}
-
-
-
-
-// 푸시 사용 여부에 따라 설정 항목 표시
-$("adminPushEnabled").addEventListener("change",()=>{
-  $("adminPushOptions").style.display =
-    $("adminPushEnabled").checked ? "block" : "none";
-});
-$("adminWeeklyPushEnabled")?.addEventListener("change",()=>{
-  $("adminWeeklyPushDetails").style.display =
-    $("adminWeeklyPushEnabled").checked ? "block" : "none";
-});
-  
 // =========================================
 // 관리자 설정 팝업 열기 / 닫기
 // =========================================
@@ -5522,16 +5141,12 @@ function ensurePersonalAlertUI(){
     // 개인 알림 설정 첫 화면에서 음성/푸시 테스트를 바로 실행할 수 있도록 배치합니다.
     const testBar=document.createElement("div");
     testBar.id="personalAlertTestBar";
-    testBar.style.cssText="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0 16px";
+    testBar.style.cssText="display:grid;grid-template-columns:1fr;gap:8px;margin:10px 0 16px";
     const voiceTestBtn=document.createElement("button");
     voiceTestBtn.type="button";voiceTestBtn.className="ghost";
     voiceTestBtn.textContent="🔊 음성 테스트";voiceTestBtn.dataset.personalVoiceTest="1";
     voiceTestBtn.style.cssText="padding:12px 6px;font-weight:800";
-    const pushTestBtn=document.createElement("button");
-    pushTestBtn.type="button";pushTestBtn.className="ghost";
-    pushTestBtn.textContent="🔔 푸시 테스트";pushTestBtn.dataset.personalPushTest="1";
-    pushTestBtn.style.cssText="padding:12px 6px;font-weight:800";
-    testBar.append(voiceTestBtn,pushTestBtn);
+    testBar.append(voiceTestBtn);
     const modalHeader=modal.querySelector(":scope > div > .row");
     if(modalHeader)modalHeader.insertAdjacentElement("afterend",testBar);
     updatePersonalAlertTestButtons();
@@ -5641,7 +5256,6 @@ function ensurePersonalAlertUI(){
 // 개인 알림 설정 버튼 이벤트 연결
 modal.addEventListener("click",event=>{
   if(event.target.closest("[data-personal-voice-test]")) previewPersonalVoice();
-  if(event.target.closest("[data-personal-push-test]")) previewPersonalPush();
 });
 $("refreshPersonalVoices")?.addEventListener("click",()=>{
   loadPersonalVoiceList();
@@ -5755,45 +5369,7 @@ async function openPersonalAlertSettings(){
   if($("personalVoiceSelect")) $("personalVoiceSelect").value = s.voice_name || "";
   updatePersonalVoiceSections();
 
-  const pushSettings = s.push_boss_settings || {};
-  $("personalPushEnabled").checked = !!s.push_enabled;
-  $("myPush5m").checked = s.push_alert_5m !== false;
-  $("myPush1m").checked = s.push_alert_1m !== false;
-  $("myPushSpawn").checked = s.push_alert_spawn !== false;
-  $("personalWeeklyPushEnabled").checked = pushSettings.__weekly_enabled === true;
-  $("personalPushQuiet").checked = !!s.push_quiet_hours_enabled;
-  $("personalPushQuietStart").value = (s.push_quiet_hours_start || "22:00").slice(0,5);
-  $("personalPushQuietEnd").value = (s.push_quiet_hours_end || "08:00").slice(0,5);
-  $("personalPushBossOptions").innerHTML = bosses.length ? bosses.map(b =>
-    '<label class="personal-boss-card">' +
-    '<span style="display:block;flex:1;min-width:0;overflow-wrap:anywhere">' + escapeHtml(b.name || b.boss_name || "이름 없음") + '</span>' +
-    '<input type="checkbox" data-personal-push-boss="' + escapeHtml(b.id) + '" ' + (pushSettings[b.id] !== false ? "checked" : "") + '>' +
-    '</label>'
-  ).join("") : '<p class="muted">등록된 필드보스가 없습니다.</p>';
-  $("personalPushBossOptions").style.display = "grid";
-  $("personalPushBossOptions").style.gridTemplateColumns = "repeat(2,minmax(0,1fr))";
-  $("personalPushBossOptions").style.gap = "8px";
-  const fixedPushItems=getFixedBossAlertItems();
-  $("personalFixedPushEnabled").checked = pushSettings.__fixed_enabled === true;
-  // 고정보스 선택 목록은 항상 표시하고, 위 체크박스가 알림 사용 여부를 제어합니다.
-  $("personalFixedPushOptions").style.display = "block";
-  const pushTimingFallbacks={"5m":$("myPush5m").checked,"1m":$("myPush1m").checked,"spawn":$("myPushSpawn").checked};
-  $("personalFixedPushBossOptions").innerHTML = fixedPushItems.length
-    ? fixedPushItems.map(item=>{
-        const checked=item.keys.every(entry=>(pushSettings[entry.key]!==undefined?pushSettings[entry.key]:pushSettings[entry.legacyKey])!==false);
-        return '<div class="personal-fixed-push-item"><label class="personal-fixed-push-card"><span class="personal-fixed-push-name">'+escapeHtml(item.label)+'</span><input type="checkbox" data-personal-fixed-push="'+escapeHtml(item.key)+'" data-personal-fixed-push-keys="'+escapeHtml(JSON.stringify(item.keys))+'" '+(checked?'checked':'')+'></label></div>';
-      }).join("")
-    : '<div class="personal-fixed-push-empty">고정보스 시간표에 등록된 항목이 없습니다.</div>';
-  installPersonalDayFilter("personalFixedPushBossOptions",":scope > div",item=>{
-    const key=item.querySelector("[data-personal-fixed-push]")?.dataset.personalFixedPush||"";
-    return Number(key.split(":")[1]||0);
-  });
-  personalPushWeeklyDraft = {...pushSettings};
-  renderPersonalPushWeeklyOptions();
-  updatePersonalPushVisibility();
-  $("personalPushOptions").style.display = "block";
-  $("personalWeeklyPushDetails").style.display = pushSettings.__weekly_enabled === true ? "block" : "none";
-
+  const pushSettings = {};
   const bossSettings = s.boss_settings || {};
   $("personalFieldVoiceEnabled").checked = bossSettings.__field_voice_enabled !== false;
   $("personalWeeklyVoiceEnabled").checked = true;
@@ -6234,49 +5810,6 @@ function loadPersonalVoiceList(){
   }
 }
 
-async function previewPersonalPush(){
-  if(!pushMasterOn){
-    alert("푸시가 OFF 상태입니다. 메인페이지에서 푸시 ON 후 테스트해 주세요.");
-    updatePersonalAlertTestButtons();
-    return;
-  }
-  const btn=$("personalAlertTestBar")?.querySelector("[data-personal-push-test]");
-  if(btn){btn.disabled=true;btn.textContent="알림 확인 중…";}
-  try{
-    if(!("Notification" in window)){
-      alert("이 브라우저는 알림 기능을 지원하지 않습니다.");
-      return;
-    }
-    let permission=Notification.permission;
-    if(permission==="default") permission=await Notification.requestPermission();
-    if(permission!=="granted"){
-      alert(permission==="denied"?"브라우저 알림 권한이 차단되어 있습니다. 사이트 알림 권한을 허용해 주세요.":"알림 권한을 허용해야 테스트할 수 있습니다.");
-      return;
-    }
-    const registration=await navigator.serviceWorker?.getRegistration?.();
-    const options={
-      body:"보탐봇 기기 알림 테스트입니다. 알림창이 보이면 이 기기의 알림 표시가 정상입니다.",
-      icon:"./assets/pwa-icon-512.png",
-      badge:"./assets/pwa-icon-512.png",
-      tag:"botam-device-push-test",
-      renotify:true
-    };
-    if(registration?.showNotification){
-      await registration.showNotification("보탐봇 푸시 테스트",options);
-    }else{
-      new Notification("보탐봇 푸시 테스트",options);
-    }
-    const msg=$("personalPushMessage");
-    if(msg)msg.textContent="테스트 알림을 보냈습니다. 실제 서버 푸시 발송 여부가 아닌 이 기기의 알림 표시를 확인하는 테스트입니다.";
-  }catch(error){
-    console.error("푸시 테스트 오류:",error);
-    alert("푸시 테스트에 실패했습니다. 브라우저 알림 권한과 서비스워커 등록 상태를 확인해 주세요.");
-  }finally{
-    if(btn){btn.textContent="🔔 푸시 테스트";}
-    updatePersonalAlertTestButtons();
-  }
-}
-
 function previewPersonalVoice(){
   if(!voiceMasterOn || !soundOn){
     updatePersonalAlertTestButtons();
@@ -6350,32 +5883,6 @@ async function savePersonalAlertSettings(){
     voice_quiet_hours_start: $("personalVoiceQuietStart").value || "22:00",
     voice_quiet_hours_end: $("personalVoiceQuietEnd").value || "08:00",
 
-    push_enabled: $("personalPushEnabled").checked,
-    push_alert_5m: $("myPush5m").checked,
-    push_alert_3m: false,
-    push_alert_1m: $("myPush1m").checked,
-    push_alert_30s: false,
-    push_alert_10s: false,
-    push_alert_spawn: $("myPushSpawn").checked,
-    push_boss_settings: (() => {
-      const settings = {...personalPushWeeklyDraft};
-      document.querySelectorAll("[data-personal-push-boss]").forEach(el=>{settings[el.dataset.personalPushBoss]=el.checked;});
-      settings.__weekly_enabled = $("personalWeeklyPushEnabled").checked;
-      settings.__fixed_enabled = $("personalFixedPushEnabled").checked;
-      document.querySelectorAll("[data-personal-fixed-push]").forEach(el=>{
-        let entries=[];try{entries=JSON.parse(el.dataset.personalFixedPushKeys||"[]");}catch(_){}
-        entries.forEach(entry=>{settings[entry.key]=el.checked;});
-      });
-      document.querySelectorAll("[data-personal-fixed-push-timing]").forEach(el=>{settings[el.dataset.personalFixedPushTiming]=el.checked;});
-      document.querySelectorAll("[data-personal-push-day-slot]").forEach(el=>{
-        let ids=[];try{ids=JSON.parse(el.dataset.personalPushDaySlot||"[]");}catch(_){}
-        ids.forEach(id=>{settings["weekly_day:"+personalPushSelectedDay+":"+id]=el.checked;});
-      });
-      return settings;
-    })(),
-    push_quiet_hours_enabled: $("personalPushQuiet").checked,
-    push_quiet_hours_start: $("personalPushQuietStart").value || "22:00",
-    push_quiet_hours_end: $("personalPushQuietEnd").value || "08:00",
 
     timezone: "Asia/Seoul",
 
@@ -8663,7 +8170,6 @@ async function enterApp(currentUser, initialProfile=null){
   alerted = new Set();
   loadPersistedVoiceAlerts();
   loadVoiceMasterState();
-  loadPushMasterState();
   kobotLoadReplyMode();
 
   kobotReplyHistory = [];
@@ -8689,7 +8195,6 @@ await loadAll(initialProfile);
     }
     // 알림 설정과 접속 상태 저장은 보스 화면을 띄운 뒤 백그라운드에서 처리합니다.
     loadMyAlertSettings().catch(error=>console.warn("개인 알림 설정 초기 조회 실패:",error));
-    loadAdminPushSettings().catch(error=>console.warn("관리자 푸시 설정 초기 조회 실패:",error));
     updatePresence().catch(error=>console.warn("접속 상태 초기 저장 실패:",error));
     kobotSetStatus("코봇 시작 버튼을 누르면 사용할 수 있어요.");
     kobotSetMessage("컷 입력을 사용하려면 코봇 시작을 누르고 보스 이름과 컷 시간을 바로 말씀해 주세요.");
@@ -8830,55 +8335,6 @@ $("signupCancelBtn").addEventListener("click",()=>{
 
 
 $("voiceMasterBtn")?.addEventListener("click",toggleVoiceMaster);
-
-let pushMasterOn = false;
-function applyPushMasterState(){
-  const btn=$("pushMasterBtn");
-  if(!btn)return;
-  btn.textContent=pushMasterOn?"푸시 ON":"푸시 OFF";
-  btn.classList.toggle("is-on",pushMasterOn);
-  btn.classList.toggle("is-off",!pushMasterOn);
-  btn.setAttribute("aria-pressed",String(pushMasterOn));
-  const setting=$("personalPushEnabled");
-  if(setting) setting.checked=pushMasterOn;
-  updatePersonalAlertTestButtons();
-}
-function loadPushMasterState(){
-  let saved=null;
-  try{saved=localStorage.getItem("botam_push_master_"+user.id);}catch(_){}
-  pushMasterOn=saved==="true";
-  applyPushMasterState();
-}
-async function togglePushMaster(){
-  if(!user)return;
-  const api=window.botamFirebaseAPI;
-  const btn=$("pushMasterBtn");
-  if(btn)btn.disabled=true;
-  try{
-    if(!pushMasterOn){
-      if(!api?.enableAppPush)throw new Error("FCM 모듈이 아직 준비되지 않았습니다. 새로고침 후 다시 시도해 주세요.");
-      await api.enableAppPush(user.id);
-      pushMasterOn=true;
-    }else{
-      if(!api?.disableAppPush)throw new Error("FCM 모듈이 아직 준비되지 않았습니다.");
-      await api.disableAppPush(user.id);
-      pushMasterOn=false;
-    }
-    try{localStorage.setItem("botam_push_master_"+user.id,String(pushMasterOn));}catch(_){}
-    applyPushMasterState();
-    if($("personalPushMessage"))$("personalPushMessage").textContent=pushMasterOn?"이 기기의 FCM 등록이 완료되었습니다. 자동 보스 알림 발송은 발송 서버 연결 후 사용할 수 있습니다.":"이 기기의 FCM 등록을 해제했습니다.";
-  }catch(error){
-    alert("푸시 설정 실패: "+(error?.message||error));
-  }finally{if(btn)btn.disabled=false;}
-}
-
-$("pushMasterBtn")?.addEventListener("click",togglePushMaster);
-window.addEventListener("storage",event=>{
-  if(!user?.id || event.key!=="botam_push_master_"+user.id) return;
-  pushMasterOn=event.newValue==="true";
-  applyPushMasterState();
-});
-
 
 $("personalAlertBtn").addEventListener("click",async()=>{
   // 클릭 이벤트 안에서 모달 생성/표시를 동기적으로 먼저 처리합니다.
@@ -10368,7 +9824,7 @@ fixedBossUpdateHighlight();
 // PWA 실행 및 기존 푸시 알림이 같은 서비스 워커를 사용하도록 등록합니다.
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("./sw.js?v=20261201-fcm1", { updateViaCache: "none" })
+    navigator.serviceWorker.register("./sw.js?v=20261202-no-push1", { updateViaCache: "none" })
       .catch(error => console.warn("서비스 워커 등록 실패:", error));
   });
 }
