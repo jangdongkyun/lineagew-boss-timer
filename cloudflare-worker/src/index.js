@@ -52,11 +52,15 @@ export default {
       if (!boss || boss.is_active === false) return json({ error: "Boss not found or inactive" }, 404);
       const latest = cuts
         .filter(c => String(c.boss_id) === bossId && Number(c.server_id) === serverId && !c.pending_delete_at)
-        .sort((a, b) => new Date(b.updated_at || b.cut_at) - new Date(a.updated_at || a.cut_at))[0];
+        .sort((a, b) => new Date(b.cut_at) - new Date(a.cut_at))[0];
       if (!latest) return json({ ok: true, scheduled: 0, reason: "No active cut to schedule" });
       const cutRecordId = latest.id;
       const cutAt = new Date(latest.cut_at).getTime();
       if (!Number.isFinite(cutAt)) return json({ error: "Latest cut time is invalid" }, 400);
+      const resetAt = boss.timer_reset_at ? new Date(boss.timer_reset_at).getTime() : 0;
+      if (Number.isFinite(resetAt) && cutAt <= resetAt) {
+        return json({ ok: true, scheduled: 0, reason: "Cut record is older than the boss timer reset" });
+      }
       const nextAt = calculateNextAt(boss, cutAt);
       if (!nextAt) return json({ ok: true, scheduled: 0, reason: "No valid respawn interval" });
       const now = Date.now();
@@ -274,6 +278,46 @@ async function sendFcmMessage(env, token, message) {
   throw new Error("FCM send failed (" + response.status + "): " + JSON.stringify(result.error || result));
 }
 
+async function claimPushDelivery(env, deliveryId, payload, userId) {
+  const accessToken = await googleAccessToken(env);
+  const url = "https://firestore.googleapis.com/v1/projects/" + PROJECT_ID
+    + "/databases/(default)/documents/push_delivery_dedupe?documentId=" + encodeURIComponent(deliveryId);
+  const response = await fetch(url, {
+    method: "POST",
+    headers: { authorization: "Bearer " + accessToken, "content-type": "application/json" },
+    body: JSON.stringify({ fields: {
+      server_id: { stringValue: String(payload.serverId) },
+      boss_id: { stringValue: String(payload.bossId) },
+      cut_record_id: { stringValue: String(payload.cutRecordId) },
+      event_at: { stringValue: String(payload.eventAt) },
+      alert: { stringValue: String(payload.alert) },
+      user_id: { stringValue: String(userId) },
+      created_at: { timestampValue: new Date().toISOString() }
+    }})
+  });
+  if (response.status === 409) return false;
+  if (!response.ok) {
+    const result = await response.json().catch(() => ({}));
+    throw new Error("Push dedupe claim failed (" + response.status + "): " + JSON.stringify(result));
+  }
+  return true;
+}
+async function deletePushDeliveryClaim(env, deliveryId) {
+  const accessToken = await googleAccessToken(env);
+  const url = "https://firestore.googleapis.com/v1/projects/" + PROJECT_ID
+    + "/databases/(default)/documents/push_delivery_dedupe/" + encodeURIComponent(deliveryId);
+  const response = await fetch(url, { method: "DELETE", headers: { authorization: "Bearer " + accessToken } });
+  if (!response.ok && response.status !== 404) {
+    const result = await response.json().catch(() => ({}));
+    throw new Error("Push dedupe release failed (" + response.status + "): " + JSON.stringify(result));
+  }
+}
+async function pushDeliveryId(payload, userId, token) {
+  const key = [payload.serverId, payload.bossId, payload.cutRecordId, payload.eventAt, payload.alert, userId, token].join("|");
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(key));
+  return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
+}
+
 async function processScheduledAlert(env, payload) {
   if (!payload || payload.type !== "field_boss_alert") throw new Error("Unknown queue message.");
   const deliverAt = Number(payload.deliverAt);
@@ -295,10 +339,15 @@ async function processScheduledAlert(env, payload) {
   const latest = cuts
     .filter(c => String(c.boss_id) === String(payload.bossId)
       && Number(c.server_id) === Number(payload.serverId) && !c.pending_delete_at)
-    .sort((a, b) => new Date(b.updated_at || b.cut_at) - new Date(a.updated_at || a.cut_at))[0];
-  if (!latest || latest.id !== payload.cutRecordId
-      || new Date(latest.cut_at).getTime() !== new Date(payload.cutAt).getTime()) {
-    console.log("BOTAM_STALE_ALERT_SKIPPED", JSON.stringify(payload));
+    .sort((a, b) => new Date(b.cut_at) - new Date(a.cut_at))[0];
+  const resetAt = boss.timer_reset_at ? new Date(boss.timer_reset_at).getTime() : 0;
+  const latestCutAt = latest ? new Date(latest.cut_at).getTime() : NaN;
+  if (!latest || !Number.isFinite(latestCutAt) || latestCutAt <= resetAt
+      || latest.id !== payload.cutRecordId
+      || latestCutAt !== new Date(payload.cutAt).getTime()) {
+    console.log("BOTAM_STALE_OR_RESET_ALERT_SKIPPED", JSON.stringify({
+      ...payload, timer_reset_at: boss.timer_reset_at || null
+    }));
     return;
   }
   const expectedEventAt = calculateNextAt(boss, new Date(latest.cut_at).getTime());
@@ -338,7 +387,18 @@ async function processScheduledAlert(env, payload) {
   let sent = 0, stale = 0;
   for (const recipient of recipients) {
     for (const device of recipient.devices) {
-      const result = await sendFcmMessage(env, device.token, {
+      const deliveryId = await pushDeliveryId(payload, recipient.user_id, device.token);
+      const claimed = await claimPushDelivery(env, deliveryId, payload, recipient.user_id);
+      if (!claimed) {
+        console.log("BOTAM_DUPLICATE_PUSH_SKIPPED", JSON.stringify({
+          boss_id: payload.bossId, server_id: payload.serverId,
+          alert: payload.alert, user_id: recipient.user_id
+        }));
+        continue;
+      }
+      let result;
+      try {
+        result = await sendFcmMessage(env, device.token, {
         notification: { title, body },
         data: {
           title,
@@ -352,7 +412,11 @@ async function processScheduledAlert(env, payload) {
           headers: { Urgency: "high" },
           notification: { icon: "/assets/pwa-icon-512.png", badge: "/assets/pwa-icon-512.png" }
         }
-      });
+        });
+      } catch (error) {
+        await deletePushDeliveryClaim(env, deliveryId);
+        throw error;
+      }
       if (result.sent) sent++;
       else if (result.stale) stale++;
     }
