@@ -11,6 +11,7 @@ let cachedAccessTokenUntil = 0;
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: corsHeaders() });
     if (request.method === "GET" && url.pathname === "/health") {
       return json({ ok: true, mode: "QUEUE_DRY_RUN_ONLY", actual_push_sent: false });
     }
@@ -84,10 +85,19 @@ export default {
   }
 };
 
+function corsHeaders() {
+  return {
+    "access-control-allow-origin": "*",
+    "access-control-allow-methods": "GET, POST, OPTIONS",
+    "access-control-allow-headers": "authorization, content-type",
+    "access-control-max-age": "86400"
+  };
+}
+
 function json(value, status = 200) {
   return new Response(JSON.stringify(value, null, 2), {
     status,
-    headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" }
+    headers: { ...corsHeaders(), "content-type": "application/json; charset=utf-8", "cache-control": "no-store" }
   });
 }
 
