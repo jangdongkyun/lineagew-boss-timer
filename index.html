@@ -6478,11 +6478,22 @@ function closeCutHistory(){
   if(modal) closeBackPopup("cutHistoryModal");
 }
 
-// 메인 화면의 컷 히스토리 버튼을 모달 열기 함수에 연결
-const openCutHistoryButton = $("openCutHistoryBtn");
-if(openCutHistoryButton && !openCutHistoryButton.dataset.historyBound){
-  openCutHistoryButton.dataset.historyBound = "true";
-  openCutHistoryButton.addEventListener("click", openCutHistory);
+// 컷 히스토리 버튼 이벤트 위임
+// 화면 재구성/초기화 순서와 관계없이 버튼 클릭 시 항상 연결되도록 document에서 처리
+if(!document.documentElement.dataset.cutHistoryDelegated){
+  document.documentElement.dataset.cutHistoryDelegated = "true";
+  document.addEventListener("click", function(event){
+    const button = event.target && event.target.closest
+      ? event.target.closest("#openCutHistoryBtn")
+      : null;
+    if(!button) return;
+    event.preventDefault();
+    event.stopPropagation();
+    openCutHistory().catch(error=>{
+      console.error("컷 히스토리 창 열기 실패:", error);
+      alert("컷 히스토리 창을 열지 못했습니다: " + (error.message || String(error)));
+    });
+  }, true);
 }
 
 
