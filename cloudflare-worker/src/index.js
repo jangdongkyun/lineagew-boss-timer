@@ -35,11 +35,14 @@ export default {
     if (request.method !== "POST" || url.pathname !== "/schedule-cut") {
       return json({ error: "Not found" }, 404);
     }
+    let failureStage = "firebase_token_verification";
     try {
       const uid = await verifyFirebaseUser(request, env);
+      failureStage = "request_body";
       const body = await request.json();
       const serverId = Number(body.serverId);
       const bossId = String(body.bossId || "");
+      failureStage = "firestore_read";
       const [profile, boss, cuts] = await Promise.all([
         getDocument(env, "profiles", uid),
         getDocument(env, "bosses", bossId),
@@ -60,6 +63,7 @@ export default {
       if (!nextAt) return json({ ok: true, scheduled: 0, reason: "No valid respawn interval" });
       const now = Date.now();
       let scheduled = 0;
+      failureStage = "cloudflare_queue_send";
       for (const alert of ALERTS) {
         const deliverAt = nextAt - alert.offsetMs;
         if (deliverAt <= now) continue;
@@ -84,8 +88,15 @@ export default {
         next_spawn_at: new Date(nextAt).toISOString()
       });
     } catch (error) {
-      console.error("BOTAM_QUEUE_SCHEDULE_FAILED", error?.stack || String(error));
-      return json({ error: String(error?.message || error) }, 500);
+      console.error("BOTAM_QUEUE_SCHEDULE_FAILED", JSON.stringify({
+        stage: failureStage,
+        message: String(error?.message || error),
+        stack: error?.stack || null
+      }));
+      return json({
+        error: String(error?.message || error),
+        stage: failureStage
+      }, 500);
     }
   },
 
