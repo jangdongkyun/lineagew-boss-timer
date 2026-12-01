@@ -33,7 +33,7 @@ export default {
       if (!boss || boss.is_active === false) return json({ error: "Boss not found or inactive" }, 404);
       const latest = cuts
         .filter(c => String(c.boss_id) === bossId && Number(c.server_id) === serverId && !c.pending_delete_at)
-        .sort((a, b) => new Date(b.cut_at) - new Date(a.cut_at))[0];
+        .sort((a, b) => new Date(b.updated_at || b.cut_at) - new Date(a.updated_at || a.cut_at))[0];
       if (!latest) return json({ ok: true, scheduled: 0, reason: "No active cut to schedule" });
       const cutRecordId = latest.id;
       const cutAt = new Date(latest.cut_at).getTime();
@@ -243,7 +243,7 @@ async function processScheduledAlert(env, payload) {
   const latest = cuts
     .filter(c => String(c.boss_id) === String(payload.bossId)
       && Number(c.server_id) === Number(payload.serverId) && !c.pending_delete_at)
-    .sort((a, b) => new Date(b.cut_at) - new Date(a.cut_at))[0];
+    .sort((a, b) => new Date(b.updated_at || b.cut_at) - new Date(a.updated_at || a.cut_at))[0];
   if (!latest || latest.id !== payload.cutRecordId
       || new Date(latest.cut_at).getTime() !== new Date(payload.cutAt).getTime()) {
     console.log("BOTAM_STALE_ALERT_SKIPPED", JSON.stringify(payload));
