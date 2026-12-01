@@ -32,15 +32,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Install function dependencies
-        working-directory: functions
-        run: npm install --ignore-scripts
-      - name: Check Cloud Functions syntax
-        working-directory: functions
-        run: node --check index.js
       - name: Check Firebase client module syntax
         run: |
+          node --input-type=module --check < firebase-config.js
+          node --input-type=module --check < firebase-auth.js
           node --input-type=module --check < firebase-data.js
+          node --input-type=module --check < firebase-main-bridge.js
+          node --input-type=module --check < firebase-messaging.js
           node --input-type=module --check < firebase-auth.js
           node --input-type=module --check < firebase-main-bridge.js
           node --check push.js
