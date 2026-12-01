@@ -50,7 +50,7 @@ export async function getCuts(serverId, maxRows = 150) {
   const q = query(
     collection(getDb(), "cut_records"),
     where("server_id", "==", Number(serverId)),
-    orderBy("cut_at", "desc"),
+    orderBy("updated_at", "desc"),
     limit(safeLimit)
   );
   const snap = await getDocs(q);
