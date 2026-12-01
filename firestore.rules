@@ -1,0 +1,243 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+    function profileExists() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/profiles/$(request.auth.uid));
+    }
+    function activeMember() {
+      return profileExists()
+        && get(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.account_status == 'active';
+    }
+    function admin() {
+      return activeMember()
+        && get(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.role == 'admin';
+    }
+    function activeMemberOnServer(serverId) {
+      return activeMember()
+        && get(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.last_server_id == serverId;
+    }
+
+    match /profiles/{userId} {
+      // A member may read only their own full profile. Other members are exposed
+      // through getPublicMembers, which returns a strict public-field allowlist.
+      allow read: if signedIn() && (userId == request.auth.uid || admin());
+      allow create: if signedIn() && userId == request.auth.uid
+        && request.resource.data.keys().hasOnly([
+          'id', 'email', 'nickname', 'role', 'account_status',
+          'last_server_id', 'created_at', 'updated_at'
+        ])
+        && request.resource.data.id == request.auth.uid
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.nickname is string
+        && request.resource.data.nickname.size() >= 1
+        && request.resource.data.nickname.size() <= 24
+        && request.resource.data.role == 'member'
+        && request.resource.data.account_status == 'pending'
+        && request.resource.data.last_server_id == 1
+        && request.resource.data.created_at is string
+        && request.resource.data.updated_at is string;
+      allow delete: if false;
+      allow update: if (activeMember() && userId == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nickname', 'character_class', 'last_server_id', 'updated_at'])
+        && (!('nickname' in request.resource.data) || (request.resource.data.nickname is string && request.resource.data.nickname.size() >= 1 && request.resource.data.nickname.size() <= 24))
+        && (!('last_server_id' in request.resource.data) || request.resource.data.last_server_id in [1, 2, 3])
+        && (!('character_class' in request.resource.data) || request.resource.data.character_class == null || (request.resource.data.character_class is string && request.resource.data.character_class.size() <= 40))
+        && (!('updated_at' in request.resource.data) || request.resource.data.updated_at is string))
+        || (admin() && userId != request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['account_status', 'updated_at'])
+          && request.resource.data.account_status in ['active', 'banned', 'withdrawn']
+          && request.resource.data.updated_at is string);
+    }
+
+    match /bosses/{bossId} {
+      allow read: if activeMember();
+      allow write: if admin();
+    }
+
+    match /cut_records/{recordId} {
+      allow read: if activeMember();
+      // 모든 승인 혈맹원은 현재 선택한 서버의 컷을 함께 등록·수정·리셋·취소할 수 있습니다.
+      // server_id는 본인 프로필의 last_server_id와 일치해야 서버 간 조작을 차단합니다.
+      allow create: if activeMemberOnServer(request.resource.data.server_id)
+        && request.resource.data.keys().hasOnly([
+          'boss_id', 'server_id', 'cut_at', 'created_by', 'created_by_nickname',
+          'updated_at', 'updated_by', 'pending_delete_at'
+        ])
+        && request.resource.data.keys().hasAll([
+          'boss_id', 'server_id', 'cut_at', 'created_by', 'updated_at',
+          'updated_by', 'pending_delete_at'
+        ])
+        && request.resource.data.server_id in [1, 2, 3]
+        && request.resource.data.created_by == request.auth.uid
+        && request.resource.data.updated_by == request.auth.uid
+        && request.resource.data.boss_id is string
+        && request.resource.data.cut_at is string
+        && request.resource.data.updated_at is string
+        && request.resource.data.pending_delete_at == null
+        && (!('created_by_nickname' in request.resource.data)
+          || (request.resource.data.created_by_nickname is string
+            && request.resource.data.created_by_nickname.size() <= 24));
+      allow update: if activeMemberOnServer(resource.data.server_id)
+        && resource.data.server_id == request.resource.data.server_id
+        && request.resource.data.server_id in [1, 2, 3]
+        && request.resource.data.boss_id == resource.data.boss_id
+        && request.resource.data.created_by == resource.data.created_by
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'cut_at', 'updated_at', 'updated_by', 'pending_delete_at'
+        ])
+        && request.resource.data.updated_at is string
+        && request.resource.data.updated_by == request.auth.uid
+        && request.resource.data.cut_at is string
+        && (request.resource.data.pending_delete_at == null
+          || request.resource.data.pending_delete_at is string);
+      // 리셋/취소는 작성자 본인에게만 묶지 않고, 현재 서버의 승인 혈맹원 모두 허용합니다.
+      allow delete: if activeMemberOnServer(resource.data.server_id)
+        && resource.data.server_id in [1, 2, 3];
+    }
+
+    match /cut_record_history/{historyId} {
+      allow read: if activeMember();
+      allow create: if activeMember()
+        && request.resource.data.keys().hasOnly([
+          'server_id', 'action', 'record_id', 'old_data', 'new_data',
+          'changed_by', 'changed_at', 'created_at'
+        ])
+        && request.resource.data.keys().hasAll([
+          'server_id', 'action', 'record_id', 'changed_by', 'changed_at', 'created_at'
+        ])
+        && request.resource.data.server_id in [1, 2, 3]
+        && request.resource.data.server_id == get(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.last_server_id
+        && request.resource.data.action in ['INSERT', 'UPDATE', 'DELETE']
+        && request.resource.data.record_id is string
+        && request.resource.data.changed_by == request.auth.uid
+        && request.resource.data.changed_at is string
+        && request.resource.data.created_at is string;
+      allow update, delete: if false;
+    }
+
+    match /monthly_participation_summary/{summaryId} {
+      allow read: if activeMember();
+      allow write: if false;
+    }
+
+    match /member_activity_log/{logId} {
+      allow read: if admin();
+      allow write: if false;
+    }
+
+    match /member_access/{requestId} {
+      allow read: if admin();
+      // New members may submit only their own pending application. Profile and
+      // application are committed together, and the profile can never be self-approved.
+      allow create: if signedIn() && requestId == request.auth.uid
+        && request.resource.data.keys().hasOnly([
+          'user_id', 'email', 'nickname', 'status', 'requested_at', 'created_at'
+        ])
+        && request.resource.data.user_id == request.auth.uid
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.nickname is string
+        && request.resource.data.nickname.size() >= 1
+        && request.resource.data.nickname.size() <= 24
+        && request.resource.data.status == 'pending'
+        && request.resource.data.requested_at is string
+        && request.resource.data.created_at is string
+        && getAfter(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.account_status == 'pending'
+        && getAfter(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.nickname == request.resource.data.nickname;
+      allow update: if admin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'reviewed_at', 'reviewed_by'])
+        && request.resource.data.status in ['approved', 'rejected']
+        && request.resource.data.reviewed_at is string
+        && request.resource.data.reviewed_by == request.auth.uid;
+      allow delete: if false;
+    }
+
+    match /account_recovery_requests/{requestId} {
+      allow read: if admin();
+      allow write: if false;
+    }
+
+    match /user_alert_settings/{userId} {
+      allow read: if activeMember() && (userId == request.auth.uid || admin());
+      allow create, update: if activeMember() && userId == request.auth.uid
+        && request.resource.data.user_id == request.auth.uid
+        && request.resource.data.keys().hasOnly([
+          'user_id', 'voice_enabled', 'voice_alert_5m', 'voice_alert_3m',
+          'voice_alert_1m', 'voice_alert_30s', 'voice_alert_10s', 'voice_alert_spawn',
+          'push_enabled', 'push_alert_5m', 'push_alert_3m', 'push_alert_1m',
+          'push_alert_30s', 'push_alert_10s', 'push_alert_spawn',
+          'boss_settings', 'push_boss_settings',
+          'voice_quiet_hours_enabled', 'voice_quiet_hours_start', 'voice_quiet_hours_end',
+          'push_quiet_hours_enabled', 'push_quiet_hours_start', 'push_quiet_hours_end',
+          'timezone', 'voice_name', 'updated_at'
+        ])
+        && (!('voice_enabled' in request.resource.data) || request.resource.data.voice_enabled is bool)
+        && (!('push_enabled' in request.resource.data) || request.resource.data.push_enabled is bool)
+        && (!('voice_quiet_hours_enabled' in request.resource.data) || request.resource.data.voice_quiet_hours_enabled is bool)
+        && (!('push_quiet_hours_enabled' in request.resource.data) || request.resource.data.push_quiet_hours_enabled is bool)
+        && (!('boss_settings' in request.resource.data) || request.resource.data.boss_settings is map)
+        && (!('push_boss_settings' in request.resource.data) || request.resource.data.push_boss_settings is map)
+        && (!('timezone' in request.resource.data) || request.resource.data.timezone == 'Asia/Seoul')
+        && (!('voice_name' in request.resource.data) || (request.resource.data.voice_name is string && request.resource.data.voice_name.size() <= 80))
+        && (!('updated_at' in request.resource.data) || request.resource.data.updated_at is string)
+        && (!('voice_quiet_hours_start' in request.resource.data) || request.resource.data.voice_quiet_hours_start is string)
+        && (!('voice_quiet_hours_end' in request.resource.data) || request.resource.data.voice_quiet_hours_end is string)
+        && (!('push_quiet_hours_start' in request.resource.data) || request.resource.data.push_quiet_hours_start is string)
+        && (!('push_quiet_hours_end' in request.resource.data) || request.resource.data.push_quiet_hours_end is string)
+        && (!('voice_alert_5m' in request.resource.data) || request.resource.data.voice_alert_5m is bool)
+        && (!('voice_alert_3m' in request.resource.data) || request.resource.data.voice_alert_3m is bool)
+        && (!('voice_alert_1m' in request.resource.data) || request.resource.data.voice_alert_1m is bool)
+        && (!('voice_alert_30s' in request.resource.data) || request.resource.data.voice_alert_30s is bool)
+        && (!('voice_alert_10s' in request.resource.data) || request.resource.data.voice_alert_10s is bool)
+        && (!('voice_alert_spawn' in request.resource.data) || request.resource.data.voice_alert_spawn is bool)
+        && (!('push_alert_5m' in request.resource.data) || request.resource.data.push_alert_5m is bool)
+        && (!('push_alert_3m' in request.resource.data) || request.resource.data.push_alert_3m is bool)
+        && (!('push_alert_1m' in request.resource.data) || request.resource.data.push_alert_1m is bool)
+        && (!('push_alert_30s' in request.resource.data) || request.resource.data.push_alert_30s is bool)
+        && (!('push_alert_10s' in request.resource.data) || request.resource.data.push_alert_10s is bool)
+        && (!('push_alert_spawn' in request.resource.data) || request.resource.data.push_alert_spawn is bool);
+      allow delete: if false;
+    }
+
+    match /presence/{userId} {
+      allow read: if activeMember();
+      allow create, update: if activeMember() && userId == request.auth.uid
+        && request.resource.data.keys().hasOnly(['user_id', 'nickname', 'server_id', 'last_seen'])
+        && request.resource.data.user_id == request.auth.uid
+        && request.resource.data.nickname is string
+        && request.resource.data.nickname.size() <= 24
+        && request.resource.data.server_id in [1, 2, 3]
+        && request.resource.data.last_seen is string;
+      allow delete: if false;
+    }
+
+    match /fixed_boss_schedule/{scheduleId} {
+      allow read: if activeMember();
+      allow write: if admin();
+    }
+
+    match /weekly_loot_schedule/{scheduleId} {
+      allow read: if activeMember();
+      allow write: if admin();
+    }
+
+    match /fcm_tokens/{deviceId} {
+      allow read: if activeMember() && resource.data.user_id == request.auth.uid;
+      allow create, update: if activeMember()
+        && request.resource.data.user_id == request.auth.uid
+        && request.resource.data.keys().hasOnly(['user_id', 'token', 'platform', 'enabled', 'updated_at'])
+        && request.resource.data.token is string && request.resource.data.token.size() >= 20
+        && request.resource.data.platform == 'web-pwa' && request.resource.data.enabled == true
+        && request.resource.data.updated_at is string;
+      allow delete: if activeMember() && resource.data.user_id == request.auth.uid;
+    }
+
+    // Chat bridge data and all unspecified collections remain server-only until individually reviewed.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

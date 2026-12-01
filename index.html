@@ -14,7 +14,7 @@
 <link rel="icon" href="./assets/pwa-icon-512.png" type="image/png" sizes="512x512">
 <link rel="apple-touch-icon" href="./assets/pwa-icon-512.png">
 <title>해적 렌팀 스케쥴러</title>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script type="module" src="./firebase-config.js"></script>
 
   <style>
 :root{
@@ -1313,154 +1313,11 @@ body {
   로그인 화면으로 돌아가기
 </button>
    
-<button class="ghost" id="forgotPasswordBtn" type="button">
-  비밀번호를 잊으셨나요?
-</button>
-
-
-<button class="ghost" id="forgotAccountBtn" type="button">
-  아이디를 잊으셨나요?
-</button>
-
-<button class="ghost" id="recoveryOpenBtn" type="button">
-  관리자 승인 후 인증번호 입력
-</button>
-  
-  <div id="message"></div>
+<div id="message"></div>
   <div class="muted">이미 가입한 계정은 로그인, 처음 이용하는 경우 회원가입을 선택하세요.</div>
 </div>
 
 
-<div id="forgotAccountBox" class="panel authbox" style="display:none">
-  <h2>아이디 찾기</h2>
-
-  <div class="muted">
-    가입 당시 닉네임과 변경할 새 이메일 주소를 입력해 주세요.
-    관리자 확인 후 기존 계정의 이메일을 변경합니다.
-  </div>
-
-  <div class="field">
-    <label>가입 당시 닉네임</label>
-    <input
-      id="forgotAccountNickname"
-      type="text"
-      placeholder="가입할 때 사용한 닉네임"
-      autocomplete="off"
-    >
-  </div>
-
-  <div class="field">
-    <label>변경할 새 이메일 주소</label>
-    <input
-      id="forgotAccountNewEmail"
-      type="email"
-      placeholder="새 이메일 주소"
-      autocomplete="email"
-    >
-  </div>
-
-  <button class="primary" id="forgotAccountSubmitBtn" type="button">
-    아이디 찾기 요청
-  </button>
-
-  <button class="ghost" id="forgotAccountCancelBtn" type="button">
-    로그인 화면으로 돌아가기
-  </button>
-
-  <div id="forgotAccountMessage"></div>
-</div>
-
-
-<div id="forgotPasswordBox" class="panel authbox" style="display:none">
-  <h2>비밀번호 찾기</h2>
-
-  <div class="muted">
-    가입할 때 사용한 이메일 주소를 입력해 주세요.
-    관리자 확인 및 승인 후 새 비밀번호를 설정할 수 있습니다.
-  </div>
-
-  <div class="field">
-    <label>가입 당시 이메일 주소</label>
-    <input
-      id="forgotPasswordEmail"
-      type="email"
-      placeholder="가입할 때 사용한 이메일"
-      autocomplete="email"
-    >
-  </div>
-
-  <button class="primary" id="forgotPasswordSubmitBtn" type="button">
-    비밀번호 찾기 요청
-  </button>
-
-  <button class="ghost" id="forgotPasswordCancelBtn" type="button">
-    로그인 화면으로 돌아가기
-  </button>
-
-  <div id="forgotPasswordMessage"></div>
-</div>
-
-
-
-<div id="recoveryCompleteBox" class="panel authbox" style="display:none">
-  <h2>계정 복구</h2>
-
-  <div class="field">
-    <label>관리자에게 받은 일회용 복구 토큰</label>
-    <input
-      id="recoveryToken"
-      type="text"
-      placeholder="복구 토큰 입력"
-      autocomplete="off"
-    >
-  </div>
-
-
-  <div class="field">
-    <label>복구 유형 선택</label>
-    <select id="recoveryType">
-      <option value="">복구 유형을 선택해 주세요</option>
-      <option value="email_recovery">아이디(이메일) 변경</option>
-      <option value="password_reset">비밀번호 변경</option>
-    </select>
-  </div>
-
-
-  
-  <div class="field" id="recoveryEmailField" style="display:none">
-    <label>변경할 새 이메일 주소</label>
-    <input
-      id="recoveryNewEmail"
-      type="email"
-      placeholder="새 이메일 주소"
-      autocomplete="email"
-    >
-  </div>
-
-  <div class="field" id="recoveryPasswordField" style="display:none">
-    <label>새 비밀번호</label>
-    <input
-      id="recoveryNewPassword"
-      type="password"
-      placeholder="새 비밀번호 8자 이상"
-      autocomplete="new-password"
-    >
-  </div>
-
-  <button class="primary" id="recoveryCompleteBtn" type="button">
-    계정 복구 완료
-  </button>
-
-  <button class="ghost" id="recoveryCancelBtn" type="button">
-    로그인 화면으로 돌아가기
-  </button>
-
-  <div id="recoveryMessage"></div>
-</div>
-
-  
-
-  
 <div id="app">
 
     <div class="panel">
@@ -1475,8 +1332,8 @@ body {
       <button class="ghost" id="personalAlertBtn" type="button">🔔 개인설정</button>
       <button class="ghost" id="nickToggle" type="button">닉네임 설정</button>
       <button class="ghost" id="clanMembersBtn" type="button">혈맹원 조회</button>
-      <button class="alert-master-btn is-off" id="pushMasterBtn" type="button" aria-pressed="false">푸시 OFF</button>
       <button class="alert-master-btn is-on" id="voiceMasterBtn" type="button" aria-pressed="true">음성 ON</button>
+      <button class="alert-master-btn is-off" id="pushMasterBtn" type="button" aria-pressed="false">푸시 OFF</button>
       <button class="danger" id="logoutBtn" type="button">로그아웃</button>
     </div>
 
@@ -1855,7 +1712,6 @@ body {
   <p style="color:#e8c879;font-weight:bold">필드보스 푸시 알림 시점</p>
   <label><input type="checkbox" id="adminPush3m"> 3분 전</label><br>
   <label><input type="checkbox" id="adminPush1m"> 1분 전</label><br>
-  <label><input type="checkbox" id="adminPush30s"> 30초 전</label><br>
   <label><input type="checkbox" id="adminPush10s"> 10초 전</label><br>
   <label><input type="checkbox" id="adminPushSpawn"> 보스 출현</label>
 
@@ -1889,10 +1745,6 @@ body {
   <button class="primary" id="saveAdminPushSettingsBtn" type="button">
     관리자 푸시 설정 저장
   </button>
-  <button class="ghost" id="adminPushTestBtn" type="button" style="width:100%;margin-top:9px">
-    푸시 테스트 발송 (내 기기만)
-  </button>
-
   <div id="adminPushMessage" class="muted"></div>
 </div>
     
@@ -2023,12 +1875,7 @@ body {
     <div id="adminMemberList">회원 정보를 불러오는 중...</div>
 
 
-    <div id="adminRecoveryList" style="margin-top:20px">
-  계정 복구 요청을 불러오는 중...
-</div>
-
-    
-  </div>
+    </div>
 
   </div><!-- /adminTools -->
 </div>
@@ -2181,11 +2028,11 @@ body {
 </div>
 
 <script>
-/* 기존 Supabase 프로젝트 설정 */
-const SUPABASE_URL = "https://jswekbrsjkylrwhgvvre.supabase.co";
-const SUPABASE_KEY = "sb_publishable_s4gO0UlJvICe6eQSzFA9MQ_RWxo02po";
+// Firebase API를 미리 준비합니다. 실제 화면 전환은 각 기능의 Firebase 대응이 끝난 뒤 적용합니다.
+const firebaseApiReady = import("./firebase-main-bridge.js")
+  .then(() => window.botamFirebaseAPI)
+  .catch(error => { console.error("Firebase 연결 모듈 초기화 실패:", error); throw error; });
 
-const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
 let user = null;
 let profile = null;
@@ -2197,7 +2044,7 @@ let currentRespawnMultiplier = 1;
 let selectedRespawnBossIds = new Set();
 let presenceRows = [];
 let members = [];
-let adminPendingState = {memberRows:[], recoveryRows:[]};
+let adminPendingState = {memberRows:[]};
 let offlineExpanded = false;
 let onlineExpanded = false;
 let soundOn = false;
@@ -2210,6 +2057,32 @@ function loadVoiceMasterState(){
   voiceMasterOn = saved === null ? true : saved === "true";
   applyVoiceMasterState();
 }
+function stopAllBossVoice(){
+  const batch=window.__bossSpeechBatch;
+  if(batch?.timer) clearTimeout(batch.timer);
+  if(batch){batch.timer=null;batch.priority=-1;batch.texts=[];}
+  if("speechSynthesis" in window){try{window.speechSynthesis.cancel();}catch(e){}}
+}
+window.addEventListener("storage",event=>{
+  if(!user?.id || event.key!=="boss_voice_master_"+user.id) return;
+  voiceMasterOn=event.newValue==="true";
+  applyVoiceMasterState();
+  if(!voiceMasterOn) stopAllBossVoice();
+});
+function updatePersonalAlertTestButtons(){
+  const voiceAllowed=!!(voiceMasterOn&&soundOn);
+  const pushAllowed=!!pushMasterOn;
+  document.querySelectorAll('[data-personal-voice-test]').forEach(btn=>{
+    btn.disabled=!voiceAllowed;
+    btn.title=voiceAllowed?'음성 테스트':'메인페이지 음성 ON 상태에서 테스트할 수 있습니다.';
+    btn.style.opacity=voiceAllowed?'1':'0.45';
+  });
+  document.querySelectorAll('[data-personal-push-test]').forEach(btn=>{
+    btn.disabled=!pushAllowed;
+    btn.title=pushAllowed?'푸시 테스트':'메인페이지 푸시 ON 상태에서 테스트할 수 있습니다.';
+    btn.style.opacity=pushAllowed?'1':'0.45';
+  });
+}
 function applyVoiceMasterState(){
   soundOn = !!(voiceMasterOn && myAlertSettings?.voice_enabled);
   const btn = $("voiceMasterBtn");
@@ -2218,62 +2091,14 @@ function applyVoiceMasterState(){
   btn.classList.toggle("is-on",voiceMasterOn);
   btn.classList.toggle("is-off",!voiceMasterOn);
   btn.setAttribute("aria-pressed",String(voiceMasterOn));
+  updatePersonalAlertTestButtons();
 }
 function toggleVoiceMaster(){
   if(!user) return;
   voiceMasterOn = !voiceMasterOn;
   try{ localStorage.setItem("boss_voice_master_" + user.id,String(voiceMasterOn)); }catch(e){}
   applyVoiceMasterState();
-  if(!voiceMasterOn && "speechSynthesis" in window){
-    try{ window.speechSynthesis.cancel(); }catch(e){}
-  }
-}
-
-function applyPushMasterState(){
-  const btn=$("pushMasterBtn");
-  if(!btn) return;
-  const enabled=!!myAlertSettings?.push_enabled;
-  btn.textContent=enabled ? "푸시 ON" : "푸시 OFF";
-  btn.classList.toggle("is-on",enabled);
-  btn.classList.toggle("is-off",!enabled);
-  btn.setAttribute("aria-pressed",String(enabled));
-  // 기기 등록 상태까지 함께 반영합니다.
-  if(typeof window.bossPushRefresh === "function"){
-    window.bossPushRefresh();
-  }
-}
-
-async function togglePushMaster(){
-  if(!user) return;
-  if(!myAlertSettings) await loadMyAlertSettings();
-  if(!myAlertSettings){
-    alert("푸시 설정을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.");
-    return;
-  }
-  const nextEnabled=!myAlertSettings.push_enabled;
-  const btn=$("pushMasterBtn");
-  if(btn) btn.disabled=true;
-  try{
-    // 하나의 푸시 버튼에서 이 기기 등록/해제와 계정 푸시 설정을 함께 처리합니다.
-    if(typeof window.bossPushToggleDevice === "function"){
-      const deviceResult = await window.bossPushToggleDevice(nextEnabled);
-      if(deviceResult === false) throw new Error("이 기기의 푸시 등록 상태를 변경하지 못했습니다.");
-    }
-    const updated={...myAlertSettings,user_id:user.id,push_enabled:nextEnabled,updated_at:new Date().toISOString()};
-    const {data,error}=await db.from("user_alert_settings")
-      .upsert(updated,{onConflict:"user_id"}).select().single();
-    if(error) throw error;
-    myAlertSettings=data;
-    applyPushMasterState();
-    alert(nextEnabled
-      ? "푸시 알림 설정을 켰습니다. 이 기기가 푸시 등록되어 있어야 알림을 받을 수 있습니다."
-      : "푸시 알림 설정을 껐습니다.");
-  }catch(error){
-    console.error("푸시 ON/OFF 변경 실패:",error);
-    alert("푸시 설정 변경 실패: "+(error.message||"오류"));
-  }finally{
-    if(btn) btn.disabled=false;
-  }
+  if(!voiceMasterOn) stopAllBossVoice();
 }
 
 // KOBOT 음성 비서 상태
@@ -2323,6 +2148,26 @@ let historyLoadToken = 0;
 let editingBossId = null;
 let realtimeChannels = [];
 let alerted = new Set();
+
+function voiceAlertStorageKey(){
+  return user?.id ? "botam_voice_alerted_v1_"+user.id : "";
+}
+function loadPersistedVoiceAlerts(){
+  const key=voiceAlertStorageKey();
+  if(!key)return;
+  try{
+    const saved=JSON.parse(localStorage.getItem(key)||"[]");
+    if(Array.isArray(saved)) saved.slice(-500).forEach(item=>{if(typeof item==="string")alerted.add(item);});
+  }catch(error){console.warn("음성 알림 중복 방지 기록을 불러오지 못했습니다.",error);}
+}
+function hasVoiceAlerted(key){return alerted.has(key);}
+function markVoiceAlerted(key){
+  alerted.add(key);
+  const storageKey=voiceAlertStorageKey();
+  if(!storageKey)return;
+  try{localStorage.setItem(storageKey,JSON.stringify([...alerted].slice(-500)));}
+  catch(error){console.warn("음성 알림 중복 방지 기록을 저장하지 못했습니다.",error);}
+}
 let lastPresenceUpdate = 0;
 
 const $ = id => document.getElementById(id);
@@ -2412,19 +2257,18 @@ document.addEventListener("keydown",event=>{
   }
 })();
 
-// Supabase에서 알림 설정 불러오기
+// Firebase에서 개인 알림 설정 불러오기
 
 async function loadMyAlertSettings() {
   if (!user) return;
 
-  const { data, error } = await db
-    .from("user_alert_settings")
-    .select("*")
-    .eq("user_id", user.id)
-    .maybeSingle();
-
-  if (error) {
-    console.error("개인 알림 설정 불러오기 실패:", error);
+  const api=window.botamFirebaseAPI;
+  let data=null;
+  try{
+    if(!api?.getAlertSettings) throw new Error("Firebase 알림 설정 기능이 아직 준비되지 않았습니다.");
+    data=await api.getAlertSettings(user.id);
+  }catch(error){
+    console.error("개인 알림 설정 불러오기 실패:",error);
     // 조회 오류가 있어도 설정창 진입을 막거나 확인 팝업을 띄우지 않습니다.
     // 기본값을 화면에 표시하고 저장 시 서버에 다시 반영합니다.
     myAlertSettings = {
@@ -2486,11 +2330,14 @@ async function loadMyAlertSettings() {
       voice_name: ""
     };
 
-    const { data: savedData, error: saveError } = await db
-      .from("user_alert_settings")
-      .upsert(defaultSettings, { onConflict: "user_id" })
-      .select()
-      .single();
+    let savedData=null;
+    let saveError=null;
+    try{
+      const api=window.botamFirebaseAPI;
+      if(!api?.saveMyAlertSettings) throw new Error("Firebase 알림 설정 저장 기능이 아직 준비되지 않았습니다.");
+      await api.saveMyAlertSettings(user.id,defaultSettings);
+      savedData=defaultSettings;
+    }catch(error){ saveError=error; }
 
     if (saveError) {
       console.error("개인 알림 기본 설정 저장 실패:", saveError);
@@ -2499,20 +2346,20 @@ async function loadMyAlertSettings() {
       myAlertSettings = defaultSettings;
       window.personalAlertLoadWarning = "개인 알림 기본 설정을 서버에 처음 저장하지 못했습니다. 화면에서 설정한 뒤 ‘개인설정 저장’을 눌러 다시 시도해 주세요.";
       applyVoiceMasterState();
-      applyPushMasterState();
+
       return;
     }
 
     myAlertSettings = savedData;
     applyVoiceMasterState();
-    applyPushMasterState();
+
     return;
   }
 
   // 기존 설정이 있으면 그대로 사용
   myAlertSettings = data;
   applyVoiceMasterState();
-  applyPushMasterState();
+
 }
 // =========================================
 // 관리자 주간 룻권 푸시: 요일별 전체/개별 선택
@@ -2588,7 +2435,6 @@ async function loadAdminPushSettings(){
     "adminPushEnabled",
     "adminPush3m",
     "adminPush1m",
-    "adminPush30s",
     "adminPush10s",
     "adminPushSpawn",
     "adminPushBossOptions",
@@ -2604,23 +2450,20 @@ async function loadAdminPushSettings(){
     return;
   }
 
-  const {data,error} = await db
-    .from("user_alert_settings")
-    .select("*")
-    .eq("user_id",user.id)
-    .maybeSingle();
-
-  if(error){
+  let data=null;
+  try{
+    const api=window.botamFirebaseAPI;
+    if(!api?.getAlertSettings) throw new Error("Firebase 알림 설정 기능이 준비되지 않았습니다.");
+    data=await api.getAlertSettings(user.id);
+  }catch(error){
     console.error("관리자 푸시 설정 불러오기 실패:",error);
     return;
   }
-
   if(!data) return;
 
   $("adminPushEnabled").checked = !!data.push_enabled;
   $("adminPush3m").checked = !!data.push_alert_3m;
   $("adminPush1m").checked = !!data.push_alert_1m;
-  $("adminPush30s").checked = !!data.push_alert_30s;
   $("adminPush10s").checked = !!data.push_alert_10s;
   $("adminPushSpawn").checked = !!data.push_alert_spawn;
 
@@ -2766,9 +2609,10 @@ async function saveAdminVoiceSettings(){
       boss_settings:{...(myAlertSettings?.boss_settings||{})},updated_at:new Date().toISOString()};
     updated.boss_settings.__admin_field_voice_enabled=$("adminFieldVoiceEnabled").checked;
     updated.boss_settings.__admin_weekly_voice_enabled=$("adminWeeklyVoiceEnabled").checked;
-    const {data,error}=await db.from("user_alert_settings").upsert(updated,{onConflict:"user_id"}).select().single();
-    if(error) throw error;
-    myAlertSettings=data;$("adminVoiceMessage").textContent="관리자 음성 알림 설정을 저장했습니다.";
+    const api=window.botamFirebaseAPI;
+    if(!api?.saveMyAlertSettings) throw new Error("Firebase 알림 저장 기능이 준비되지 않았습니다.");
+    await api.saveMyAlertSettings(user.id,updated);
+    myAlertSettings=updated;$("adminVoiceMessage").textContent="관리자 음성 알림 설정을 저장했습니다.";
   }catch(e){console.error("관리자 음성 설정 저장 실패:",e);$("adminVoiceMessage").textContent="저장 실패: "+e.message;}
   finally{btn.disabled=false;}
 }
@@ -2803,7 +2647,7 @@ async function saveAdminPushSettings(){
     push_enabled: $("adminPushEnabled").checked,
     push_alert_3m: $("adminPush3m").checked,
     push_alert_1m: $("adminPush1m").checked,
-    push_alert_30s: $("adminPush30s").checked,
+    push_alert_30s: false,
     push_alert_10s: $("adminPush10s").checked,
     push_alert_spawn: $("adminPushSpawn").checked,
     push_boss_settings: pushBossSettings,
@@ -2811,18 +2655,10 @@ async function saveAdminPushSettings(){
   };
 
   try{
-    const {data,error} = await db
-      .from("user_alert_settings")
-      .upsert(updated,{onConflict:"user_id"})
-      .select()
-      .single();
-
-    if(error) throw error;
-
-    myAlertSettings = {
-      ...myAlertSettings,
-      ...data
-    };
+    const api=window.botamFirebaseAPI;
+    if(!api?.saveMyAlertSettings) throw new Error("Firebase 알림 저장 기능이 준비되지 않았습니다.");
+    await api.saveMyAlertSettings(user.id,updated);
+    myAlertSettings = { ...myAlertSettings, ...updated };
 
     $("adminPushMessage").textContent =
       "푸시 설정값을 저장했습니다. 주간 룻권 푸시는 서버에서 설정된 시각에 발송됩니다. 기기 알림 권한과 푸시 등록 상태를 확인해 주세요.";
@@ -2838,41 +2674,6 @@ async function saveAdminPushSettings(){
 
 
 
-
-// 관리자 본인의 등록 기기로만 테스트 푸시 발송
-async function sendAdminPushTest(){
-  if(!isAdmin() || !user){
-    alert("관리자만 테스트 푸시를 발송할 수 있습니다.");
-    return;
-  }
-
-  const btn=$("adminPushTestBtn");
-  const message=$("adminPushMessage");
-  if(!btn || btn.disabled) return;
-
-  btn.disabled=true;
-  btn.textContent="테스트 푸시 발송 중...";
-  message.textContent="관리자 본인의 푸시 등록 기기로 테스트 알림을 보내고 있습니다.";
-
-  try{
-    const {data,error}=await db.functions.invoke("boss-push",{
-      body:{action:"test"}
-    });
-    if(error) throw error;
-    if(data?.error) throw new Error(data.error);
-
-    message.textContent=data?.sent>0
-      ? "테스트 푸시를 관리자 본인의 등록 기기 "+data.sent+"대에 발송했습니다. 실제 수신 여부를 확인해 주세요."
-      : "발송할 관리자 기기가 없습니다. 먼저 ‘이 기기 푸시 등록하기’를 완료해 주세요.";
-  }catch(e){
-    console.error("관리자 테스트 푸시 실패:",e);
-    message.textContent="테스트 푸시 발송 실패: "+(e.message||e);
-  }finally{
-    btn.disabled=false;
-    btn.textContent="푸시 테스트 발송 (내 기기만)";
-  }
-}
-$("adminPushTestBtn")?.addEventListener("click",sendAdminPushTest);
 
 // 저장 버튼 연결
 
@@ -2947,7 +2748,7 @@ adminToolsExpanded = true;
 adminTools.classList.add("is-open");
 adminTools.scrollTop = 0;
 try{
-  await Promise.all([loadRecoveryRequests(),loadAdminPendingTasks()]);
+  await loadAdminPendingTasks();
 }catch(error){console.error("관리자 대기 업무 새로고침 실패:",error);}
 });
 // 닫기 버튼
@@ -2989,12 +2790,7 @@ document.querySelectorAll("[data-respawn-multiplier]").forEach(btn=>{
     buttons.forEach(b=>b.disabled=true);
 
     try{
-      const {data,error} = await db.rpc(
-        "admin_set_boss_respawn_multiplier",
-        {p_multiplier:multiplier}
-      );
-
-      if(error) throw error;
+      const data = await window.botamFirebaseAPI.adminSetBossRespawnMultiplier(multiplier);
 
       await loadBosses();
       renderAll();
@@ -3246,12 +3042,7 @@ function renderRespawnBulkManager(){
             multiplier
           }));
 
-          const {error} = await db.rpc(
-            "admin_set_selected_boss_multipliers",
-            {p_updates:updates}
-          );
-
-          if(error) throw error;
+          await window.botamFirebaseAPI.adminSetSelectedBossMultipliers(updates);
 
           await loadBosses();
           renderAll();
@@ -3282,14 +3073,7 @@ function renderRespawnBulkManager(){
         rowButtons.forEach(b=>b.disabled=true);
 
         try{
-          const {error} = await db.rpc(
-            "admin_set_selected_boss_multipliers",
-            {
-              p_updates:[{id,multiplier}]
-            }
-          );
-
-          if(error) throw error;
+          await window.botamFirebaseAPI.adminSetSelectedBossMultipliers([{id,multiplier}]);
 
           await loadBosses();
           renderAll();
@@ -3511,12 +3295,7 @@ async function saveSelectedBossMultipliers(updates, confirmText){
   btn.disabled = true;
 
   try{
-    const {data,error} = await db.rpc(
-      "admin_set_selected_boss_multipliers",
-      {p_updates:updates}
-    );
-
-    if(error) throw error;
+    const data = await window.botamFirebaseAPI.adminSetSelectedBossMultipliers(updates);
 
     await loadBosses();
     renderAll();
@@ -3661,12 +3440,7 @@ $("saveAllRespawnTimes").addEventListener("click",async()=>{
   btn.textContent = "저장 중...";
 
   try{
-    const {data,error} = await db.rpc(
-      "admin_save_boss_base_times",
-      {p_updates:updates}
-    );
-
-    if(error) throw error;
+    const data = await window.botamFirebaseAPI.adminSaveBossBaseTimes(updates);
 
     await loadBosses();
     renderAll();
@@ -3906,10 +3680,16 @@ function getBossNameVariants(boss){
     ? boss.aliases
     : String(boss?.aliases || "").split(/[,;\/、\n]+/);
 
-  return [boss?.name,...rawAliases]
+  const variants = [boss?.name,...rawAliases]
     .flatMap(value=>String(value || "").split(/[,;\/、\n]+/))
     .map(value=>String(value).trim())
     .filter(Boolean);
+
+  // 크로울링 음성 인식 별칭: 발음이 달라도 등록된 동일 보스로 연결합니다.
+  if(normalizeBossName(boss?.name) === "크로울링"){
+    variants.push("크롤링","쿠로울링","끄로울링","크로울림","꾸로울링");
+  }
+  return [...new Set(variants)];
 }
 
 function normalizeBossName(value){
@@ -4112,16 +3892,9 @@ function showSearchCutConfirmation(boss,recordId){
     yes.disabled=true;cancel.disabled=true;
     try{
       // 방금 등록한 본인·현재 서버의 해당 컷 기록만 취소합니다.
-      const {data,error}=await db.from("cut_records")
-        .delete()
-        .eq("id",recordId)
-        .eq("server_id",currentServerId)
-        .eq("created_by",user.id)
-        .select("id");
-      if(error) throw error;
-      if(!data || data.length===0){
-        throw new Error("취소할 컷 기록이 없거나 삭제 권한이 없습니다.");
-      }
+      const api=window.botamFirebaseAPI;
+      if(!api?.cancelOwnCut) throw new Error("Firebase 컷 취소 기능이 준비되지 않았습니다.");
+      await api.cancelOwnCut({recordId,serverId:currentServerId});
       await loadCuts();
       await loadMembers();
       renderAll();
@@ -4194,53 +3967,8 @@ $("bossSearchModal")?.addEventListener("click",event=>{
 });
 
 async function finalizeCutRegistration(boss){
-  // 일반 혈맹원은 컷 등록 권한만 사용합니다.
-  // 기존 기록의 삭제 대기 해제/정리는 관리자 권한이 필요한 작업일 수 있으므로
-  // 회원 컷 등록이 후속 UPDATE 권한 오류로 실패 처리되지 않도록 건너뜁니다.
-  if(!isAdmin()){
-    await loadCuts();
-    await loadMembers();
-    renderAll();
-    return;
-  }
-
-  // 새 컷 입력이 확정되면 해당 보스의 기존 삭제 대기를 취소
-  const {error:cancelError} = await db
-    .from("cut_records")
-    .update({pending_delete_at:null})
-    .eq("boss_id",boss.id)
-    .eq("server_id",currentServerId)
-    .not("pending_delete_at","is",null);
-  if(cancelError) throw cancelError;
-
-  await loadCuts();
-
-  // 삭제 대기가 아닌 기록 중 최근 3개만 유지
-  const activeBossCuts = cuts
-    .filter(c =>
-      String(c.boss_id)===String(boss.id) &&
-      Number(c.server_id)===Number(currentServerId) &&
-      !c.pending_delete_at
-    )
-    .sort((a,b)=>
-      new Date(b.updated_at || b.cut_at) -
-      new Date(a.updated_at || a.cut_at)
-    );
-
-  // 3개보다 오래된 기록은 10분 뒤 삭제 예약
-  const oldIds = activeBossCuts.slice(3).map(c=>c.id);
-  if(oldIds.length>0){
-    const deleteAt = new Date(Date.now()+10*60*1000).toISOString();
-    const {error:pendingError} = await db
-      .from("cut_records")
-      .update({pending_delete_at:deleteAt})
-      .in("id",oldIds)
-      .eq("server_id",currentServerId);
-    if(pendingError) throw pendingError;
-  }
-
-  await loadCuts();
-  await loadMembers();
+  // Firebase registerCut 함수가 서버별 최근 기록 정리와 삭제 대기 처리를 원자적으로 수행합니다.
+  await Promise.all([loadCuts(),loadMembers()]);
   renderAll();
 }
 
@@ -4248,27 +3976,14 @@ async function registerCut(boss,cutAt,options={}){
   if(!user) throw new Error("로그인이 필요합니다.");
   if(!profile) throw new Error("회원 정보를 불러오는 중입니다.");
 
-  const inputTime = new Date().toISOString();
-  const {data:inserted,error} = await db.from("cut_records").insert({
-    boss_id:boss.id,
-    server_id:currentServerId,
-    cut_at:cutAt,
-    created_by:user.id,
-    created_by_nickname:profile.nickname || "혈맹원",
-    updated_at:inputTime,
-    updated_by:user.id
-  }).select("id").single();
-
-  if(error) throw error;
+  const api=window.botamFirebaseAPI;
+  if(!api?.addCut) throw new Error("Firebase 컷 등록 기능이 아직 준비되지 않았습니다.");
+  const inserted=await api.addCut({bossId:boss.id,serverId:currentServerId,cutAt});
   if(!inserted?.id) throw new Error("등록된 컷 기록 번호를 확인하지 못했습니다.");
 
-  // 시간검색 팝업은 확인/취소를 선택할 때까지 후속 정리 작업을 보류합니다.
-  if(options.deferCleanup){
-    await loadCuts();
-    return inserted.id;
-  }
-
-  await finalizeCutRegistration(boss);
+  // Firebase 서버 함수가 기록 저장과 최근 기록 정리를 함께 처리합니다.
+  await Promise.all([loadCuts(),loadMembers()]);
+  renderAll();
   return inserted.id;
 }
 
@@ -4522,33 +4237,17 @@ button.textContent =
     .slice(selectedIndex)
     .map(c => c.id);
 
-  const deleteAt = new Date(
-    Date.now() + 10 * 60 * 1000
-  ).toISOString();
-
   try {
-    if(olderIds.length > 0){
-    const {error} = await db
-    .from("cut_records")
-    .update({ pending_delete_at: null })
-    .in("id", olderIds)
-    .eq("server_id", currentServerId);
+    const api=window.botamFirebaseAPI;
+    if(!api?.rollbackCut) throw new Error("Firebase 컷 복구 기능이 아직 준비되지 않았습니다.");
+    await api.rollbackCut({
+      bossId:boss.id,
+      serverId:currentServerId,
+      selectedRecordId:selected.id
+    });
 
-      if(error) throw error;
-    }
-
-    if(newerIds.length > 0){
-    const {error} = await db
-     .from("cut_records")
-     .update({ pending_delete_at: deleteAt })
-     .in("id", newerIds)
-     .eq("server_id", currentServerId);
-
-      if(error) throw error;
-    }
-
-   await loadCuts();
-renderAll();
+    await loadCuts();
+    renderAll();
     alert(
       `${boss.name} 복구 완료!\n\n` +
       `선택한 기록: ${new Date(selected.cut_at).toLocaleString("ko-KR")}\n\n` +
@@ -4614,33 +4313,13 @@ async function editCut(recordId){
   if(!confirm(`${bossName}\n수정할 시간: ${value}\n저장할까요?`)) return;
 
   try{
-    // 선택한 서버의 기록만 수정 및 삭제 대기 취소
-    const {data,error} = await db.from("cut_records")
-      .update({
-        cut_at:date.toISOString(),
-        updated_at:new Date().toISOString(),
-        updated_by:user.id,
-        pending_delete_at:null
-      })
-      .eq("id",recordId)
-      .eq("server_id",currentServerId)
-      .select("id");
-
-    if(error) throw error;
-
-    if(!data || data.length===0){
-      throw new Error("수정 권한이 없거나 기록을 찾을 수 없습니다.");
-    }
-
-    // 같은 서버의 같은 보스 삭제 대기 기록만 취소
-    const {error:cancelError} = await db
-      .from("cut_records")
-      .update({pending_delete_at:null})
-      .eq("boss_id",record.boss_id)
-      .eq("server_id",currentServerId)
-      .not("pending_delete_at","is",null);
-
-    if(cancelError) throw cancelError;
+    const api=window.botamFirebaseAPI;
+    if(!api?.updateCutTime) throw new Error("Firebase 컷 수정 기능이 아직 준비되지 않았습니다.");
+    await api.updateCutTime({
+      recordId,
+      serverId:currentServerId,
+      cutAt:date.toISOString()
+    });
 
     await loadCuts();
     renderAll();
@@ -4700,14 +4379,9 @@ async function kobotRegisterThroughManualForm(boss,cutAt){
 }
 
 async function loadProfile(){
-  const {data,error} = await db.from("profiles")
-    .select("*")
-    .eq("id",user.id)
-    .maybeSingle();
-
-  if(error) throw error;
-
-  profile = data;
+  const api=window.botamFirebaseAPI;
+  if(!api?.getProfile) throw new Error("Firebase 회원 정보 기능이 아직 준비되지 않았습니다.");
+  profile = await api.getProfile(user.id);
 
   if(!profile){
     throw new Error("회원 프로필을 찾을 수 없습니다.");
@@ -4719,15 +4393,9 @@ async function loadProfile(){
 
   
 async function loadBosses(){
-  // 삭제 처리된 보스는 제외하고 불러옵니다.
-  const {data,error} = await db.from("bosses")
-    .select("*")
-    .or("is_active.is.null,is_active.eq.true")
-    .order("name");
-
-  if(error) throw error;
-
-  bosses = data || [];
+  const api=window.botamFirebaseAPI;
+  if(!api?.getBosses) throw new Error("Firebase 보스 목록 기능이 아직 준비되지 않았습니다.");
+  bosses=(await api.getBosses())||[];
 
   // 현재 적용된 전체 보스 배율을 읽습니다.
   const savedMultiplier = bosses.find(
@@ -4742,39 +4410,24 @@ async function loadBosses(){
 
 
 async function loadCuts(){
-  const {data,error} = await db.from("cut_records")
-    .select("*")
-    .eq("server_id", currentServerId)
-    .order("cut_at",{ascending:false})
-    .limit(150);
-
-  if(error) throw error;
-  cuts = data || [];
+  const api=window.botamFirebaseAPI;
+  if(!api?.getCuts) throw new Error("Firebase 컷 기록 기능이 아직 준비되지 않았습니다.");
+  cuts=(await api.getCuts(currentServerId,150))||[];
 }
 
 
 async function loadPresence(){
-  const {data,error} = await db.from("presence")
-    .select("user_id,last_seen,server_id");
-
-  if(error){
-    console.warn("presence 조회:",error.message);
-    return;
-  }
-
-  presenceRows = data || [];
+  const api=window.botamFirebaseAPI;
+  if(!api?.getPresence) throw new Error("Firebase 접속 상태 기능이 아직 준비되지 않았습니다.");
+  presenceRows = (await api.getPresence()) || [];
 }
 
   
 
 async function loadMembers(){
-  const {data,error} = await db.from("profiles")
-    .select("id,nickname,role,created_at,account_status,last_server_id,character_class")
-    .order("created_at",{ascending:true});
-
-  if(error) throw error;
-
-  members = data || [];
+  const api=window.botamFirebaseAPI;
+  if(!api?.getMembers) throw new Error("Firebase 회원 목록 기능이 아직 준비되지 않았습니다.");
+  members = (await api.getMembers()) || [];
 }
 
 
@@ -4868,356 +4521,35 @@ function renderClanMembers(){
   
 // 계정 복구 요청 목록 불러오기
 
-async function loadRecoveryRequests(){
-  const container = document.getElementById("adminRecoveryList");
-  if(!container) return;
-
-  container.textContent = "계정 복구 요청을 불러오는 중...";
-
-  const {data, error} = await db
-    .from("account_recovery_requests")
-.select(`
-  id,
-  request_type,
-  requested_email,
-  requested_nickname,
-  new_email,
-  status,
-  created_at
-`)
-    .order("created_at", {ascending:false});
-
-  if(error){
-    console.error("계정 복구 요청 조회 실패:", error);
-    container.textContent = "계정 복구 요청을 불러오지 못했습니다.";
-    return;
-  }
-
-  container.replaceChildren();
-
-  const heading = document.createElement("h3");
-  heading.textContent = "계정 복구 요청";
-  container.appendChild(heading);
-
-  if(!data || data.length === 0){
-    const empty = document.createElement("div");
-    empty.textContent = "접수된 계정 복구 요청이 없습니다.";
-    container.appendChild(empty);
-    return;
-  }
-
-  data.forEach(request=>{
-    const card = document.createElement("div");
-
-    card.style.cssText = `
-      padding:14px;
-      margin:10px 0;
-      border:1px solid #806b3e;
-      border-radius:9px;
-      background:rgba(255,255,255,.03);
-    `;
-
-    const title = document.createElement("strong");
-    title.textContent =
-      request.request_type === "password_reset"
-        ? "비밀번호 찾기"
-        : "아이디 찾기";
-
-    card.appendChild(title);
-
-const details = [
-  "기존 이메일: " + (request.requested_email || "-"),
-  "닉네임: " + (request.requested_nickname || "-"),
-  "변경 신청 이메일: " + (request.new_email || "-"),
-  "상태: " + request.status,
-  "접수: " + new Date(request.created_at).toLocaleString("ko-KR")
-];
-
-    details.forEach(value=>{
-      const line = document.createElement("div");
-      line.textContent = value;
-      line.style.marginTop = "5px";
-      card.appendChild(line);
-    });
-
-    if(request.status === "pending_admin"){
-      const memberLabel = document.createElement("div");
-      memberLabel.textContent = "본인 확인된 기존 회원 선택";
-      memberLabel.style.marginTop = "12px";
-      card.appendChild(memberLabel);
-
-      const memberSelect = document.createElement("select");
-      memberSelect.style.cssText = `
-        width:100%;
-        padding:10px;
-        margin-top:6px;
-        border-radius:7px;
-      `;
-
-      const defaultOption = document.createElement("option");
-      defaultOption.value = "";
-      defaultOption.textContent = "기존 회원 선택";
-      memberSelect.appendChild(defaultOption);
-
-      (members || []).forEach(member=>{
-        const option = document.createElement("option");
-        option.value = member.id;
-        option.textContent =
-          (member.nickname || "닉네임 없음") +
-          " (" + member.id + ")";
-        memberSelect.appendChild(option);
-      });
-
-      card.appendChild(memberSelect);
-
-      const noteInput = document.createElement("input");
-      noteInput.type = "text";
-      noteInput.placeholder = "관리자 확인 메모 (선택)";
-      noteInput.maxLength = 300;
-      noteInput.style.cssText = `
-        width:100%;
-        box-sizing:border-box;
-        padding:10px;
-        margin-top:8px;
-        border-radius:7px;
-      `;
-      card.appendChild(noteInput);
-
-      const buttonArea = document.createElement("div");
-      buttonArea.style.cssText = `
-        display:flex;
-        gap:8px;
-        margin-top:10px;
-      `;
-
-      const approveButton = document.createElement("button");
-      approveButton.type = "button";
-      approveButton.textContent = "승인";
-      approveButton.style.flex = "1";
-
-      const rejectButton = document.createElement("button");
-      rejectButton.type = "button";
-      rejectButton.textContent = "거절";
-      rejectButton.className = "ghost";
-      rejectButton.style.flex = "1";
-
-      approveButton.addEventListener("click", async ()=>{
-        const matchedUserId = memberSelect.value;
-
-        if(!matchedUserId){
-          alert("본인 확인이 완료된 기존 회원을 선택해 주세요.");
-          return;
-        }
-
-        if(!confirm(
-          "선택한 회원의 계정 복구 요청을 승인할까요?\n\n" +
-          "승인 후 일회용 인증번호가 발급됩니다."
-        )){
-          return;
-        }
-
-        approveButton.disabled = true;
-        rejectButton.disabled = true;
-
-        try{
-          const {data: result, error: invokeError} =
-            await db.functions.invoke(
-              "admin-review-account-recovery",
-              {
-                body:{
-                  request_id: request.id,
-                  action: "approve",
-                  matched_user_id: matchedUserId,
-                  admin_note: noteInput.value.trim()
-                }
-              }
-            );
-
-          if(invokeError) throw invokeError;
-
-          if(!result || !result.success){
-            throw new Error(
-              result?.error || "승인 처리에 실패했습니다."
-            );
-          }
-
-alert(
-  "복구 요청이 승인되었습니다.\n\n" +
-  "일회용 복구 토큰:\n" +
-  result.recovery_token +
-  "\n\n유효시간: 15분\n" +
-  "이 토큰을 해당 회원에게 안전한 별도 경로로 전달해 주세요."
-);
-
-          await loadRecoveryRequests();
-          await loadAdminPendingTasks();
-
-        }catch(error){
-          console.error("복구 승인 실패:", error);
-          alert("승인 실패: " + error.message);
-          approveButton.disabled = false;
-          rejectButton.disabled = false;
-        }
-      });
-
-      rejectButton.addEventListener("click", async ()=>{
-        if(!confirm("이 복구 요청을 거절할까요?")){
-          return;
-        }
-
-        approveButton.disabled = true;
-        rejectButton.disabled = true;
-
-        try{
-          const {data: result, error: invokeError} =
-            await db.functions.invoke(
-              "admin-review-account-recovery",
-              {
-                body:{
-                  request_id: request.id,
-                  action: "reject",
-                  admin_note: noteInput.value.trim()
-                }
-              }
-            );
-
-          if(invokeError) throw invokeError;
-
-          if(!result || !result.success){
-            throw new Error(
-              result?.error || "거절 처리에 실패했습니다."
-            );
-          }
-
-          alert("복구 요청을 거절했습니다.");
-
-          await loadRecoveryRequests();
-          await loadAdminPendingTasks();
-
-        }catch(error){
-          console.error("복구 거절 실패:", error);
-          alert("거절 실패: " + error.message);
-          approveButton.disabled = false;
-          rejectButton.disabled = false;
-        }
-      });
-
-      buttonArea.appendChild(approveButton);
-      buttonArea.appendChild(rejectButton);
-      card.appendChild(buttonArea);
-    }
-
-    container.appendChild(card);
-  });
-}
-
-
-  
-// 관리자 처리 대기 건수 및 신규 회원 승인 목록
 async function loadAdminPendingTasks(){
   const pendingPanel=$("adminPendingPanel");
   if(pendingPanel) pendingPanel.style.display=isAdmin()?"block":"none";
-
-  if(!isAdmin()){
-    const badge=$("adminPendingBadge");
-    if(badge) badge.hidden=true;
-    return;
-  }
-
+  const badge=$("adminPendingBadge");
+  if(!isAdmin()){if(badge)badge.hidden=true;return;}
   try{
-    const [memberResult,recoveryResult]=await Promise.all([
-      db.from("member_access")
-        .select("user_id,status,created_at")
-        .eq("status","pending")
-        .order("created_at",{ascending:true}),
-      db.from("account_recovery_requests")
-        .select("id,request_type,status")
-        .eq("status","pending_admin")
-    ]);
-
-    if(memberResult.error) throw memberResult.error;
-    if(recoveryResult.error) throw recoveryResult.error;
-
-    adminPendingState.memberRows=memberResult.data||[];
-    adminPendingState.recoveryRows=recoveryResult.data||[];
-
-    const memberCount=adminPendingState.memberRows.length;
-    const recoveryRows=adminPendingState.recoveryRows;
-    const passwordCount=recoveryRows.filter(x=>x.request_type==="password_reset").length;
-    const idCount=recoveryRows.filter(x=>x.request_type==="email_recovery").length;
-    const otherCount=Math.max(0,recoveryRows.length-passwordCount-idCount);
-    const total=memberCount+passwordCount+idCount+otherCount;
-
-    const badge=$("adminPendingBadge");
-    if(badge){
-      badge.textContent=total>99?"99+":String(total);
-      badge.hidden=total===0;
-      badge.setAttribute("aria-label","미처리 업무 "+total+"건");
-    }
-
+    const api=window.botamFirebaseAPI;
+    if(!api?.getMemberAccessRequests) throw new Error("Firebase 회원 승인 조회 기능이 준비되지 않았습니다.");
+    adminPendingState.memberRows=(await api.getMemberAccessRequests())||[];
+    const count=adminPendingState.memberRows.length;
+    if(badge){badge.textContent=count>99?"99+":String(count);badge.hidden=count===0;badge.setAttribute("aria-label","신규 가입 승인 대기 "+count+"건");}
     const summary=$("adminPendingSummary");
-    if(summary){
-      summary.innerHTML=`
-        <div class="admin-pending-count"><span>신규 가입 승인</span><b>${memberCount}</b></div>
-        <div class="admin-pending-count"><span>아이디 찾기</span><b>${idCount}</b></div>
-        <div class="admin-pending-count"><span>비밀번호 찾기</span><b>${passwordCount}</b></div>
-        <div class="admin-pending-count"><span>기타 계정 요청</span><b>${otherCount}</b></div>
-        <div class="admin-pending-count admin-pending-total"><span>전체 미처리</span><b>${total}건</b></div>
-      `;
-    }
-
-    const approvalList=$("adminMemberApprovalList");
-    if(approvalList){
-      const rows=adminPendingState.memberRows;
-      approvalList.innerHTML=rows.length?rows.map(row=>{
-        const member=(members||[]).find(x=>String(x.id)===String(row.user_id));
-        const nickname=member?.nickname||"닉네임 확인 필요";
-        const created=row.created_at?new Date(row.created_at).toLocaleString("ko-KR"):"접수 시각 정보 없음";
-        return `
-          <div class="admin-approval-item">
-            <div>
-              <b>${escapeHtml(nickname)}</b>
-              <div class="muted">가입 신청 · ${escapeHtml(created)}</div>
-            </div>
-            <div class="admin-approval-actions">
-              <button type="button" class="good" data-member-access-action="approved" data-user-id="${escapeHtml(row.user_id)}">승인</button>
-              <button type="button" class="danger" data-member-access-action="rejected" data-user-id="${escapeHtml(row.user_id)}">거절</button>
-            </div>
-          </div>
-        `;
-      }).join(""):'<div class="muted">신규 가입 승인 대기 회원이 없습니다.</div>';
-
-      approvalList.querySelectorAll("[data-member-access-action]").forEach(button=>{
-        button.addEventListener("click",async()=>{
-          const userId=button.dataset.userId;
-          const status=button.dataset.memberAccessAction;
-          const label=status==="approved"?"승인":"거절";
-          const member=(members||[]).find(x=>String(x.id)===String(userId));
-          if(!confirm((member?.nickname||"해당 회원")+"님의 가입 신청을 "+label+"할까요?")) return;
-
-          const buttons=approvalList.querySelectorAll("[data-member-access-action]");
-          buttons.forEach(x=>x.disabled=true);
-          try{
-            const {error}=await db.rpc("admin_set_member_access_status",{
-              p_user_id:userId,
-              p_status:status
-            });
-            if(error) throw error;
-            await loadAdminPendingTasks();
-            alert("신규 회원 가입 신청을 "+label+"했습니다.");
-          }catch(error){
-            console.error("신규 회원 가입 "+label+" 실패:",error);
-            alert(label+" 실패: "+(error.message||error));
-            buttons.forEach(x=>x.disabled=false);
-          }
-        });
-      });
-    }
-  }catch(error){
-    console.error("관리자 미처리 업무 조회 실패:",error);
-    const summary=$("adminPendingSummary");
-    if(summary) summary.textContent="미처리 업무를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.";
-  }
+    if(summary)summary.innerHTML=`<div class="admin-pending-count"><span>신규 가입 승인</span><b>${count}</b></div><div class="admin-pending-count admin-pending-total"><span>전체 미처리</span><b>${count}건</b></div>`;
+    const list=$("adminMemberApprovalList");if(!list)return;
+    const rows=adminPendingState.memberRows;
+    list.innerHTML=rows.length?rows.map(row=>{
+      const member=(members||[]).find(item=>String(item.id)===String(row.user_id));
+      const created=row.created_at?new Date(row.created_at).toLocaleString("ko-KR"):"접수 시각 정보 없음";
+      return `<div class="admin-approval-item"><div><b>${escapeHtml(member?.nickname||"닉네임 확인 필요")}</b><div class="muted">가입 신청 · ${escapeHtml(created)}</div></div><div class="admin-approval-actions"><button type="button" class="good" data-member-access-action="approved" data-user-id="${escapeHtml(row.user_id)}">승인</button><button type="button" class="danger" data-member-access-action="rejected" data-user-id="${escapeHtml(row.user_id)}">거절</button></div></div>`;
+    }).join(""):'<div class="muted">신규 회원 가입 승인 대기 회원이 없습니다.</div>';
+    list.querySelectorAll("[data-member-access-action]").forEach(button=>button.addEventListener("click",async()=>{
+      const userId=button.dataset.userId,status=button.dataset.memberAccessAction,label=status==="approved"?"승인":"거절";
+      const member=(members||[]).find(item=>String(item.id)===String(userId));
+      if(!confirm((member?.nickname||"해당 회원")+"님의 가입 신청을 "+label+"할까요?"))return;
+      const buttons=list.querySelectorAll("[data-member-access-action]");buttons.forEach(item=>item.disabled=true);
+      try{if(!api?.adminSetMemberAccessStatus)throw new Error("Firebase 관리자 기능이 준비되지 않았습니다.");await api.adminSetMemberAccessStatus(userId,status);await loadAdminPendingTasks();alert("신규 회원 가입 신청을 "+label+"했습니다.");}
+      catch(error){console.error("신규 회원 가입 "+label+" 실패:",error);alert(label+" 실패: "+(error.message||error));buttons.forEach(item=>item.disabled=false);}
+    }));
+  }catch(error){console.error("관리자 미처리 업무 조회 실패:",error);const summary=$("adminPendingSummary");if(summary)summary.textContent="가입 승인 대기 목록을 불러오지 못했습니다."}
 }
 
 // 서버 선택 버튼 클릭 처리
@@ -5234,11 +4566,12 @@ document.getElementById("serverSelector")
     const previousServerId = currentServerId;
 
     try{
-      const {error} = await db.from("profiles")
-        .update({last_server_id:nextServerId})
-        .eq("id",user.id);
-
-      if(error) throw error;
+      const api=window.botamFirebaseAPI;
+      if(!api?.saveMyProfile) throw new Error("Firebase 서버 설정 저장 기능이 아직 준비되지 않았습니다.");
+      await api.saveMyProfile(user.id,{
+        last_server_id:nextServerId,
+        updated_at:new Date().toISOString()
+      });
 
       currentServerId = nextServerId;
       profile.last_server_id = nextServerId;
@@ -5288,8 +4621,10 @@ document.getElementById("serverSelector")
     }
   });
   
-async function loadAll(){
-  await loadProfile();
+async function loadAll(initialProfile=null){
+  // 로그인 과정에서 이미 읽은 프로필을 재사용해 중복 Firestore 조회를 막습니다.
+  if(initialProfile) profile=initialProfile;
+  else await loadProfile();
 
   // 로그인한 회원에게 서버 선택 버튼 표시
   const serverSelector = document.getElementById("serverSelector");
@@ -5306,44 +4641,34 @@ async function loadAll(){
   });
 
 
+// 접속자 및 회원 목록은 실시간 구독의 첫 스냅샷으로 채웁니다.
 await Promise.all([
   loadBosses(),
-  loadCuts(),
-  loadPresence(),
-  loadMembers()
+  loadCuts()
 ]);
 
-// 관리자에게만 계정 복구 요청 목록 표시
-if(profile && profile.role === "admin"){
-  await loadRecoveryRequests();
-  await loadAdminPendingTasks();
-}
-
-
-  // 실시간 데이터 구독 시작
+// 실시간 데이터 구독은 한 번만 연결합니다.
   setupRealtime();
-
   renderAll();
+
+  // 관리자 대기 업무는 첫 화면 표시를 막지 않도록 백그라운드에서 조회합니다.
+  if(profile && profile.role === "admin"){
+    loadAdminPendingTasks().catch(error=>{
+      console.error("관리자 대기 업무 초기 조회 실패:",error);
+    });
+  }
 }
   
 async function updatePresence(){
   if(!user) return;
-
-  const now = new Date().toISOString();
-
   try{
-    // 접속 상태 확인 SELECT 후 UPDATE/INSERT 하던 2회 요청을
-    // user_id 기준 UPSERT 1회로 통합합니다.
-    const {error} = await db.from("presence").upsert({
-      user_id:user.id,
-      last_seen:now,
+    const api=window.botamFirebaseAPI;
+    if(!api?.saveMyPresence) throw new Error("Firebase 접속 상태 저장 기능이 아직 준비되지 않았습니다.");
+    await api.saveMyPresence(user.id,{
+      nickname:profile?.nickname || "",
       server_id:currentServerId
-    },{onConflict:"user_id"});
-
-    if(error) throw error;
-
-    lastPresenceUpdate = Date.now();
-
+    });
+    lastPresenceUpdate=Date.now();
   }catch(e){
     console.warn("접속 상태 갱신:",e.message);
   }
@@ -5544,6 +4869,10 @@ function updateTimers(){
   const sorted = getSortedBosses();
 
   sorted.forEach(b=>{
+    // 음성 알림은 카드의 화면 표시/페이지네이션 여부와 무관하게 모든 보스를 검사합니다.
+    const at = nextAt(b);
+    if(at !== null) checkVoice(b,at,at-now);
+
     const card = $("bossList").querySelector(
       `[data-boss-card="${b.id}"]`
     );
@@ -5564,7 +4893,6 @@ if(missedBadge){
     missedBadge.style.display = "none";
   }
 }
-    const at = nextAt(b);
 card.classList.remove("card-soon","card-imminent","card-spawn");
     timer.className = "timer normal";
 
@@ -5598,7 +4926,6 @@ if(overdue && elapsed <= 300000){
       label.textContent = "출현시각: "+formatBossExpectedDate(at);
     }
 
-    checkVoice(b,at,ms);
   });
 
   checkWeeklyLootVoice(now);
@@ -5678,8 +5005,8 @@ function checkVoice(boss, at, ms) {
 
     const key = `${user.id}-${boss.id}-${at}-${t.ms}`;
 
-    if (ms > 0 && ms <= t.ms && !alerted.has(key)) {
-      alerted.add(key);
+    if (ms > 0 && ms <= t.ms && ms > t.ms - 10000 && !hasVoiceAlerted(key)) {
+      markVoiceAlerted(key);
       speak(`${boss.name}, ${t.text}입니다.`,2);
     }
   });
@@ -5690,9 +5017,9 @@ function checkVoice(boss, at, ms) {
     settings.voice_alert_spawn &&
     ms <= 0 &&
     ms >= -5000 &&
-    !alerted.has(spawnKey)
+    !hasVoiceAlerted(spawnKey)
   ) {
-    alerted.add(spawnKey);
+    markVoiceAlerted(spawnKey);
     speak(`${boss.name}, 출현 시간입니다.`,2);
   }
 }
@@ -5721,24 +5048,26 @@ function checkWeeklyLootVoice(nowMs=Date.now()){
   }).forEach(r=>{
     if(bs["weekly:"+r.id]===false) return;
     const p=String(r.spawn_time||"").slice(0,5).split(":").map(Number);
-    if(p.length!==2||!Number.isFinite(p[0])||!Number.isFinite(p[1])) return;
+    if(p.length!==2||!Number.isInteger(p[0])||!Number.isInteger(p[1])||p[0]<0||p[0]>24||p[1]<0||p[1]>59||(p[0]===24&&p[1]!==0)) return;
     const previousDay=Number(r.day_of_week)===yesterday;
     const baseDate=new Date(now.getFullYear(),now.getMonth(),now.getDate()+(previousDay?-1:0));
-    const at=new Date(baseDate.getFullYear(),baseDate.getMonth(),baseDate.getDate(),p[0],p[1],0,0).getTime();
+    // 00:00은 해당 요일의 마지막 초(23:59:59), 24:00은 다음 날 00:00입니다.
+    const isEndOfDay=p[0]===0&&p[1]===0;
+    const at=new Date(baseDate.getFullYear(),baseDate.getMonth(),baseDate.getDate(),isEndOfDay?23:p[0],isEndOfDay?59:p[1],isEndOfDay?59:0,0).getTime();
     const ms=at-nowMs;
     const points=[
       {ms:300000,text:"5분 전",enabled:settings.voice_alert_5m!==false},
       {ms:60000,text:"1분 전",enabled:settings.voice_alert_1m},
     ];
     points.forEach(t=>{
-      if(!t.enabled||ms<=0||ms>t.ms) return;
+      if(!t.enabled||ms<=0||ms>t.ms||ms<=t.ms-10000) return;
       const key=user.id+"-weekly-"+r.id+"-"+at+"-"+t.ms;
-      if(alerted.has(key)) return;
-      alerted.add(key); speak("주간 룻권 보스 "+r.boss_name+", "+t.text+"입니다.",3);
+      if(hasVoiceAlerted(key)) return;
+      markVoiceAlerted(key); speak("주간 룻권 보스 "+r.boss_name+", "+t.text+"입니다.",3);
     });
     if(settings.voice_alert_spawn&&ms<=0&&ms>=-5000){
       const key=user.id+"-weekly-"+r.id+"-"+at+"-spawn";
-      if(!alerted.has(key)){alerted.add(key);speak("주간 룻권 보스 "+r.boss_name+", 출현 시간입니다.",3);}
+      if(!hasVoiceAlerted(key)){markVoiceAlerted(key);speak("주간 룻권 보스 "+r.boss_name+", 출현 시간입니다.",3);}
     }
   });
 }
@@ -5762,20 +5091,23 @@ function checkFixedBossVoice(nowMs=Date.now()){
       return bs[key]!==false && (bs[key]!==undefined || bs[legacyFixedKey]!==false);
     });
     if(!selectedNames.length) return;
-    const atDate=new Date(now.getFullYear(),now.getMonth(),now.getDate(),h===24?0:h,min,0,0);
+    // 시간표 표시 규칙과 동일하게 00:00은 해당 요일의 23:59:59로 처리합니다.
+    // 24:00은 이전 요일에 등록된 일정의 다음 날 00:00입니다.
+    const isEndOfDay=h===0&&min===0;
+    const atDate=new Date(now.getFullYear(),now.getMonth(),now.getDate(),h===24?0:(isEndOfDay?23:h),isEndOfDay?59:min,isEndOfDay?59:0,0);
     const at=atDate.getTime(),ms=at-nowMs;
     [
       {key:"5m",ms:300000,text:"5분 전",fallback:settings.voice_alert_5m!==false},
       {key:"1m",ms:60000,text:"1분 전",fallback:settings.voice_alert_1m!==false},
     ].forEach(t=>{
-      if(!t.fallback||ms<=0||ms>t.ms)return;
+      if(!t.fallback||ms<=0||ms>t.ms||ms<=t.ms-10000)return;
       const alertKey=user.id+"-"+rowIndex+"-"+scheduleDayIndex+"-"+at+"-"+t.key;
-      if(!alerted.has(alertKey)){alerted.add(alertKey);speak("고정보스 "+selectedNames.join(", ")+", "+t.text+"입니다.",1);}
+      if(!hasVoiceAlerted(alertKey)){markVoiceAlerted(alertKey);speak("고정보스 "+selectedNames.join(", ")+", "+t.text+"입니다.",1);}
     });
     const spawnEnabled=settings.voice_alert_spawn!==false;
     if(spawnEnabled&&ms<=0&&ms>=-5000){
       const alertKey=user.id+"-"+rowIndex+"-"+scheduleDayIndex+"-"+at+"-spawn";
-      if(!alerted.has(alertKey)){alerted.add(alertKey);speak("고정보스 "+selectedNames.join(", ")+", 출현 시간입니다.",1);}
+      if(!hasVoiceAlerted(alertKey)){markVoiceAlerted(alertKey);speak("고정보스 "+selectedNames.join(", ")+", 출현 시간입니다.",1);}
     }
   });
 }
@@ -5807,6 +5139,7 @@ function speak(text, priority=0){
 }
 
 function playBossSpeech(text){
+  if(!voiceMasterOn || !soundOn) return;
   try{
     const synth = window.speechSynthesis;
     const resumeKobot = kobotActive && !kobotPauseRecognition;
@@ -6113,8 +5446,8 @@ function ensurePersonalAlertUI(){
       </div>
 
       <hr>
-      <h3>② 푸시 설정</h3>
-      <label><input type="checkbox" id="personalPushEnabled"> 휴대폰 푸시 알림 사용</label>
+      <div class="muted" style="margin:12px 0">앱 푸시는 기기별로 등록됩니다. 푸시 ON을 누르면 이 기기의 알림 권한을 요청합니다.</div>
+      <label><input type="checkbox" id="personalPushEnabled"> 휴대폰 앱 푸시 알림 사용</label>
       <div id="personalPushAllOptions" style="display:none">
       <div id="personalPushOptions" style="margin-top:10px">
         <p>필드보스 알림 시점</p>
@@ -6149,7 +5482,6 @@ function ensurePersonalAlertUI(){
         <div class="grow"><label>시작</label><input type="time" id="personalPushQuietStart"></div>
         <div class="grow"><label>종료</label><input type="time" id="personalPushQuietEnd"></div>
       </div>
-      <button id="personalPushTestBtn" class="ghost" type="button" style="width:100%;margin-top:12px">내 휴대폰으로 푸시 테스트</button>
       <div id="personalPushMessage" class="muted" style="margin-top:7px"></div>
       <p class="muted" style="font-size:12px">기기 등록은 개인 알림 설정창 옆의 ‘이 기기 푸시 등록하기’에서 진행합니다. 설정은 본인 계정에만 저장됩니다.</p>
       </div>
@@ -6176,6 +5508,23 @@ function ensurePersonalAlertUI(){
     const addButtons=(row,items)=>items.forEach(item=>{const b=document.createElement("button");b.type="button";b.className="ghost";b.textContent=item.label;b.dataset.alertPopupOpen=item.id;b.style.cssText="min-width:0;padding:11px 4px;font-size:12px";row.appendChild(b);});
     const voiceRow=makeRow("personalVoiceCategoryButtons");
     addButtons(voiceRow,[{id:"personalVoiceFieldPopup",label:"필드보스"},{id:"personalVoiceFixedPopup",label:"고정보스"},{id:"personalVoiceWeeklyPopup",label:"룻권보스"}]);
+    // 개인 알림 설정 첫 화면에서 음성/푸시 테스트를 바로 실행할 수 있도록 배치합니다.
+    const testBar=document.createElement("div");
+    testBar.id="personalAlertTestBar";
+    testBar.style.cssText="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0 16px";
+    const voiceTestBtn=document.createElement("button");
+    voiceTestBtn.type="button";voiceTestBtn.className="ghost";
+    voiceTestBtn.textContent="🔊 음성 테스트";voiceTestBtn.dataset.personalVoiceTest="1";
+    voiceTestBtn.style.cssText="padding:12px 6px;font-weight:800";
+    const pushTestBtn=document.createElement("button");
+    pushTestBtn.type="button";pushTestBtn.className="ghost";
+    pushTestBtn.textContent="🔔 푸시 테스트";pushTestBtn.dataset.personalPushTest="1";
+    pushTestBtn.style.cssText="padding:12px 6px;font-weight:800";
+    testBar.append(voiceTestBtn,pushTestBtn);
+    const modalHeader=modal.querySelector(":scope > div > .row");
+    if(modalHeader)modalHeader.insertAdjacentElement("afterend",testBar);
+    updatePersonalAlertTestButtons();
+
     // 카테고리 선택 버튼은 체크박스 label 내부가 아니라 바로 아래 독립 영역에 배치합니다.
     const voiceEnabledLabel=$("personalVoiceEnabled").closest("label");
     if(voiceEnabledLabel) voiceEnabledLabel.insertAdjacentElement("afterend",voiceRow);
@@ -6242,21 +5591,16 @@ function ensurePersonalAlertUI(){
     if(pushQuietLabel)pushQuietCard.appendChild(pushQuietLabel);
     if(pushQuietRow)pushQuietCard.appendChild(pushQuietRow);
     pushTimingCard.insertAdjacentElement("afterend",pushQuietCard);
-    const addTestControls=(container,type)=>{
+    const addVoiceTestControl=(container)=>{
       const wrap=document.createElement("div");
       wrap.style.cssText="margin-top:14px;padding-top:12px;border-top:1px solid #526078";
       const btn=document.createElement("button");btn.type="button";btn.className="ghost";btn.style.cssText="width:100%;padding:11px";
-      if(type==="voice"){btn.textContent="이 항목 음성 테스트";btn.dataset.personalVoiceTest="1";}
-      else{btn.textContent="이 항목 푸시 테스트";btn.dataset.personalPushTest="1";}
+      btn.textContent="이 항목 음성 테스트";btn.dataset.personalVoiceTest="1";
       const msg=document.createElement("div");msg.className="muted";msg.style.cssText="margin-top:7px;line-height:1.5";
-      if(type==="push")msg.dataset.personalPushTestMessage="1";
       wrap.append(btn,msg);container.appendChild(wrap);
     };
-    [vf,vx,vw].forEach(container=>addTestControls(container,"voice"));
-    [pf,px,pw].forEach(container=>addTestControls(container,"push"));
+    [vf,vx,vw].forEach(addVoiceTestControl);
     const oldVoiceTest=$("previewPersonalVoice");if(oldVoiceTest)oldVoiceTest.remove();
-    const oldPushTest=$("personalPushTestBtn");if(oldPushTest)oldPushTest.remove();
-    const oldPushMessage=$("personalPushMessage");if(oldPushMessage)oldPushMessage.remove();
     // 세부 설정창도 독립된 화면 이력으로 관리합니다.
     // 휴대폰 뒤로가기/상단 닫기 모두 직전 개인설정 화면으로 복귀합니다.
     modal.addEventListener("click",event=>{
@@ -6286,6 +5630,7 @@ function ensurePersonalAlertUI(){
 // 개인 알림 설정 버튼 이벤트 연결
 modal.addEventListener("click",event=>{
   if(event.target.closest("[data-personal-voice-test]")) previewPersonalVoice();
+  if(event.target.closest("[data-personal-push-test]")) previewPersonalPush();
 });
 $("refreshPersonalVoices")?.addEventListener("click",()=>{
   loadPersonalVoiceList();
@@ -6804,53 +6149,6 @@ document.addEventListener("change",event=>{
     if(details)details.style.display=event.target.checked?"block":"none";
   }
 });
-async function sendPersonalPushTest(btn=$("personalPushTestBtn"),msg=$("personalPushMessage")){
-  if(!user||!btn||btn.disabled)return;
-  btn.disabled=true;btn.textContent="테스트 발송 중...";
-  msg.textContent="현재 사용 중인 휴대폰의 푸시 등록 상태를 확인하고 있습니다.";
-  try{
-    if(!("Notification" in window) || Notification.permission!=="granted"){
-      throw new Error("브라우저 알림 권한이 허용되지 않았습니다. 휴대폰 설정에서 이 사이트의 알림을 허용해 주세요.");
-    }
-    if(!("serviceWorker" in navigator) || !("PushManager" in window)){
-      throw new Error("현재 브라우저가 웹 푸시를 지원하지 않습니다.");
-    }
-    const registration=await navigator.serviceWorker.getRegistration();
-    const subscription=registration ? await registration.pushManager.getSubscription() : null;
-    if(!subscription){
-      throw new Error("현재 휴대폰이 푸시 수신 기기로 등록되어 있지 않습니다. 개인 알림 설정 옆의 ‘이 기기 푸시 등록하기’를 먼저 눌러 주세요.");
-    }
-    msg.textContent="현재 휴대폰 한 대로 테스트 푸시를 보내고 있습니다.";
-    const {data,error}=await db.functions.invoke("boss-push",{
-      body:{action:"test",endpoint:subscription.endpoint}
-    });
-    if(error) throw error;
-    if(data?.error) throw new Error(data.error);
-    if(data?.sent===1 && !data?.failed){
-      msg.textContent="서버가 현재 휴대폰으로 테스트 푸시를 정상 발송했습니다. 알림이 보이지 않으면 휴대폰의 사이트 알림 허용 및 방해금지/절전 설정을 확인해 주세요.";
-    }else if(data?.failed){
-      msg.textContent="푸시 전송 실패 ("+data.failed+"건). "+(data.message||"기기 등록을 다시 해 주세요.");
-    }else{
-      msg.textContent=data?.message||"현재 휴대폰의 푸시 등록을 확인할 수 없습니다. 이 기기 푸시 등록을 다시 진행해 주세요.";
-    }
-  }catch(e){
-    console.error("개인 테스트 푸시 실패:",e);
-    msg.textContent="테스트 실패: "+(e.message||e);
-  }finally{
-    btn.disabled=false;btn.textContent="내 휴대폰으로 푸시 테스트";
-  }
-}
-// 개인 알림 설정창은 동적으로 생성되므로 테스트 버튼도 document 위임 이벤트로 연결합니다.
-document.addEventListener("click",event=>{
-  const categoryTest=event.target?.closest?.("[data-personal-push-test]");
-  if(categoryTest){
-    const message=categoryTest.parentElement?.querySelector("[data-personal-push-test-message]");
-    sendPersonalPushTest(categoryTest,message);
-    return;
-  }
-  if(event.target?.closest?.("#personalPushTestBtn")) sendPersonalPushTest();
-});
-
 let personalVoiceChangeListenerReady = false;
 
 function loadPersonalVoiceList(){
@@ -6925,7 +6223,54 @@ function loadPersonalVoiceList(){
   }
 }
 
+async function previewPersonalPush(){
+  if(!pushMasterOn){
+    alert("푸시가 OFF 상태입니다. 메인페이지에서 푸시 ON 후 테스트해 주세요.");
+    updatePersonalAlertTestButtons();
+    return;
+  }
+  const btn=$("personalAlertTestBar")?.querySelector("[data-personal-push-test]");
+  if(btn){btn.disabled=true;btn.textContent="알림 확인 중…";}
+  try{
+    if(!("Notification" in window)){
+      alert("이 브라우저는 알림 기능을 지원하지 않습니다.");
+      return;
+    }
+    let permission=Notification.permission;
+    if(permission==="default") permission=await Notification.requestPermission();
+    if(permission!=="granted"){
+      alert(permission==="denied"?"브라우저 알림 권한이 차단되어 있습니다. 사이트 알림 권한을 허용해 주세요.":"알림 권한을 허용해야 테스트할 수 있습니다.");
+      return;
+    }
+    const registration=await navigator.serviceWorker?.getRegistration?.();
+    const options={
+      body:"보탐봇 기기 알림 테스트입니다. 알림창이 보이면 이 기기의 알림 표시가 정상입니다.",
+      icon:"./icons/icon-192.png",
+      badge:"./icons/icon-192.png",
+      tag:"botam-device-push-test",
+      renotify:true
+    };
+    if(registration?.showNotification){
+      await registration.showNotification("보탐봇 푸시 테스트",options);
+    }else{
+      new Notification("보탐봇 푸시 테스트",options);
+    }
+    const msg=$("personalPushMessage");
+    if(msg)msg.textContent="테스트 알림을 보냈습니다. 실제 서버 푸시 발송 여부가 아닌 이 기기의 알림 표시를 확인하는 테스트입니다.";
+  }catch(error){
+    console.error("푸시 테스트 오류:",error);
+    alert("푸시 테스트에 실패했습니다. 브라우저 알림 권한과 서비스워커 등록 상태를 확인해 주세요.");
+  }finally{
+    if(btn){btn.textContent="🔔 푸시 테스트";}
+    updatePersonalAlertTestButtons();
+  }
+}
+
 function previewPersonalVoice(){
+  if(!voiceMasterOn || !soundOn){
+    updatePersonalAlertTestButtons();
+    return;
+  }
   if(!("speechSynthesis" in window) || typeof SpeechSynthesisUtterance === "undefined"){
     alert("이 브라우저는 음성 재생을 지원하지 않습니다.");
     return;
@@ -7026,21 +6371,19 @@ async function savePersonalAlertSettings(){
     updated_at: new Date().toISOString()
   };
 
-  const {data,error} = await db
-    .from("user_alert_settings")
-    .upsert(updated,{onConflict:"user_id"})
-    .select()
-    .single();
-
-  if(error){
+  const api=window.botamFirebaseAPI;
+  try{
+    if(!api?.saveMyAlertSettings) throw new Error("Firebase 알림 설정 저장 기능이 아직 준비되지 않았습니다.");
+    await api.saveMyAlertSettings(user.id,updated);
+  }catch(error){
     console.error("개인 알림 설정 저장 실패:",error);
     alert("설정 저장 실패: " + error.message);
     return;
   }
 
-  myAlertSettings = data;
+  myAlertSettings = updated;
   applyVoiceMasterState();
-  applyPushMasterState();
+
   closeBackPopup("personalAlertModal");
   $("personalAlertModal").style.display = "none";
   alert("개인 알림 설정이 저장되었습니다.");
@@ -7198,17 +6541,35 @@ async function loadHistoryCuts(){
   const content = $("cutHistoryContent");
   if(content) content.innerHTML = '<div style="padding:25px;text-align:center;color:#aaa">서버별 컷 기록을 불러오는 중입니다.</div>';
 
-  const historySince = new Date(Date.now()-30*24*60*60*1000).toISOString();
-  const {data,error} = await db.from("cut_records")
-    .select("*")
-    .eq("server_id",serverId)
-    .gte("cut_at",historySince)
-    .order("cut_at",{ascending:false})
-    .limit(500);
-
-  if(error) throw error;
+  const api=window.botamFirebaseAPI;
+  if(!api?.getServerHistory) throw new Error("Firebase 서버별 컷 기록 기능이 준비되지 않았습니다.");
+  const data=await api.getServerHistory(serverId,500);
   if(requestToken !== historyLoadToken || serverId !== historyServerId) return;
-  historyCuts = data || [];
+
+  // cut_record_history is an event log. Rebuild the latest state for each
+  // record instead of treating the event itself as a cut record.
+  const latestByRecord = new Map();
+  for(const event of (data||[])){
+    const recordId=String(event.record_id || event.new_data?.id || event.old_data?.id || "");
+    if(!recordId || latestByRecord.has(recordId)) continue;
+    if(event.action === "DELETE"){
+      latestByRecord.set(recordId,null);
+      continue;
+    }
+    const snapshot=event.new_data || event.old_data;
+    if(snapshot && snapshot.cut_at){
+      latestByRecord.set(recordId,{...snapshot,id:recordId});
+    }
+  }
+
+  // Retain compatibility with any legacy rows that were stored as direct cuts.
+  const rebuilt=[...latestByRecord.values()].filter(Boolean);
+  const directRows=(data||[]).filter(row=>row.cut_at && !row.action);
+  const combined=[...rebuilt,...directRows];
+  const uniqueRows=[...new Map(combined.map(row=>[String(row.id || row.record_id),row])).values()];
+  const historySince=Date.now()-30*24*60*60*1000;
+  historyCuts=uniqueRows.filter(row=>new Date(row.cut_at).getTime()>=historySince)
+    .sort((a,b)=>new Date(b.cut_at).getTime()-new Date(a.cut_at).getTime());
 }
 
 async function openCutHistory(){
@@ -7233,6 +6594,24 @@ async function openCutHistory(){
 function closeCutHistory(){
   const modal = $("cutHistoryModal");
   if(modal) closeBackPopup("cutHistoryModal");
+}
+
+// 컷 히스토리 버튼 이벤트 위임
+// 화면 재구성/초기화 순서와 관계없이 버튼 클릭 시 항상 연결되도록 document에서 처리
+if(!document.documentElement.dataset.cutHistoryDelegated){
+  document.documentElement.dataset.cutHistoryDelegated = "true";
+  document.addEventListener("click", function(event){
+    const button = event.target && event.target.closest
+      ? event.target.closest("#openCutHistoryBtn")
+      : null;
+    if(!button) return;
+    event.preventDefault();
+    event.stopPropagation();
+    openCutHistory().catch(error=>{
+      console.error("컷 히스토리 창 열기 실패:", error);
+      alert("컷 히스토리 창을 열지 못했습니다: " + (error.message || String(error)));
+    });
+  }, true);
 }
 
 
@@ -7562,16 +6941,15 @@ async function renderParticipationHistory(){
   rankingBox.innerHTML="";
   detailBox.innerHTML="";
   try{
-    const {data,error}=await db.from("member_activity_log")
-      .select("user_id,nickname,cut_at")
-      .eq("server_id",serverId)
-      .gte("cut_at",since)
-      .order("cut_at",{ascending:false});
-    if(error) throw error;
+    const api=window.botamFirebaseAPI;
+    if(!api?.getMemberActivity) throw new Error("Firebase 참여 기록 조회 기능이 준비되지 않았습니다.");
+    const data=(await api.getMemberActivity(5000))
+      .filter(row=>Number(row.server_id)===serverId && new Date(row.cut_at).getTime()>=new Date(since).getTime())
+      .sort((a,b)=>new Date(b.cut_at)-new Date(a.cut_at));
     if(Number($("participationServerSelect")?.value||currentServerId)!==serverId) return;
 
     const grouped=new Map();
-    (data||[]).forEach(row=>{
+    data.forEach(row=>{
       if(!row.user_id) return;
       const key=String(row.user_id);
       const current=grouped.get(key)||{user_id:row.user_id,nickname:row.nickname||"혈맹원",total_cuts:0};
@@ -7602,13 +6980,13 @@ async function renderParticipationHistory(){
         if(!member) return;
         detailBox.innerHTML=`<div style="padding:15px;text-align:center;color:#aaa">${escapeHtml(member.nickname)}님의 기록을 불러오는 중입니다.</div>`;
         try{
-          const {data:logs,error:logError}=await db.from("member_activity_log")
-            .select("*").eq("server_id",serverId).eq("user_id",userId)
-            .gte("cut_at",since).order("cut_at",{ascending:false});
-          if(logError) throw logError;
+          const api=window.botamFirebaseAPI;
+          if(!api?.getMemberActivity) throw new Error("Firebase 참여 기록 조회 기능이 준비되지 않았습니다.");
+          const records=(await api.getMemberActivity(5000))
+            .filter(row=>Number(row.server_id)===serverId && String(row.user_id)===String(userId) && new Date(row.cut_at).getTime()>=new Date(since).getTime())
+            .sort((a,b)=>new Date(b.cut_at)-new Date(a.cut_at));
           if(Number($("participationServerSelect")?.value||currentServerId)!==serverId) return;
           const bossMap=new Map(bosses.map(b=>[String(b.id),b.name]));
-          const records=logs||[];
           detailBox.innerHTML=`<div style="color:#e8c879;font-weight:900;margin-bottom:10px">${escapeHtml(member.nickname)} · 최근 30일 상세 기록 ${records.length}건</div>${records.length?records.map((record,index)=>{
             const bossName=record.boss_name||bossMap.get(String(record.boss_id))||"알 수 없는 보스";
             return `<div style="display:flex;justify-content:space-between;gap:10px;padding:11px;margin-bottom:6px;background:#26364d;border-radius:8px"><div><div style="font-weight:900">${index+1}. ${escapeHtml(bossName)}</div><div style="font-size:11px;color:#aaa;margin-top:4px">${formatDate(record.cut_at)}</div></div><div style="color:#aaa;font-size:11px;align-self:center">컷 참여</div></div>`;
@@ -7692,8 +7070,9 @@ async function setMemberStatus(memberId,status){
   const label = status==="banned" ? "영구 추방" : status==="active" ? "추방 해제" : "탈퇴 처리";
   if(!confirm(`${target.nickname || "해당 회원"} 회원을 ${label}할까요?`)) return;
   try{
-    const {error} = await db.rpc("admin_set_member_status",{p_user_id:memberId,p_status:status});
-    if(error) throw error;
+    const api=window.botamFirebaseAPI;
+    if(!api?.adminSetMemberStatus) throw new Error("Firebase 관리자 기능이 아직 준비되지 않았습니다.");
+    await api.adminSetMemberStatus(memberId,status);
     await loadMembers();
     renderOnline();
     renderAdminMembers();
@@ -7801,14 +7180,10 @@ renderRespawnBulkManager();
 
       // 컷 기록의 외래키 제약과 관계없이 관리자가 보스를 삭제할 수 있도록
       // 실제 행과 기록은 보존하고 비활성 상태로 전환합니다.
-      const {data,error} = await db.from("bosses")
-        .update({is_active:false,updated_at:new Date().toISOString()})
-        .eq("id",b.id)
-        .select("id");
-      if(error){
-        alert("삭제 실패: "+error.message);
-        return;
-      }
+      const api=window.botamFirebaseAPI;
+      if(!api?.adminSetBossActive) throw new Error("Firebase 보스 관리 기능이 준비되지 않았습니다.");
+      await api.adminSetBossActive(b.id,false);
+      const data=[{id:b.id}];
       if(!data || data.length===0){
         alert("삭제 실패: 관리자 권한이 없거나 보스를 찾을 수 없습니다.");
         return;
@@ -7892,17 +7267,12 @@ async function saveBoss(){
     updated_at: new Date().toISOString()
   };
 
-  let result;
-
-  if(editingBossId){
-    result = await db.from("bosses")
-      .update(payload).eq("id",editingBossId);
-  }else{
-    result = await db.from("bosses").insert(payload);
-  }
-
-  if(result.error){
-    alert("저장 실패: "+result.error.message);
+  try{
+    const api=window.botamFirebaseAPI;
+    if(!api?.adminSaveBoss) throw new Error("Firebase 보스 관리 기능이 준비되지 않았습니다.");
+    await api.adminSaveBoss({...payload,bossId:editingBossId || null});
+  }catch(error){
+    alert("저장 실패: "+(error.message || error));
     return;
   }
 
@@ -7911,6 +7281,10 @@ async function saveBoss(){
   renderAll();
 }
 
+
+// 관리자 보스 추가/수정 저장 및 입력 초기화 버튼 연결
+$("addBossBtn")?.addEventListener("click",saveBoss);
+$("clearBossForm")?.addEventListener("click",resetBossForm);
 
 async function resetAllBossTimes(){
   if(!isAdmin()){
@@ -7930,12 +7304,13 @@ async function resetAllBossTimes(){
   if(btn) btn.disabled = true;
 
   try{
-    const {data,error} = await db.rpc("admin_reset_all_boss_times");
-
-    if(error) throw error;
+    const api=window.botamFirebaseAPI;
+    if(!api?.adminResetAllBossTimes) throw new Error("Firebase 관리자 기능이 아직 준비되지 않았습니다.");
+    const data=await api.adminResetAllBossTimes();
 
     await Promise.all([loadBosses(),loadCuts()]);
     alerted.clear();
+    try{const alertKey=voiceAlertStorageKey();if(alertKey)localStorage.removeItem(alertKey);}catch(_){}
     renderAll();
 
     alert(`초기화 완료! ${data ?? 0}개 보스가 초기화되었습니다.`);
@@ -7960,20 +7335,13 @@ async function changeNickname(){
     return false;
   }
 
-  const {data,error} = await db.from("profiles")
-    .update({
-      nickname: nickname,
-      character_class: characterClass || null
-    })
-    .eq("id",user.id)
-    .select("id")
-    .maybeSingle();
-
-  if(error) throw error;
-
-  if(!data){
-    throw new Error("프로필이 수정되지 않았습니다. 저장 권한을 확인해 주세요.");
-  }
+  const api=window.botamFirebaseAPI;
+  if(!api?.saveMyProfile) throw new Error("Firebase 프로필 저장 기능이 아직 준비되지 않았습니다.");
+  await api.saveMyProfile(user.id,{
+    nickname,
+    character_class: characterClass || null,
+    updated_at: new Date().toISOString()
+  });
 
   await loadProfile();
   renderAll();
@@ -8054,81 +7422,66 @@ $("closeClanMembersBtn").addEventListener("click",()=>{
 });
 
 function setupRealtime(){
-  realtimeChannels.forEach(c=>db.removeChannel(c));
-  realtimeChannels = [];
+  realtimeChannels.forEach(stop=>{
+    try{ if(typeof stop==="function") stop(); }catch(e){}
+  });
+  realtimeChannels=[];
 
-  // 현재 선택한 서버의 컷 기록만 한 번 구독합니다.
-  // 중복 구독을 제거해 저장 이벤트가 여러 번 처리되는 문제를 막습니다.
-  const channel = db.channel(`boss-command-live-${currentServerId}`)
-    .on("postgres_changes",{
-      event:"*",schema:"public",table:"cut_records",
-      filter:`server_id=eq.${currentServerId}`
-    },async()=>{
+  const api=window.botamFirebaseAPI;
+  if(!api) throw new Error("Firebase 실시간 연결 기능이 아직 준비되지 않았습니다.");
+  const onError=(label)=>(error)=>console.error(label+" 실시간 동기화 실패:",error);
+
+  realtimeChannels.push(api.watchCuts(currentServerId,rows=>{
+    cuts=rows||[];
+    renderAll();
+  },onError("컷 기록")));
+
+  realtimeChannels.push(api.watchProfile(user.id,row=>{
+    if(!row) return;
+    profile=row;
+    currentServerId=[1,2,3].includes(Number(row.last_server_id))?Number(row.last_server_id):1;
+    if((row.account_status||"active")!=="active"){
+      api.signOut().finally(()=>leaveApp());
+      alert("관리자에 의해 계정 이용이 중지되었습니다.");
+      return;
+    }
+    renderAll();
+  },onError("회원 프로필")));
+
+  realtimeChannels.push(api.watchMembers(rows=>{
+    members=rows||[];
+    renderClanMembers();
+    renderAll();
+    if(isAdmin()) renderAdminMembers();
+  },onError("회원 목록")));
+
+  realtimeChannels.push(api.watchPresence(rows=>{
+    presenceRows=rows||[];
+    renderOnline();
+  },onError("접속 상태")));
+
+  realtimeChannels.push(api.watchBosses(rows=>{
+    bosses=rows||[];
+    renderAll();
+  },onError("보스 목록")));
+
+  realtimeChannels.push(api.watchWeeklyLootSchedule(rows=>{
+    weeklyLootRows=(rows||[]).map(r=>({...r,spawn_time:String(r.spawn_time||"").slice(0,5)}));
+    weeklyLootOriginalRows=JSON.parse(JSON.stringify(weeklyLootRows));
+    if(!weeklyLootEditMode) weeklyLootRender();
+  },onError("주간 룻권 시간표")));
+
+  if(isAdmin() && api.watchMemberAccessRequests){
+    realtimeChannels.push(api.watchMemberAccessRequests(async()=>{
       try{
-        await loadCuts();
-        renderAll();
-      }catch(error){
-        console.error("컷 기록 실시간 동기화 실패:",error);
-      }
-    })
-    .on("postgres_changes",{
-      event:"*",schema:"public",table:"profiles"
-    },async()=>{
-      await loadProfile();
-      await loadMembers();
-      if(profile && (profile.account_status || "active") !== "active"){
-        await db.auth.signOut();
-        await leaveApp();
-        alert("관리자에 의해 계정 이용이 중지되었습니다.");
-        return;
-      }
-      renderAll();
-    })
-    .on("postgres_changes",{
-      event:"*",schema:"public",table:"presence"
-    },async()=>{
-      await loadPresence();
-      renderOnline();
-    })
-    .on("postgres_changes",{
-      event:"*",schema:"public",table:"member_access"
-    },async()=>{
-      if(!isAdmin()) return;
-      try{
+        await loadAdminPendingTasks();
         await loadMembers();
-        await loadAdminPendingTasks();
         renderAdminMembers();
-      }catch(error){
-        console.error("신규 회원 승인 대기 실시간 갱신 실패:",error);
-      }
-    })
-    .on("postgres_changes",{
-      event:"*",schema:"public",table:"account_recovery_requests"
-    },async()=>{
-      if(!isAdmin()) return;
-      try{
-        await loadAdminPendingTasks();
-        await loadRecoveryRequests();
-      }catch(error){
-        console.error("계정 복구 요청 실시간 갱신 실패:",error);
-      }
-    })
-    .subscribe();
+      }catch(error){console.error("신규 회원 승인 실시간 갱신 실패:",error);}
+    },onError("회원 승인 요청")));
+  }
 
-  realtimeChannels.push(channel);
-
-  const weeklyChannel = db.channel("weekly-loot-live")
-    .on("postgres_changes",{
-      event:"*",schema:"public",table:"weekly_loot_schedule"
-    },async()=>{
-      if(!weeklyLootEditMode){
-        try{await weeklyLootLoad();}catch(e){console.error("주간 룻권 실시간 갱신 실패",e);}
-      }
-    })
-    .subscribe();
-  realtimeChannels.push(weeklyChannel);
 }
-
 
 // =========================================
 // KOBOT 음성 컷 입력 - 호출어 없이 상시 인식
@@ -8561,10 +7914,18 @@ function kobotParseCutTimeFromSpeech(text){
 
   let hour = NaN, minute = NaN;
   const period = /(오후|저녁|밤)/.test(compact) ? "pm" : /(오전|새벽|아침)/.test(compact) ? "am" : "";
+  // "지금", "현재", "방금"은 기기 현지 시각 그대로 컷 시각으로 사용합니다.
+  if(/(지금|현재|방금|바로)/.test(compact)){
+    const now = new Date();
+    now.kobotUseManualForm = true;
+    return now;
+  }
+
   let match = compact.match(/([0-9영공일이삼사오육륙칠팔구한두세네다섯여섯일곱여덟아홉열]+)시([0-9영공일이삼사오육칠팔구십]+)?분?/);
   if(match){
     hour = kobotParseSpokenNumber(match[1]);
-    minute = match[2] ? kobotParseSpokenNumber(match[2]) : 0;
+    // "세시 반", "오후 열한시반"은 30분으로 처리합니다.
+    minute = /시반/.test(compact) ? 30 : (match[2] ? kobotParseSpokenNumber(match[2]) : 0);
   }
 
   if(!Number.isFinite(hour)){
@@ -8704,32 +8065,14 @@ async function kobotRollbackLastCut(boss){
       throw new Error("이전 컷 기록이 없어 시간을 되돌릴 수 없어요.");
     }
 
-    // 방금 등록된 최신 기록은 10분 삭제 대기로 보내고,
-    // 직전 기록은 다시 활성화해 타이머가 이전 시간부터 계산되게 합니다.
-    const deleteAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
-
-    const {error:latestError} = await db
-      .from("cut_records")
-      .update({pending_delete_at:deleteAt})
-      .eq("id",latest.id)
-      .eq("server_id",currentServerId);
-
-    if(latestError) throw latestError;
-
-    const {error:previousError} = await db
-      .from("cut_records")
-      .update({pending_delete_at:null})
-      .eq("id",previous.id)
-      .eq("server_id",currentServerId);
-
-    if(previousError){
-      // 이전 기록 복구에 실패하면 최신 기록의 삭제 대기도 원상 복구합니다.
-      await db.from("cut_records")
-        .update({pending_delete_at:latest.pending_delete_at || null})
-        .eq("id",latest.id)
-        .eq("server_id",currentServerId);
-      throw previousError;
-    }
+    // Firebase 서버 함수에서 최신 기록을 삭제 대기로 보내고 이전 기록을 복구합니다.
+    const api=window.botamFirebaseAPI;
+    if(!api?.rollbackCut) throw new Error("Firebase 컷 복구 기능이 준비되지 않았습니다.");
+    await api.rollbackCut({
+      bossId: boss.id,
+      serverId: currentServerId,
+      selectedRecordId: latest.id
+    });
 
     await loadCuts();
     renderAll();
@@ -8788,10 +8131,9 @@ function kobotIsPersonQuery(compact){
   return /(누가|누구|입력했|기록했|마지막으로|최근기록|최근입력|작성자)/.test(compact);
 }
 async function kobotRefreshQueryCuts(){
-  const {data,error}=await db.from("cut_records").select("*")
-    .eq("server_id",currentServerId).order("cut_at",{ascending:false});
-  if(error) throw error;
-  cuts=data || [];
+  const api=window.botamFirebaseAPI;
+  if(!api?.getCuts) throw new Error("Firebase 컷 기록 기능이 준비되지 않았습니다.");
+  cuts=(await api.getCuts(currentServerId,500))||[];
 }
 async function kobotAnswerBossQuery(boss,compact){
   if(!boss){
@@ -8807,13 +8149,13 @@ async function kobotAnswerBossQuery(boss,compact){
     }
     let enteredAt=null;
     try{
-      const {data,error}=await db.from("cut_record_history")
-        .select("changed_at,new_data").eq("server_id",currentServerId)
-        .eq("action","INSERT").order("changed_at",{ascending:false}).limit(300);
-      if(!error && Array.isArray(data)){
+      const api=window.botamFirebaseAPI;
+      const data=api?.getServerHistory ? await api.getServerHistory(currentServerId,500) : [];
+      if(Array.isArray(data)){
         const event=data.find(row=>
           String(row.new_data?.id)===String(record.id) &&
-          String(row.new_data?.boss_id)===String(boss.id)
+          String(row.new_data?.boss_id)===String(boss.id) &&
+          row.action==="INSERT"
         );
         if(event) enteredAt=event.changed_at;
       }
@@ -8983,8 +8325,9 @@ function kobotHandleCommand(transcript){
     return;
   }
 
-  // 이전 저장 확인이 남아 있어도 새 보스 컷 명령을 우선 처리합니다.
-  if(boss && cutWord && !cutAt && kobotPendingConfirmation){
+  // 이전 저장 확인 중 새 보스 이름이 들어오면 새 명령을 우선 처리합니다.
+  // 기존 확인 대기와 무관하게 다음 보스 컷 명령을 연속으로 입력할 수 있습니다.
+  if(boss && kobotPendingConfirmation){
     kobotPendingConfirmation=null;
     kobotPendingCut=null;
     kobotPendingCutTime=null;
@@ -9003,6 +8346,13 @@ function kobotHandleCommand(transcript){
   // 보스와 시간이 모두 인식되면 바로 저장하지 않고 한 번 더 확인합니다.
   // 확인 대기 중에는 '네/예/맞아/등록해'만 저장을 진행하고, 취소 표현은 위에서 처리합니다.
   if(kobotPendingConfirmation){
+    // 저장 확인 중 보스 이름 없이 새 시각만 말하면 같은 보스의 컷 시각을 정정합니다.
+    if(cutAt){
+      const pendingBoss = kobotPendingConfirmation.boss;
+      kobotPendingConfirmation = null;
+      kobotRequestCutConfirmation(pendingBoss,cutAt);
+      return;
+    }
     if(kobotIsPositiveConfirmation(compact)){
       const confirmed = kobotPendingConfirmation;
       kobotPendingConfirmation = null;
@@ -9274,9 +8624,12 @@ function stopKobot(){
 }
 
 
-async function enterApp(currentUser){
-  user = currentUser;
+async function enterApp(currentUser, initialProfile=null){
+  user = currentUser ? {...currentUser,id:currentUser.uid||currentUser.id} : null;
+  alerted = new Set();
+  loadPersistedVoiceAlerts();
   loadVoiceMasterState();
+  loadPushMasterState();
   kobotLoadReplyMode();
 
   kobotReplyHistory = [];
@@ -9290,22 +8643,20 @@ async function enterApp(currentUser){
 
 
 try{
-await loadAll();
-try{await weeklyLootLoad();}catch(e){console.warn("주간 룻권 시간표 초기 로드 실패:",e.message);}
-await loadMyAlertSettings();
-await loadAdminPushSettings();
-
+await loadAll(initialProfile);
 
   const accountStatus = profile.account_status || "active";
 
     if(accountStatus !== "active"){
-      await db.auth.signOut();
+      await window.botamFirebaseAPI.signOut();
       await leaveApp();
       alert(accountStatus==="banned" ? "관리자에 의해 영구 추방된 계정입니다." : "탈퇴 처리된 계정입니다. 관리자에게 문의하세요.");
       return;
     }
-    await updatePresence();
-    setupRealtime();
+    // 알림 설정과 접속 상태 저장은 보스 화면을 띄운 뒤 백그라운드에서 처리합니다.
+    loadMyAlertSettings().catch(error=>console.warn("개인 알림 설정 초기 조회 실패:",error));
+    loadAdminPushSettings().catch(error=>console.warn("관리자 푸시 설정 초기 조회 실패:",error));
+    updatePresence().catch(error=>console.warn("접속 상태 초기 저장 실패:",error));
     kobotSetStatus("코봇 시작 버튼을 누르면 사용할 수 있어요.");
     kobotSetMessage("컷 입력을 사용하려면 코봇 시작을 누르고 보스 이름과 컷 시간을 바로 말씀해 주세요.");
   }catch(e){
@@ -9317,7 +8668,7 @@ await loadAdminPushSettings();
 async function leaveApp(){
   stopKobot();
   soundOn = false;
-  realtimeChannels.forEach(c=>db.removeChannel(c));
+  realtimeChannels.forEach(stop=>{try{if(typeof stop==="function") stop();}catch(e){}});
   realtimeChannels = [];
   user = null;
   profile = null;
@@ -9333,103 +8684,36 @@ async function leaveApp(){
   if($("miniPopupBtn")) $("miniPopupBtn").style.display = "none";
 }
 
+["email","password"].forEach(id=>{
+  const field=$(id);
+  if(field)field.addEventListener("keydown",event=>{
+    if(event.key==="Enter"){event.preventDefault();$("loginBtn").click();}
+  });
+});
+
 $("loginBtn").addEventListener("click",async()=>{
   message("");
   const email = $("email").value.trim();
   const password = $("password").value;
 
-  const {data,error} = await db.auth.signInWithPassword({email,password});
-  if(error) return message("로그인 실패: "+error.message);
-  await enterApp(data.user);
-});
-
-
-// 비밀번호 찾기 버튼: 별도 신청 화면 열기
-$("forgotPasswordBtn").addEventListener("click",()=>{
-  $("auth").style.display = "none";
-  $("forgotPasswordBox").style.display = "block";
-
-  $("forgotPasswordEmail").value = "";
-  $("forgotPasswordMessage").textContent = "";
-});
-
-
-// 아이디 찾기 버튼: 별도 신청 화면 열기
-$("forgotAccountBtn").addEventListener("click",()=>{
-  $("auth").style.display = "none";
-  $("forgotAccountBox").style.display = "block";
-
-  $("forgotAccountNickname").value = "";
-  $("forgotAccountNewEmail").value = "";
-  $("forgotAccountMessage").textContent = "";
-});
-
-
-
-// 아이디 찾기 신청 전송
-$("forgotAccountSubmitBtn").addEventListener("click",async()=>{
-  const nickname = $("forgotAccountNickname").value.trim();
-  const newEmail = $("forgotAccountNewEmail").value.trim();
-
-  if(!nickname){
-    $("forgotAccountMessage").textContent = "가입 당시 닉네임을 입력해 주세요.";
-    $("forgotAccountNickname").focus();
-    return;
-  }
-
-  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(newEmail)){
-    $("forgotAccountMessage").textContent = "변경할 새 이메일 주소를 올바르게 입력해 주세요.";
-    $("forgotAccountNewEmail").focus();
-    return;
-  }
-
-  const btn = $("forgotAccountSubmitBtn");
-  btn.disabled = true;
-  $("forgotAccountMessage").textContent = "신청을 전송하고 있습니다...";
-
+  const button=$("loginBtn");
+  if(button.disabled) return;
+  button.disabled=true;
+  button.textContent="로그인 확인 중...";
   try{
-    const {data,error} = await db.functions.invoke(
-      "submit-account-recovery",
-      {
-        body:{
-          request_type:"email_recovery",
-          nickname,
-          new_email:newEmail
-        }
-      }
-    );
-
-    if(error) throw error;
-
-    if(!data || !data.success){
-      throw new Error(data?.error || "신청 접수에 실패했습니다.");
-    }
-
-    $("forgotAccountMessage").textContent =
-      "아이디 찾기 신청이 접수되었습니다. 관리자 확인 후 승인 결과를 안내받으세요.";
-
-    $("forgotAccountNickname").value = "";
-    $("forgotAccountNewEmail").value = "";
-
+    // Firebase 모듈 로딩이 끝나기 전에 버튼을 누르는 경우도 기다린 뒤 로그인합니다.
+    const api=await firebaseApiReady;
+    if(!api?.signIn) throw new Error("Firebase 로그인 기능을 불러오지 못했습니다. 새로고침 후 다시 시도해 주세요.");
+    const result=await api.signIn(email,password);
+    await enterApp(result.user,result.profile);
   }catch(error){
-    console.error("아이디 찾기 신청 실패:",error);
-    $("forgotAccountMessage").textContent = "신청 실패: " + error.message;
+    console.error("[보탐봇] 로그인 실패:",error);
+    message("로그인 실패: "+(error.message||error));
   }finally{
-    btn.disabled = false;
+    button.disabled=false;
+    button.textContent="로그인";
   }
 });
-  
-
-// 아이디 찾기 신청 취소
-$("forgotAccountCancelBtn").addEventListener("click",()=>{
-  $("forgotAccountBox").style.display = "none";
-  $("auth").style.display = "block";
-
-  $("forgotAccountMessage").textContent = "";
-  $("forgotAccountNickname").value = "";
-  $("forgotAccountNewEmail").value = "";
-});
-
 
 
 // 회원가입
@@ -9455,20 +8739,23 @@ if(box.style.display === "none"){
     return message("비밀번호는 6자 이상 입력하세요.");
   }
 
-  const {data,error} = await db.auth.signUp({
-    email,
-    password,
-    options:{data:{nickname}}
-  });
-
-  if(error){
-    return message("회원가입 실패: " + error.message);
-  }
-
-  if(data.session){
-    await enterApp(data.user);
-  }else{
-    message("회원가입이 완료되었습니다. 이메일 인증이 필요한 경우 인증 후 로그인하세요.");
+  const button=$("signupBtn");
+  if(button.disabled) return;
+  button.disabled=true;
+  try{
+    const api=await firebaseApiReady;
+    if(!api?.signUp) throw new Error("Firebase 회원가입 기능을 불러오지 못했습니다. 새로고침 후 다시 시도해 주세요.");
+    await api.signUp(email,password,nickname);
+    $("signupNickBox").style.display="none";
+    $("signupBtn").textContent="회원가입";
+    $("signupCancelBtn").style.display="none";
+    $("signupNick").value="";
+    message("회원가입 신청이 완료되었습니다. 관리자 승인 후 로그인할 수 있습니다.");
+  }catch(error){
+    console.error("[보탐봇] 회원가입 실패:",error);
+    message("회원가입 실패: "+(error.message||error));
+  }finally{
+    button.disabled=false;
   }
 });
 
@@ -9483,413 +8770,55 @@ $("signupCancelBtn").addEventListener("click",()=>{
 });
 
 
-// 비밀번호 찾기 신청 전송
-$("forgotPasswordSubmitBtn").addEventListener("click",async()=>{
-  const email = $("forgotPasswordEmail").value.trim();
-
-  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){
-    $("forgotPasswordMessage").textContent = "가입 당시 이메일 주소를 올바르게 입력해 주세요.";
-    $("forgotPasswordEmail").focus();
-    return;
-  }
-
-  const btn = $("forgotPasswordSubmitBtn");
-  btn.disabled = true;
-  $("forgotPasswordMessage").textContent = "신청을 전송하고 있습니다...";
-
-  try{
-    const {data,error} = await db.functions.invoke(
-      "submit-account-recovery",
-      {
-        body:{
-          request_type:"password_reset",
-          email
-        }
-      }
-    );
-
-    if(error) throw error;
-
-    if(!data || !data.success){
-      throw new Error(data?.error || "신청 접수에 실패했습니다.");
-    }
-
-    $("forgotPasswordMessage").textContent =
-      "비밀번호 찾기 신청이 접수되었습니다. 관리자 확인 후 승인 결과를 안내받으세요.";
-
-    $("forgotPasswordEmail").value = "";
-
-  }catch(error){
-    console.error("비밀번호 찾기 신청 실패:",error);
-    $("forgotPasswordMessage").textContent = "신청 실패: " + error.message;
-  }finally{
-    btn.disabled = false;
-  }
-});
-
-// 비밀번호 찾기 신청 취소
-$("forgotPasswordCancelBtn").addEventListener("click",()=>{
-  $("forgotPasswordBox").style.display = "none";
-  $("forgotAccountBox").style.display = "none";
-  $("recoveryCompleteBox").style.display = "none";
-
-  $("auth").style.display = "block";
-
-  $("forgotPasswordMessage").textContent = "";
-  $("forgotPasswordEmail").value = "";
-
-  $("forgotAccountMessage").textContent = "";
-  $("recoveryMessage").textContent = "";
-});
-  
-
-  
-// 복구 유형에 따라 입력란 표시
-$("recoveryType").addEventListener("change",()=>{
-  const type = $("recoveryType").value;
-
-  $("recoveryEmailField").style.display =
-    type === "email_recovery" ? "block" : "none";
-
-  $("recoveryPasswordField").style.display =
-    type === "password_reset" ? "block" : "none";
-
-  $("recoveryNewEmail").value = "";
-  $("recoveryNewPassword").value = "";
-  $("recoveryMessage").textContent = "";
-});
-
-  
-
-// 관리자 승인 후 계정 복구 화면 열기
-$("recoveryOpenBtn").addEventListener("click",()=>{
-  $("auth").style.display = "none";
-  $("recoveryCompleteBox").style.display = "block";
-
-  $("recoveryMessage").textContent = "";
-  $("recoveryType").value = "";
-  $("recoveryToken").value = "";
-  $("recoveryNewEmail").value = "";
-  $("recoveryNewPassword").value = "";
-  $("recoveryType").value = "";
-
-  $("recoveryEmailField").style.display = "none";
-  $("recoveryPasswordField").style.display = "none";
-});
-
-// 계정 복구 완료
-$("recoveryCompleteBtn").addEventListener("click",async()=>{
-  const token = $("recoveryToken").value.trim();
-  const newEmail = $("recoveryNewEmail").value.trim();
-  const newPassword = $("recoveryNewPassword").value;
-
-  if(!token){
-    $("recoveryMessage").textContent = "관리자에게 받은 복구 토큰을 입력해 주세요.";
-    $("recoveryToken").focus();
-    return;
-  }
-
-
-  const recoveryType = $("recoveryType").value;
-
-  if(!recoveryType){
-    $("recoveryMessage").textContent = "복구 유형을 먼저 선택해 주세요.";
-    $("recoveryType").focus();
-    return;
-  }
-
-  const isEmailRecovery = recoveryType === "email_recovery";
-  const isPasswordRecovery = recoveryType === "password_reset";
-
-  if(isEmailRecovery && !newEmail){
-    $("recoveryMessage").textContent = "변경할 새 이메일 주소를 입력해 주세요.";
-    $("recoveryNewEmail").focus();
-    return;
-  }
-
-  if(isPasswordRecovery && !newPassword){
-    $("recoveryMessage").textContent = "새 비밀번호를 입력해 주세요.";
-    $("recoveryNewPassword").focus();
-    return;
-  }
-
-  if(isEmailRecovery && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(newEmail)){
-    $("recoveryMessage").textContent = "새 이메일 주소를 올바르게 입력해 주세요.";
-    $("recoveryNewEmail").focus();
-    return;
-  }
-
-  if(isPasswordRecovery && (newPassword.length < 8 || newPassword.length > 72)){
-    $("recoveryMessage").textContent = "새 비밀번호는 8~72자로 입력해 주세요.";
-    $("recoveryNewPassword").focus();
-    return;
-  }
-
-
-  const btn = $("recoveryCompleteBtn");
-  btn.disabled = true;
-  $("recoveryMessage").textContent = "계정 복구를 처리하고 있습니다...";
-
-  try{
-    const {data,error} = await db.functions.invoke(
-      "complete-account-recovery",
-      {
-        body:{
-          token,
-          new_email: isEmailRecovery ? newEmail : null,
-          new_password: isPasswordRecovery ? newPassword : null
-        }
-      }
-    );
-
-    if(error) throw error;
-
-    if(!data || !data.success){
-      throw new Error(data?.error || "계정 복구에 실패했습니다.");
-    }
-
-    $("recoveryMessage").textContent = data.message;
-
-    $("recoveryToken").value = "";
-    $("recoveryNewEmail").value = "";
-    $("recoveryNewPassword").value = "";
-    $("recoveryType").value = "";
-
-    setTimeout(()=>{
-      $("recoveryCompleteBox").style.display = "none";
-      $("auth").style.display = "block";
-      $("recoveryEmailField").style.display = "none";
-      $("recoveryPasswordField").style.display = "none";
-      message("복구가 완료되었습니다. 변경된 계정 정보로 로그인해 주세요.");
-    },1500);
-
-  }catch(error){
-    console.error("계정 복구 실패:",error);
-    $("recoveryMessage").textContent = "복구 실패: " + error.message;
-  }finally{
-    btn.disabled = false;
-  }
-});
-
-// 계정 복구 화면 닫기
-$("recoveryCancelBtn").addEventListener("click",()=>{
-  $("recoveryCompleteBox").style.display = "none";
-  $("auth").style.display = "block";
-
-  $("recoveryMessage").textContent = "";
-  $("recoveryToken").value = "";
-  $("recoveryNewEmail").value = "";
-  $("recoveryNewPassword").value = "";
-
-  $("recoveryEmailField").style.display = "none";
-  $("recoveryPasswordField").style.display = "none";
-});
-
-
-// 로그아웃
-$("logoutBtn").addEventListener("click",async()=>{
-  if(!confirm("로그아웃 하시겠습니까?")) return;
-
-  const {error} = await db.auth.signOut();
-
-  if(error){
-    alert("로그아웃 실패: " + error.message);
-    return;
-  }
-
-  await leaveApp();
-});
-
-
-
-  
-$("openCutHistoryBtn").addEventListener("click",()=>{
-  openCutHistory();
-});
-$("addBossBtn").addEventListener("click",saveBoss);
-$("resetAllBossBtn").addEventListener("click",resetAllBossTimes);
-$("clearBossForm").addEventListener("click",resetBossForm);
-
-
-
-// =========================================
-// 게임 혈맹 채팅 자동인식 연결 설정
-// =========================================
-function ensureGameChatBridgeUI(){
-  if($("gameChatBridgeModal")) return;
-  const modal=document.createElement("div");
-  modal.id="gameChatBridgeModal";
-  modal.style.cssText="display:none;position:fixed;inset:0;z-index:10050;background:rgba(0,0,0,.88);overflow:auto;padding:18px 12px";
-  modal.innerHTML=`
-    <div style="max-width:520px;margin:18px auto;background:#172235;border:1px solid #8b713c;border-radius:16px;padding:18px;color:#f4ead1;box-shadow:0 15px 45px #0009">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
-        <h2 style="margin:0;font-size:19px">게임 채팅 자동인식</h2>
-        <button class="ghost" id="closeGameChatBridgeBtn" type="button">닫기</button>
-      </div>
-      <p style="font-size:12px;color:#c8c0ae;line-height:1.6;margin:10px 0 14px">
-        현재 선택 서버 <b id="gameChatCurrentServer">${Number(currentServerId)||1}번</b> 기준으로 게임 캐릭터 닉네임을 연결하고 인식 기기를 등록합니다.
-      </p>
-      <section style="background:#202d42;border:1px solid #46536a;border-radius:12px;padding:13px;margin-bottom:12px">
-        <h3 style="font-size:15px;margin:0 0 8px">1. 내 게임 캐릭터 닉네임 연결</h3>
-        <label style="font-size:12px">게임 내 혈맹 채팅에 표시되는 내 캐릭터 이름</label>
-        <input id="gameChatNicknameInput" maxlength="60" placeholder="예: 홍길동" style="width:100%;margin-top:6px">
-        <button class="primary" id="saveGameChatNicknameBtn" type="button" style="width:100%;margin-top:8px">게임 닉네임 저장</button>
-        <div id="gameChatMappingMessage" style="font-size:12px;color:#d8c89f;margin-top:8px"></div>
-        <div id="gameChatMappingsList" style="font-size:12px;color:#c8c0ae;margin-top:7px"></div>
-      </section>
-      <section style="background:#202d42;border:1px solid #46536a;border-radius:12px;padding:13px;margin-bottom:12px">
-        <h3 style="font-size:15px;margin:0 0 8px">2. 채팅을 읽을 기기 등록</h3>
-        <label style="font-size:12px">기기 이름</label>
-        <input id="gameChatDeviceNameInput" maxlength="80" placeholder="예: 내 갤럭시 / 집 PC" style="width:100%;margin-top:6px">
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:9px">
-          <button class="ghost" id="registerAndroidChatDeviceBtn" type="button">스마트폰 등록</button>
-          <button class="ghost" id="registerWindowsChatDeviceBtn" type="button">PC 등록</button>
-        </div>
-        <label style="font-size:12px;display:block;margin-top:12px">발급된 기기 인증키 (발급 직후 한 번만 표시)</label>
-        <textarea id="gameChatDeviceToken" rows="3" readonly placeholder="기기를 등록하면 인증키가 여기에 표시됩니다." style="width:100%;margin-top:6px;resize:vertical"></textarea>
-        <button class="ghost" id="copyGameChatDeviceTokenBtn" type="button" style="width:100%;margin-top:7px">인증키 복사</button>
-        <div id="gameChatDeviceMessage" style="font-size:12px;color:#d8c89f;margin-top:8px"></div>
-        <div id="gameChatDevicesList" style="font-size:12px;color:#c8c0ae;margin-top:8px"></div>
-      </section>
-      <section style="background:#202d42;border:1px solid #46536a;border-radius:12px;padding:13px">
-        <h3 style="font-size:15px;margin:0 0 8px">3. 최근 채팅 명령 처리 내역</h3>
-        <div id="gameChatLogsList" style="font-size:12px;color:#c8c0ae;line-height:1.6">불러오는 중...</div>
-      </section>
-      <p style="font-size:11px;color:#a9a18f;line-height:1.5;margin:12px 2px 0">
-        기기 등록과 닉네임 연결은 준비되었습니다. 실제 화면 OCR 프로그램과 스마트폰 앱은 다음 개발 단계에서 연결합니다. 인증키는 다른 사람에게 공유하지 마세요.
-      </p>
-    </div>`;
-  document.body.appendChild(modal);
-
-  $("closeGameChatBridgeBtn").addEventListener("click",()=>closeBackPopup("gameChatBridgeModal"));
-  modal.addEventListener("click",e=>{if(e.target===modal) closeBackPopup("gameChatBridgeModal");});
-
-  $("saveGameChatNicknameBtn").addEventListener("click",saveGameChatNicknameMapping);
-  $("registerAndroidChatDeviceBtn").addEventListener("click",()=>registerGameChatDevice("android"));
-  $("registerWindowsChatDeviceBtn").addEventListener("click",()=>registerGameChatDevice("windows"));
-  $("copyGameChatDeviceTokenBtn").addEventListener("click",async()=>{
-    const token=$("gameChatDeviceToken").value.trim();
-    if(!token){alert("먼저 기기를 등록해 주세요.");return;}
-    try{
-      await navigator.clipboard.writeText(token);
-      $("gameChatDeviceMessage").textContent="인증키를 복사했습니다.";
-    }catch(e){
-      prompt("인증키를 복사해 안전한 곳에 보관하세요.",token);
-    }
-  });
-}
-
-function normalizeGameChatNickname(value){
-  return String(value||"").normalize("NFKC").trim().replace(/\s+/gu,"").toLocaleLowerCase("ko-KR");
-}
-
-async function loadGameChatBridgeData(){
-  if(!user) return;
-  const serverId=Number(currentServerId)||1;
-  $("gameChatCurrentServer").textContent=serverId+"번";
-  const [mappingResult,deviceResult,logResult]=await Promise.all([
-    db.from("game_chat_member_mappings").select("id,game_nickname,server_id").eq("user_id",user.id).eq("server_id",serverId).order("created_at",{ascending:true}),
-    db.from("chat_capture_devices").select("id,platform,device_name,server_id,enabled,last_seen_at,created_at").eq("owner_user_id",user.id).order("created_at",{ascending:false}),
-    db.from("game_chat_command_logs").select("id,game_nickname,action,cut_at,raw_message,status,result_detail,created_at").eq("owner_user_id",user.id).order("created_at",{ascending:false}).limit(10)
-  ]);
-  if(mappingResult.error) throw mappingResult.error;
-  if(deviceResult.error) throw deviceResult.error;
-  if(logResult.error) throw logResult.error;
-
-  const mappings=mappingResult.data||[];
-  $("gameChatMappingsList").innerHTML=mappings.length
-    ? "연결된 게임 닉네임: "+mappings.map(x=>"<b>"+escapeHtml(x.game_nickname)+"</b>").join(", ")
-    : "아직 연결된 게임 닉네임이 없습니다.";
-  if(mappings.length && !$("gameChatNicknameInput").value) $("gameChatNicknameInput").value=mappings[0].game_nickname;
-
-  const devices=deviceResult.data||[];
-  $("gameChatDevicesList").innerHTML=devices.length
-    ? "<b>등록 기기</b><br>"+devices.map(d=>
-      (d.platform==="android"?"스마트폰":"PC")+" · "+escapeHtml(d.device_name||"이름 없음")+" · "+d.server_id+"번 서버 · "+(d.enabled?"사용 중":"중지")+
-      (d.last_seen_at?" · 최근 연결 "+new Date(d.last_seen_at).toLocaleString("ko-KR"):" · 아직 연결 기록 없음")
-    ).join("<br>")
-    : "등록된 기기가 없습니다.";
-
-  const statusNames={
-    saved:"자동 저장 완료",cancelled:"컷 취소 완료",duplicate_cut:"이미 등록된 컷",
-    duplicate_message:"중복 채팅 무시",unmapped_member:"게임 닉네임 연결 필요",
-    unknown_boss:"보스 이름 확인 필요",ambiguous_boss:"별칭 중복",invalid_time:"시각 오류",
-    cancel_not_found:"취소할 기록 없음",cancel_ambiguous:"일치 기록 여러 건"
-  };
-  const logs=logResult.data||[];
-  $("gameChatLogsList").innerHTML=logs.length
-    ? logs.map(log=>"<div style='padding:7px 0;border-bottom:1px solid #46536a'><b>"+escapeHtml(log.raw_message)+"</b><br>"+
-      escapeHtml(log.game_nickname||"닉네임 없음")+" · "+escapeHtml(statusNames[log.status]||log.status)+"<br>"+
-      "<span style='color:#9ba7b8'>"+new Date(log.created_at).toLocaleString("ko-KR")+"</span></div>").join("")
-    : "아직 처리된 채팅 명령이 없습니다.";
-}
-
-async function saveGameChatNicknameMapping(){
-  if(!user){alert("로그인 후 이용해 주세요.");return;}
-  const nickname=$("gameChatNicknameInput").value.trim();
-  const normalized=normalizeGameChatNickname(nickname);
-  if(!nickname||!normalized){alert("게임 캐릭터 닉네임을 입력해 주세요.");return;}
-  $("saveGameChatNicknameBtn").disabled=true;
-  $("gameChatMappingMessage").textContent="저장 중...";
-  try{
-    const {error}=await db.from("game_chat_member_mappings").upsert({
-      server_id:Number(currentServerId)||1,
-      game_nickname:nickname,
-      normalized_game_nickname:normalized,
-      user_id:user.id,
-      updated_at:new Date().toISOString()
-    },{onConflict:"server_id,normalized_game_nickname"});
-    if(error) throw error;
-    $("gameChatMappingMessage").textContent="게임 닉네임을 연결했습니다.";
-    await loadGameChatBridgeData();
-  }catch(error){
-    console.error("게임 닉네임 연결 실패:",error);
-    $("gameChatMappingMessage").textContent="저장 실패: 이미 다른 회원이 사용 중인 게임 닉네임일 수 있습니다.";
-  }finally{
-    $("saveGameChatNicknameBtn").disabled=false;
-  }
-}
-
-async function registerGameChatDevice(platform){
-  if(!user){alert("로그인 후 이용해 주세요.");return;}
-  const btn=$(platform==="android"?"registerAndroidChatDeviceBtn":"registerWindowsChatDeviceBtn");
-  const message=$("gameChatDeviceMessage");
-  btn.disabled=true;
-  message.textContent="기기 인증키 발급 중...";
-  try{
-    const deviceName=$("gameChatDeviceNameInput").value.trim()||(platform==="android"?"갤럭시 스마트폰":"PC");
-    const {data,error}=await db.functions.invoke("game-chat-bridge",{
-      body:{action:"register_device",platform,device_name:deviceName,server_id:Number(currentServerId)||1}
-    });
-    if(error) throw error;
-    if(!data?.device_token) throw new Error(data?.error||"기기 인증키를 받지 못했습니다.");
-    $("gameChatDeviceToken").value=data.device_token;
-    message.textContent="기기 등록 완료. 인증키를 복사해 해당 기기 앱에 입력하세요.";
-    await loadGameChatBridgeData();
-  }catch(error){
-    console.error("게임 채팅 기기 등록 실패:",error);
-    message.textContent="기기 등록 실패: "+(error?.message||"로그인 상태를 확인해 주세요.");
-  }finally{
-    btn.disabled=false;
-  }
-}
-
-async function openGameChatBridgeSettings(){
-  if(!user){alert("로그인 후 채팅 자동인식을 설정할 수 있습니다.");return;}
-  ensureGameChatBridgeUI();
-  const modal=$("gameChatBridgeModal");
-  modal.style.display="block";
-  openBackPopup("gameChatBridgeModal");
-  try{
-    await loadGameChatBridgeData();
-  }catch(error){
-    console.error("채팅 자동인식 설정 불러오기 실패:",error);
-    $("gameChatLogsList").textContent="설정 정보를 불러오지 못했습니다: "+(error?.message||error);
-  }
-}
-
 $("voiceMasterBtn")?.addEventListener("click",toggleVoiceMaster);
+
+let pushMasterOn = false;
+function applyPushMasterState(){
+  const btn=$("pushMasterBtn");
+  if(!btn)return;
+  btn.textContent=pushMasterOn?"푸시 ON":"푸시 OFF";
+  btn.classList.toggle("is-on",pushMasterOn);
+  btn.classList.toggle("is-off",!pushMasterOn);
+  btn.setAttribute("aria-pressed",String(pushMasterOn));
+  const setting=$("personalPushEnabled");
+  if(setting) setting.checked=pushMasterOn;
+  updatePersonalAlertTestButtons();
+}
+function loadPushMasterState(){
+  let saved=null;
+  try{saved=localStorage.getItem("botam_push_master_"+user.id);}catch(_){}
+  pushMasterOn=saved==="true";
+  applyPushMasterState();
+}
+async function togglePushMaster(){
+  if(!user)return;
+  const api=window.botamFirebaseAPI;
+  const btn=$("pushMasterBtn");
+  if(btn)btn.disabled=true;
+  try{
+    if(!pushMasterOn){
+      if(!api?.enableAppPush)throw new Error("FCM 모듈이 아직 준비되지 않았습니다. 새로고침 후 다시 시도해 주세요.");
+      await api.enableAppPush(user.id);
+      pushMasterOn=true;
+    }else{
+      if(!api?.disableAppPush)throw new Error("FCM 모듈이 아직 준비되지 않았습니다.");
+      await api.disableAppPush(user.id);
+      pushMasterOn=false;
+    }
+    try{localStorage.setItem("botam_push_master_"+user.id,String(pushMasterOn));}catch(_){}
+    applyPushMasterState();
+    if($("personalPushMessage"))$("personalPushMessage").textContent=pushMasterOn?"이 기기의 FCM 등록이 완료되었습니다. 자동 보스 알림 발송은 발송 서버 연결 후 사용할 수 있습니다.":"이 기기의 FCM 등록을 해제했습니다.";
+  }catch(error){
+    alert("푸시 설정 실패: "+(error?.message||error));
+  }finally{if(btn)btn.disabled=false;}
+}
+
 $("pushMasterBtn")?.addEventListener("click",togglePushMaster);
+window.addEventListener("storage",event=>{
+  if(!user?.id || event.key!=="botam_push_master_"+user.id) return;
+  pushMasterOn=event.newValue==="true";
+  applyPushMasterState();
+});
 
 
 $("personalAlertBtn").addEventListener("click",async()=>{
@@ -10034,141 +8963,28 @@ setInterval(async()=>{
   }
 },300000);
 
-/* 인증 상태 복구 */
-db.auth.getSession().then(async({data,error})=>{
-  if(error){
-    message("인증 상태 확인 실패: "+error.message);
-    return;
-  }
-  if(data.session?.user){
-    await enterApp(data.session.user);
-  }
-});
+/* Firebase 인증 상태는 아래 watchAuth에서 복구합니다. */
 
-
-function showPasswordRecoveryForm(){
-  if(document.getElementById("passwordRecoveryModal")) return;
-
-  const modal = document.createElement("div");
-  modal.id = "passwordRecoveryModal";
-  modal.style.cssText = `
-    position:fixed;
-    inset:0;
-    z-index:200000;
-    background:rgba(0,0,0,.92);
-    display:flex;
-    align-items:center;
-    justify-content:center;
-    padding:20px;
-    box-sizing:border-box;
-  `;
-
-  modal.innerHTML = `
-    <div style="
-      width:100%;
-      max-width:380px;
-      padding:22px;
-      background:#101a2b;
-      border:1px solid #806b3e;
-      border-radius:14px;
-      color:white;
-      box-sizing:border-box;
-    ">
-      <h2 style="color:#e8c879;margin-top:0">
-        비밀번호 재설정
-      </h2>
-
-      <p style="color:#bbb;font-size:13px">
-        새로 사용할 비밀번호를 입력해 주세요.
-      </p>
-
-      <input
-        id="recoveryNewPassword"
-        type="password"
-        placeholder="새 비밀번호 (6자 이상)"
-        minlength="6"
-        autocomplete="new-password"
-        style="width:100%;box-sizing:border-box;padding:13px;margin-bottom:10px"
-      >
-
-      <input
-        id="recoveryConfirmPassword"
-        type="password"
-        placeholder="새 비밀번호 다시 입력"
-        autocomplete="new-password"
-        style="width:100%;box-sizing:border-box;padding:13px;margin-bottom:12px"
-      >
-
-      <div id="recoveryMessage"
-        style="font-size:13px;margin-bottom:12px;color:#e8c879">
-      </div>
-
-      <button id="recoverySaveBtn"
-        class="primary" type="button"
-        style="width:100%">
-        새 비밀번호 저장
-      </button>
-    </div>
-  `;
-
-  document.body.appendChild(modal);
-
-  document.getElementById("recoverySaveBtn").addEventListener("click",async()=>{
-    const password = document.getElementById("recoveryNewPassword").value;
-    const confirmPassword = document.getElementById("recoveryConfirmPassword").value;
-    const status = document.getElementById("recoveryMessage");
-    const btn = document.getElementById("recoverySaveBtn");
-
-    if(password.length < 6){
-      status.textContent = "비밀번호는 6자 이상 입력해 주세요.";
-      return;
-    }
-
-    if(password !== confirmPassword){
-      status.textContent = "두 비밀번호가 서로 다릅니다.";
-      return;
-    }
-
-    btn.disabled = true;
-    status.textContent = "비밀번호를 변경하고 있어요.";
-
-    try{
-      const {error} = await db.auth.updateUser({password});
-
-      if(error){
-        status.textContent = "변경 실패: " + error.message;
-        btn.disabled = false;
-        return;
-      }
-
-      status.textContent = "비밀번호가 변경되었습니다. 다시 로그인해 주세요.";
-      alert("비밀번호가 변경되었습니다. 새 비밀번호로 다시 로그인해 주세요.");
-
-      modal.remove();
-      await db.auth.signOut();
-
-    }catch(error){
-      status.textContent = "오류: " + error.message;
-      btn.disabled = false;
+// 미니모드에서 메인 화면으로 돌아오거나 새로고침해도
+// Firebase에 저장된 기존 로그인 상태를 최초 1회 복원합니다.
+// 로그인 버튼을 통한 로그인은 기존 signIn 처리에서 enterApp()을 실행하므로
+// 초기 인증 확인에서만 복원해 중복 초기화를 방지합니다.
+let firebaseInitialAuthRestored = false;
+firebaseApiReady.then(api=>{
+  if(!api?.watchAuth) throw new Error("Firebase 인증 상태 감시 기능이 준비되지 않았습니다.");
+  api.watchAuth(({user:authUser,profile:authProfile})=>{
+    if(firebaseInitialAuthRestored) return;
+    firebaseInitialAuthRestored = true;
+    if(authUser && !user){
+      enterApp(authUser,authProfile).catch(error=>{
+        console.error("기존 Firebase 로그인 상태 복원 실패:",error);
+        message("로그인 상태 복원 실패: "+(error.message||error));
+      });
     }
   });
-}
-
-  
-db.auth.onAuthStateChange((event,session)=>{
-  if(event==="PASSWORD_RECOVERY"){
-    showPasswordRecoveryForm();
-  }
-
-  if(event==="SIGNED_OUT"){
-    leaveApp();
-  }
-});
+}).catch(error=>console.error("Firebase 최초 로그인 상태 확인 실패:",error));
 
 
-// =========================================
-// 혈맹원 참여도 화면
-// =========================================
 
 function ensureParticipationUI(){
   const historyBtn = $("openCutHistoryBtn");
@@ -10356,12 +9172,14 @@ function fixedBossUpdateHighlight(){
 
       const hour = Number(match[1]);
       const minute = Number(match[2]);
-      if(hour > 23 || minute > 59) continue;
+      if(hour > 24 || minute > 59 || (hour === 24 && minute !== 0)) continue;
 
-      // 기존 시간표의 자정(00:00) 처리 규칙을 유지합니다.
-      const seconds = hour === 0 && minute === 0
-        ? 23 * 3600 + 59 * 60 + 59
-        : hour * 3600 + minute * 60;
+      // 00:00은 해당 요일의 마지막 초, 24:00은 다음 날 00:00입니다.
+      const seconds = hour === 24
+        ? 24 * 3600
+        : hour === 0 && minute === 0
+          ? 23 * 3600 + 59 * 60 + 59
+          : hour * 3600 + minute * 60;
 
       events.push({
         rowIndex:index,
@@ -11226,26 +10044,18 @@ function fixedBossEnsureBlankRow(){
 async function fixedBossLoad(){
   if(fixedBossIsLoading) return;
   fixedBossIsLoading = true;
-
   const permission = document.getElementById("fixedBossPermission");
   permission.textContent = "시간표를 불러오는 중입니다.";
-
   try{
-    const {data,error} = await db
-      .from("fixed_boss_schedule")
-      .select("schedule")
-      .eq("id",1)
-      .maybeSingle();
-
-    if(error) throw error;
-
-    fixedBossRows = fixedBossNormalizeRows(data?.schedule || []);
+    const api = window.botamFirebaseAPI;
+    if(!api?.getFixedBossSchedule) throw new Error("Firebase 고정보스 시간표 기능이 준비되지 않았습니다.");
+    const docs = await api.getFixedBossSchedule();
+    const saved = (docs || []).find(item => String(item.id) === "1" || Number(item.id) === 1);
+    fixedBossRows = fixedBossNormalizeRows(saved?.schedule || []);
     fixedBossRender();
-
   }catch(error){
-    console.error("고정보스 시간표 조회 오류:",error);
-    permission.textContent =
-      "시간표 조회 실패: " + (error.message || "오류가 발생했습니다.");
+    console.error("고정보스 시간표 조회 오류:", error);
+    permission.textContent = "시간표 조회 실패: " + (error.message || "오류가 발생했습니다.");
   }finally{
     fixedBossIsLoading = false;
   }
@@ -11291,16 +10101,9 @@ async function fixedBossSave(){
           : []
       }));
 
-    const {error} = await db
-      .from("fixed_boss_schedule")
-      .upsert({
-        id:1,
-        schedule:rows,
-        updated_at:new Date().toISOString(),
-        updated_by:user?.id || null
-      },{onConflict:"id"});
-
-    if(error) throw error;
+    const api = window.botamFirebaseAPI;
+    if(!api?.adminSaveFixedBossSchedule) throw new Error("Firebase 고정보스 시간표 저장 기능이 준비되지 않았습니다.");
+    await api.adminSaveFixedBossSchedule(rows);
 
     fixedBossRows = fixedBossNormalizeRows(rows);
     fixedBossSelectedCells.clear();
@@ -11502,12 +10305,11 @@ setInterval(()=>{
 fixedBossUpdateHighlight();
 </script>
 
-<script src="./push.js?v=20261128-1"></script>
 <script>
 // PWA 실행 및 기존 푸시 알림이 같은 서비스 워커를 사용하도록 등록합니다.
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("./sw.js?v=20261127-4", { updateViaCache: "none" })
+    navigator.serviceWorker.register("./sw.js?v=20261201-fcm1", { updateViaCache: "none" })
       .catch(error => console.warn("서비스 워커 등록 실패:", error));
   });
 }
@@ -11515,7 +10317,7 @@ if ("serviceWorker" in navigator) {
 <script>
 // =========================================
 // 주간 룻권 시간표 (고정보스 시간표와 완전 분리)
-// Supabase table: weekly_loot_schedule
+// Firebase collection: weekly_loot_schedule
 // =========================================
 // 게임 주간 기준은 수요일 시작: 수→목→금→토→일→월→화
 // day_of_week 값은 JavaScript 기준(일=0, 월=1, ... 토=6)을 그대로 유지합니다.
@@ -11531,12 +10333,13 @@ let weeklyLootSelectedDay = 3;
 function weeklyLootEscape(v){ return escapeHtml(v); }
 
 async function weeklyLootLoad(){
-  const {data,error} = await db.from("weekly_loot_schedule")
-    .select("id,day_of_week,boss_name,spawn_time,sort_order")
-    .order("day_of_week",{ascending:true}).order("sort_order",{ascending:true});
-  if(error) throw error;
-  weeklyLootRows = (data || []).map(r=>({...r,spawn_time:String(r.spawn_time||"").slice(0,5)}));
-  weeklyLootOriginalRows = JSON.parse(JSON.stringify(weeklyLootRows));
+  const api=window.botamFirebaseAPI;
+  if(!api?.getWeeklyLootSchedule) throw new Error("Firebase 주간 룻권 시간표 기능이 아직 준비되지 않았습니다.");
+  const rows=await api.getWeeklyLootSchedule();
+  weeklyLootRows=(rows||[])
+    .sort((a,b)=>Number(a.day_of_week)-Number(b.day_of_week)||Number(a.sort_order)-Number(b.sort_order))
+    .map(r=>({...r,spawn_time:String(r.spawn_time||"").slice(0,5)}));
+  weeklyLootOriginalRows=JSON.parse(JSON.stringify(weeklyLootRows));
   weeklyLootRender();
 }
 
@@ -11678,10 +10481,11 @@ $("weeklyLootSaveBtn").addEventListener("click",async()=>{
       const order=dayOrder[day]||0;dayOrder[day]=order+1;
       return {day_of_week:day,boss_name:r.boss_name.trim(),spawn_time:r.spawn_time,sort_order:order};
     });
-    const {data,error}=await db.rpc("admin_save_weekly_loot_schedule",{p_rows:payload});
-    if(error) throw error;
+    const api=window.botamFirebaseAPI;
+    if(!api?.adminSaveWeeklyLootSchedule) throw new Error("Firebase 관리자 기능이 아직 준비되지 않았습니다.");
+    const result=await api.adminSaveWeeklyLootSchedule(payload);
     await weeklyLootLoad();weeklyLootEditMode=false;weeklyLootRender();
-    alert(`주간 룻권 시간표가 저장되었습니다. (${data ?? payload.length}개 항목)`);
+    alert(`주간 룻권 시간표가 저장되었습니다. (${result?.count ?? payload.length}개 항목)`);
   }catch(e){
     alert("주간 룻권 저장 실패: "+e.message);
   }finally{btn.disabled=false;btn.textContent="저장";}
@@ -11717,7 +10521,7 @@ async function weeklyLootOpen(){
     // display와 레이아웃이 적용된 다음 오늘 요일(수→목→금→토→일→월→화)을 중앙으로 이동
     requestAnimationFrame(()=>requestAnimationFrame(weeklyLootScrollToToday));
   }catch(e){
-    alert("주간 룻권 시간표를 불러오지 못했습니다.\nSupabase에 weekly_loot_schedule 테이블과 권한 정책이 설정되어 있는지 확인해 주세요.\n"+e.message);
+    alert("주간 룻권 시간표를 불러오지 못했습니다.\nFirebase의 weekly_loot_schedule 데이터와 보안 규칙을 확인해 주세요.\n"+e.message);
   }
 }
 $("weeklyLootOpenBtn").addEventListener("click",weeklyLootOpen);
@@ -12404,5 +11208,6 @@ document.getElementById("miniPopupBtn")?.addEventListener("click",()=>{
 })();
 </script>
 
+  <script type="module" src="./firebase-config.js"></script>
 </body>
 </html>

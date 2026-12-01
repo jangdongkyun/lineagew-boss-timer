@@ -1,71 +1,40 @@
-/* LINEAGE W Boss Push Service Worker
- * 푸시 알림은 사용자가 직접 닫을 때까지 유지합니다.
- */
-self.addEventListener("push", event => {
-  let payload = {};
-
-  try {
-    payload = event.data ? event.data.json() : {};
-  } catch (_) {
-    payload = {
-      title: "LINEAGE W 보스 알림",
-      body: event.data ? event.data.text() : ""
-    };
-  }
-
-  const bossName = payload.bossName || payload.boss_name || "";
-  const title = bossName
-    ? `${bossName} 보스 알림`
-    : (payload.title || "LINEAGE W 보스 알림");
-
-  const iconUrl = new URL("assets/pwa-icon-512.png", self.registration.scope).href;
-  const options = {
-    body: payload.body || "보스 출현 알림입니다.",
-    tag: payload.tag || "lineagew-boss",
-    renotify: true,
-    requireInteraction: true,
-    vibrate: [250, 100, 250],
-    icon: iconUrl,
-    badge: iconUrl,
-    data: {
-      url: payload.url || "https://jangdongkyun.github.io/lineagew-boss-timer/"
-    }
-  };
-
-  // 자동 닫힘 타이머를 두지 않습니다. 사용자가 직접 알림을 닫습니다.
-  event.waitUntil(
-    self.registration.showNotification(title, options)
-  );
+/* LINEAGE W Botam - PWA lifecycle + Firebase Cloud Messaging background receiver. */
+importScripts("https://www.gstatic.com/firebasejs/11.10.0/firebase-app-compat.js");
+importScripts("https://www.gstatic.com/firebasejs/11.10.0/firebase-messaging-compat.js");
+firebase.initializeApp({ apiKey:"AIzaSyAv9lAmiBhEVt_RMvAgKdtMrXPyFKJOusI", authDomain:"lineagew-boss-timer-seoul.firebaseapp.com", projectId:"lineagew-boss-timer-seoul", storageBucket:"lineagew-boss-timer-seoul.firebasestorage.app", messagingSenderId:"545909686474", appId:"1:545909686474:web:326a640c32149a32d37433" });
+const messaging=firebase.messaging();
+async function isPushEnabled(){
+ try{
+  const db=await new Promise((resolve,reject)=>{
+   const request=indexedDB.open("botam-alert-control",1);
+   request.onupgradeneeded=()=>request.result.createObjectStore("settings");
+   request.onerror=()=>reject(request.error);
+   request.onsuccess=()=>resolve(request.result);
+  });
+  const value=await new Promise((resolve,reject)=>{
+   const tx=db.transaction("settings","readonly");
+   const request=tx.objectStore("settings").get("pushEnabled");
+   request.onsuccess=()=>resolve(request.result);
+   request.onerror=()=>reject(request.error);
+  });
+  db.close();
+  return value?.value!==false;
+ }catch(error){
+  console.warn("[보탐봇] 푸시 상태 확인 실패:",error);
+  return true;
+ }
+}
+messaging.onBackgroundMessage(async payload=>{
+ if(!(await isPushEnabled())) return;
+ const title=payload.notification?.title||payload.data?.title||"보탐봇 알림";
+ await self.registration.showNotification(title,{body:payload.notification?.body||payload.data?.body||"보스 알림이 도착했습니다.",icon:"./assets/pwa-icon-512.png",badge:"./assets/pwa-icon-512.png",data:payload.data||{}});
 });
-
-self.addEventListener("notificationclick", event => {
-  event.notification.close();
-
-  const targetUrl = event.notification.data?.url ||
-    "https://jangdongkyun.github.io/lineagew-boss-timer/";
-
-  event.waitUntil((async () => {
-    const windows = await clients.matchAll({
-      type: "window",
-      includeUncontrolled: true
-    });
-
-    for (const client of windows) {
-      if ("focus" in client) {
-        await client.focus();
-
-        if ("navigate" in client) {
-          await client.navigate(targetUrl);
-        }
-
-        return;
-      }
-    }
-
-    if (clients.openWindow) {
-      await clients.openWindow(targetUrl);
-    }
-  })());
+self.addEventListener("install",event=>self.skipWaiting());
+self.addEventListener("activate",event=>event.waitUntil(self.clients.claim()));
+self.addEventListener("notificationclick",event=>{
+ event.notification.close();
+ event.waitUntil(self.clients.matchAll({type:"window",includeUncontrolled:true}).then(clients=>{
+  for(const client of clients) if("focus" in client) return client.focus();
+  if(self.clients.openWindow) return self.clients.openWindow("./");
+ }));
 });
-
-self.addEventListener("notificationclose", () => {});

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <meta name="theme-color" content="#0b0e14">
 <title>보탐봇 미니 팝업</title>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script type="module" src="./firebase-config.js"></script>
 <style>
 :root{color-scheme:dark;--bg:#0b0e14;--panel:#151b26;--line:#303b4d;--text:#edf2fa;--muted:#9ba9bd;--gold:#e6bd68;--green:#63d69b;--red:#ff6262}
 *{box-sizing:border-box}
@@ -76,10 +76,10 @@ button:disabled{opacity:.45}
  <div class="modal" id="bossModal" role="dialog" aria-modal="true" aria-label="보스 컷 등록"><div class="modal-box"><div class="modal-head"><span id="modalBossTitle">보스 컷 등록</span><button type="button" id="closeBossModal">닫기</button></div><div class="modal-card"><div class="boss-main"><span class="bossname" id="modalBossName"></span><span class="time" id="modalBossTime"></span></div><div class="row-entry"><input id="modalBossInput" type="search" inputmode="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-form-type="other" maxlength="5" aria-label="컷 시간"><button class="primary" type="button" id="modalBossRegister">등록</button></div></div></div></div>
 <div id="message"></div>
 </main>
-<script>
-const SUPABASE_URL="https://jswekbrsjkylrwhgvvre.supabase.co";
-const SUPABASE_KEY="sb_publishable_s4gO0UlJvICe6eQSzFA9MQ_RWxo02po";
-const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+<script type="module">
+import "./firebase-config.js";
+import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
+import { getBosses, getCuts, addCut, rollbackCut as firebaseRollbackCut, cancelOwnCut, watchCuts } from "./firebase-data.js";
 let user=null,profile=null,bosses=[],cuts=[],serverId=1,busy=false,channel=null,selectedPopupBossId=null,showAllBosses=false;
 const $=id=>document.getElementById(id);
 const say=t=>{$("message").textContent=t||""};
@@ -135,12 +135,8 @@ function render(){
  if(selectedPopupBossId!==null){const selected=bosses.find(x=>String(x.id)===String(selectedPopupBossId));if(selected){const st=state(selected);$("modalBossTime").textContent=st.label;$("modalBossTime").className="time "+st.cls;}}
 }
 async function loadData(){
- const [br,cr]=await Promise.all([
-  db.from("bosses").select("*").or("is_active.is.null,is_active.eq.true").order("name"),
-  db.from("cut_records").select("*").eq("server_id",serverId).order("cut_at",{ascending:false}).limit(150)
- ]);
- if(br.error)throw br.error;if(cr.error)throw cr.error;
- bosses=br.data||[];cuts=cr.data||[];
+ const [br,cr]=await Promise.all([getBosses(),getCuts(serverId,150)]);
+ bosses=br||[];cuts=cr||[];
  $("status").textContent="접속 중 · "+(profile.nickname||"혈맹원")+" · "+serverId+"번 서버";
  render();
 }
@@ -156,15 +152,7 @@ async function registerCut(bossId,cutAt){
  const b=bosses.find(x=>String(x.id)===String(bossId));if(!b)throw new Error("보스를 찾을 수 없습니다.");
  if(busy)return;busy=true;render();say("컷 기록을 저장하고 있습니다...");
  try{
-  const now=new Date().toISOString();
-  const {data,error}=await db.from("cut_records").insert({boss_id:b.id,server_id:serverId,cut_at:cutAt,created_by:user.id,created_by_nickname:profile.nickname||"혈맹원",updated_at:now,updated_by:user.id}).select("id").single();
-  if(error)throw error;if(!data?.id)throw new Error("등록된 기록 번호를 확인하지 못했습니다.");
-  const {error:cancelError}=await db.from("cut_records").update({pending_delete_at:null}).eq("boss_id",b.id).eq("server_id",serverId).not("pending_delete_at","is",null);
-  if(cancelError)throw cancelError;
-  const {data:rows,error:rowsError}=await db.from("cut_records").select("id,cut_at,updated_at").eq("boss_id",b.id).eq("server_id",serverId).is("pending_delete_at",null).order("updated_at",{ascending:false});
-  if(rowsError)throw rowsError;
-  const old=(rows||[]).slice(3).map(x=>x.id);
-  if(old.length){const deleteAt=new Date(Date.now()+600000).toISOString();const {error:pendingError}=await db.from("cut_records").update({pending_delete_at:deleteAt}).in("id",old).eq("server_id",serverId);if(pendingError)throw pendingError;}
+  await addCut({bossId:b.id,serverId,cutAt});
   const rowInput=[...$("bossList").querySelectorAll("[data-time-for]")].find(x=>x.dataset.timeFor===String(bossId));if(rowInput)rowInput.value="";
   await loadData();if(selectedPopupBossId!==null&&String(selectedPopupBossId)===String(bossId))closeBossModal();showSavedToast();
  }catch(e){say("등록 실패: "+(e.message||e));}
@@ -204,27 +192,43 @@ async function rollbackCut(bossId){
  if(answer===null)return;
  const n=Number(answer.trim());if(!Number.isInteger(n)||n<1||n>choices.length){alert("올바른 번호를 입력해 주세요.");return;}
  const selected=choices[n-1],idx=bossCuts.findIndex(c=>String(c.id)===String(selected.id));
- const newerIds=bossCuts.slice(0,idx).map(c=>c.id),olderIds=bossCuts.slice(idx).map(c=>c.id);
- const deleteAt=new Date(Date.now()+10*60*1000).toISOString();
- try{
-  if(olderIds.length){const {error}=await db.from("cut_records").update({pending_delete_at:null}).in("id",olderIds).eq("server_id",serverId);if(error)throw error;}
-  if(newerIds.length){const {error}=await db.from("cut_records").update({pending_delete_at:deleteAt}).in("id",newerIds).eq("server_id",serverId);if(error)throw error;}
-  await loadData();
-  alert(boss.name+" 복구 완료!\n\n선택한 기록: "+new Date(selected.cut_at).toLocaleString("ko-KR")+"\n\n최신 기록 "+newerIds.length+"개가 10분 삭제 대기 상태입니다.");
-  // 메인 화면으로 이동하지 않고 미니모드를 유지합니다.
- }catch(e){console.error("컷 기록 복구 실패:",e);alert("복구 처리 실패: "+(e.message||e));}
+  const newerIds=bossCuts.slice(0,idx).map(c=>c.id);
+  try{
+   if(String(selected.created_by||"")===String(user.uid)){
+    if(!confirm("내가 등록한 컷 기록을 취소할까요?\n취소한 기록은 복구할 수 없습니다."))return;
+    await cancelOwnCut({recordId:selected.id,serverId});
+    await loadData();
+    alert("내 컷 기록을 취소했습니다.");
+   }else{
+    await firebaseRollbackCut({bossId:boss.id,serverId,selectedRecordId:selected.id});
+    await loadData();
+    alert(boss.name+" 복구 완료!\n\n선택한 기록: "+new Date(selected.cut_at).toLocaleString("ko-KR")+"\n\n최신 기록 "+newerIds.length+"개가 10분 삭제 대기 상태입니다.");
+   }
+   // 메인 화면으로 이동하지 않고 미니모드를 유지합니다.
+  }catch(e){console.error("컷 기록 복구 실패:",e);alert("복구 처리 실패: "+(e.message||e));}
+ 
 }
 
 async function start(){
- const {data,error}=await db.auth.getSession();if(error)throw error;
- if(!data.session?.user){$("loginBox").style.display="block";return;}
- user=data.session.user;
- const {data:p,error:pe}=await db.from("profiles").select("*").eq("id",user.id).maybeSingle();if(pe)throw pe;if(!p)throw new Error("회원 프로필을 찾을 수 없습니다.");profile=p;
- if((profile.account_status||"active")!=="active")throw new Error("이 계정은 사용할 수 없습니다.");
- serverId=Number(profile.last_server_id)||1;
- $("app").style.display="block";await loadData();
- if(channel)db.removeChannel(channel);
- channel=db.channel("mini-boss-live-"+serverId).on("postgres_changes",{event:"*",schema:"public",table:"cut_records",filter:"server_id=eq."+serverId},async()=>{try{await loadData();}catch(e){say(e.message);}}).subscribe();
+ await window.botamFirebaseReady;
+ const auth=window.botamFirebase?.auth;
+ if(!auth)throw new Error("Firebase 인증 초기화에 실패했습니다.");
+ onAuthStateChanged(auth,async currentUser=>{
+  if(channel){channel();channel=null;}
+  user=currentUser;
+  if(!user){
+   profile=null;$("app").style.display="none";$("loginBox").style.display="block";$("status").textContent="로그인이 필요합니다";return;
+  }
+  try{
+   const { getProfile }=await import("./firebase-data.js");
+   profile=await getProfile(user.uid);
+   if(profile.account_status!=="active")throw new Error("이 계정은 사용할 수 없습니다.");
+   serverId=Number(profile.last_server_id)||1;
+   $("loginBox").style.display="none";$("app").style.display="block";
+   await loadData();
+   channel=watchCuts(serverId,rows=>{cuts=rows.slice(0,150);render();},e=>say("실시간 갱신 실패: "+e.message));
+  }catch(e){console.error(e);say("초기화 실패: "+e.message);$("loginBox").style.display="block";}
+ });
 }
 function openBossModal(bossId){const b=bosses.find(x=>String(x.id)===String(bossId));if(!b)return;selectedPopupBossId=b.id;$("modalBossTitle").textContent=b.name+" 컷 등록";$("modalBossName").textContent=b.name;$("modalBossInput").value="";const st=state(b);$("modalBossTime").textContent=st.label;$("modalBossTime").className="time "+st.cls;$("bossModal").classList.add("show");}
 function closeBossModal(){ $("bossModal").classList.remove("show");selectedPopupBossId=null;$("modalBossInput").value="";}
@@ -272,10 +276,11 @@ $("goMainBtn").addEventListener("click",()=>{
 });
 $("refreshBtn").addEventListener("click",async()=>{try{$("search").value="";$("searchResults").replaceChildren();renderSearchResults();await loadData();say("갱신 완료");}catch(e){say("갱신 실패: "+e.message);}});
 $("openMainBtn").addEventListener("click",()=>location.href="./");
-db.auth.onAuthStateChange((event)=>{if(event==="SIGNED_OUT"){user=null;$("app").style.display="none";$("loginBox").style.display="block";}});
+
 setInterval(()=>{if(user)render();},1000);
-setInterval(async()=>{if(user){try{await loadData();}catch(e){console.warn(e);}}},15000);
+
 start().catch(e=>{console.error(e);say("초기화 실패: "+e.message);$("loginBox").style.display="block";});
 </script>
+  <script type="module" src="./firebase-config.js"></script>
 </body>
 </html>

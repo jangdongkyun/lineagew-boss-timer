@@ -1,0 +1,50 @@
+{
+  "firestore": {
+    "rules": "firestore.rules",
+    "indexes": "firestore.indexes.json"
+  },
+  "hosting": {
+    "target": "staging",
+    "public": ".",
+    "ignore": [
+      "firebase.json",
+      ".firebaserc",
+      "**/.*",
+      "**/node_modules/**",
+      "**/*service-account*.json",
+      "**/export-data*.json",
+      "**/*.log",
+      ".github/**",
+      "docs/**",
+      "pc-chat-capture/**",
+      "tests/**",
+      "firestore.rules",
+      "firestore.indexes.json",
+      "**/*.md",
+      "**/*.py",
+      "**/*.sql",
+      "**/requirements.txt",
+      "**/package.json"
+    ],
+    "headers": [
+      {
+        "source": "**/*.html",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "no-cache, no-store, must-revalidate"
+          }
+        ]
+      },
+      {
+        "source": "**/*.js",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "no-cache, no-store, must-revalidate"
+          }
+        ]
+      }
+    ]
+  }
+}
