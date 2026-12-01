@@ -26,6 +26,23 @@ service cloud.firestore {
         );
     }
 
+    match /public_members/{userId} {
+      // Approved members may read only the deliberately limited roster fields.
+      allow read: if activeMember();
+      // A member may create/update only their own public row, and its values
+      // must match the profile after the same atomic write.
+      allow create, update: if admin() || (signedIn() && userId == request.auth.uid
+        && request.resource.data.keys().hasOnly([
+          'nickname', 'character_class', 'role', 'account_status', 'created_at'
+        ])
+        && request.resource.data.nickname == getAfter(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.nickname
+        && request.resource.data.get('character_class', '') == getAfter(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.get('character_class', '')
+        && request.resource.data.role == getAfter(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.role
+        && request.resource.data.account_status == getAfter(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.account_status
+        && request.resource.data.created_at == getAfter(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.created_at);
+      allow delete: if admin();
+    }
+
     match /profiles/{userId} {
       // A member may read only their own full profile. Other members are exposed
       // through getPublicMembers, which returns a strict public-field allowlist.
