@@ -96,45 +96,6 @@ function writeCutHistory(tx, db, payload) {
   tx.set(cutHistoryRef(db), { ...payload, changed_at: now, created_at: now });
 }
 
-async function requestFieldBossAlertSchedule(bossId, serverId) {
-  const workerUrl = String(window.BOTAM_PUSH_WORKER_URL || "").replace(/\/$/, "");
-  const user = window.botamFirebase?.auth?.currentUser;
-  if (!workerUrl || !user) return { skipped: true, reason: "Worker URL or signed-in user unavailable" };
-  try {
-    const idToken = await user.getIdToken();
-    const response = await fetch(workerUrl + "/schedule-cut", {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        "authorization": "Bearer " + idToken
-      },
-      body: JSON.stringify({ bossId: String(bossId), serverId: Number(serverId) })
-    });
-    const responseText = await response.text();
-    let result = {};
-    if (responseText) {
-      try {
-        result = JSON.parse(responseText);
-      } catch {
-        const preview = Array.from(responseText.slice(0, 80), ch =>
-          ch.charCodeAt(0) < 32 ? "\\x" + ch.charCodeAt(0).toString(16).padStart(2, "0") : ch
-        ).join("");
-        throw new Error(
-          "푸시 예약 서버가 JSON이 아닌 응답을 반환했습니다."
-          + " (HTTP " + response.status + ", Content-Type: "
-          + (response.headers.get("content-type") || "없음")
-          + ", 응답 앞부분: " + preview + ")"
-        );
-      }
-    }
-    if (!response.ok) throw new Error(result.error || "푸시 예약 요청에 실패했습니다.");
-    return result;
-  } catch (error) {
-    console.warn("[보탐봇] 컷 알림 예약 요청 실패:", error);
-    return { ok: false, error: String(error?.message || error) };
-  }
-}
-
 export async function addCut({ bossId, serverId, cutAt }) {
   const db = getDb(), uid = window.botamFirebase?.auth?.currentUser?.uid;
   const sid = Number(serverId), boss = String(bossId || ""), timestamp = cutTimestamp(cutAt);
@@ -168,7 +129,6 @@ export async function addCut({ bossId, serverId, cutAt }) {
         old_data: row.data, new_data: next, changed_by: uid });
     }
   });
-  await requestFieldBossAlertSchedule(boss, sid);
   return { ok: true, id: recordRef.id };
 }
 
@@ -197,7 +157,6 @@ export async function updateCutTime({ recordId, serverId, cutAt }) {
         old_data: row.data, new_data: next, changed_by: uid });
     }
   });
-  if (scheduleBossId) await requestFieldBossAlertSchedule(scheduleBossId, sid);
   return { ok: true };
 }
 
@@ -225,7 +184,6 @@ export async function cancelOwnCut({ recordId, serverId }) {
     writeCutHistory(tx, db, { server_id: sid, action: "DELETE", record_id: id,
       old_data: row, changed_by: uid });
   });
-  if (scheduleBossId) await requestFieldBossAlertSchedule(scheduleBossId, sid);
   return { ok: true };
 }
 
@@ -248,7 +206,6 @@ export async function rollbackCut({ bossId, serverId, selectedRecordId }) {
         old_data: row.data, new_data: next, changed_by: uid });
     });
   });
-  await requestFieldBossAlertSchedule(boss, sid);
   return { ok: true };
 }
 
@@ -623,11 +580,8 @@ export async function saveMyAlertSettings(uid, settings) {
   const allowedKeys = [
     "voice_enabled", "voice_alert_5m", "voice_alert_3m", "voice_alert_1m",
     "voice_alert_30s", "voice_alert_10s", "voice_alert_spawn",
-    "push_enabled", "push_alert_5m", "push_alert_3m", "push_alert_1m",
-    "push_alert_30s", "push_alert_10s", "push_alert_spawn",
-    "boss_settings", "push_boss_settings",
+    "boss_settings",
     "voice_quiet_hours_enabled", "voice_quiet_hours_start", "voice_quiet_hours_end",
-    "push_quiet_hours_enabled", "push_quiet_hours_start", "push_quiet_hours_end",
     "timezone", "voice_name"
   ];
   const safeSettings = Object.fromEntries(
