@@ -12,3 +12,4 @@ new_sqlite_classes = ["PushScheduler"]
 
 [vars]
 ALLOWED_ORIGINS = "https://botam-lineagew-staging.web.app,https://botam-lineagew-staging.firebaseapp.com"
+FIREBASE_WEB_API_KEY = "AIzaSyAv9lAmiBhEVt_RMvAgKdtMrXPyFKJOusI"
