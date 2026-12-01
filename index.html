@@ -3199,9 +3199,7 @@ if(bossDetailEditBtn){
   $("respawnHours").value =
     boss.base_respawn_hours ?? boss.respawn_hours;
 
-  $("initialSpawn").value = boss.initial_spawn_at
-    ? new Date(boss.initial_spawn_at).toISOString().slice(0,16)
-    : "";
+  $("initialSpawn").value = toLocalDateTimeInput(boss.initial_spawn_at);
 
   $("addBossBtn").textContent = "보스 수정 저장";
 
@@ -3496,6 +3494,14 @@ function formatDate(date){
     hour:"2-digit",minute:"2-digit",second:"2-digit",
     hour12:false
   });
+}
+
+function toLocalDateTimeInput(value){
+  if(!value) return "";
+  const date = new Date(value);
+  if(!Number.isFinite(date.getTime())) return "";
+  const pad = number => String(number).padStart(2,"0");
+  return `${date.getFullYear()}-${pad(date.getMonth()+1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
 // 보스 카드의 출현 예정 시각은 월을 생략하고 일·시·분·초만 표시합니다.
@@ -7172,9 +7178,7 @@ renderRespawnBulkManager();
       $("bossAliases").value = (b.aliases || []).join(", ");
       $("respawnHours").value =
   b.base_respawn_hours ?? b.respawn_hours;
-      $("initialSpawn").value = b.initial_spawn_at
-        ? new Date(b.initial_spawn_at).toISOString().slice(0,16)
-        : "";
+      $("initialSpawn").value = toLocalDateTimeInput(b.initial_spawn_at);
       $("addBossBtn").textContent = "보스 수정 저장";
       $("adminPanel").scrollIntoView({behavior:"smooth"});
     });
@@ -7190,14 +7194,13 @@ renderRespawnBulkManager();
       // 실제 행과 기록은 보존하고 비활성 상태로 전환합니다.
       const api=window.botamFirebaseAPI;
       if(!api?.adminSetBossActive) throw new Error("Firebase 보스 관리 기능이 준비되지 않았습니다.");
-      await api.adminSetBossActive(b.id,false);
-      const data=[{id:b.id}];
-      if(!data || data.length===0){
-        alert("삭제 실패: 관리자 권한이 없거나 보스를 찾을 수 없습니다.");
-        return;
+      try{
+        await api.adminSetBossActive(b.id,false);
+        await loadBosses();
+        renderAll();
+      }catch(error){
+        alert("보스 비활성화 실패: " + (error.message || error));
       }
-      await loadBosses();
-      renderAll();
     });
   });
 }
@@ -7303,6 +7306,7 @@ async function resetAllBossTimes(){
   const ok = confirm(
     "정말 모든 보스의 시간을 초기화할까요?\n\n" +
     "모든 보스가 미등록 상태가 됩니다.\n" +
+    "최초 출현 예정 시각도 해제됩니다.\n" +
     "보스 이름, 별명, 리젠 시간과 과거 컷 기록은 보존됩니다."
   );
 
