@@ -79,6 +79,17 @@ async function firestoreRequest(env, path, init = {}) {
   if (response.status === 204) return null;
   return response.json();
 }
+async function queryCollection(env, name, filters) {
+  const where = filters.length === 1 ? filters[0] : { compositeFilter: { op: "AND", filters } };
+  const body = { structuredQuery: { from: [{ collectionId: name }], where } };
+  const rows = await firestoreRequest(env, ":runQuery", {
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body)
+  });
+  return (rows || []).filter(x => x.document).map(x => decodeDoc(x.document));
+}
+function fieldEquals(field, value) {
+  return { fieldFilter: { field: { fieldPath: field }, op: "EQUAL", value: encodeValue(value) } };
+}
 async function listCollection(env, name) {
   let pageToken = "", rows = [];
   do {
@@ -239,20 +250,21 @@ async function verifyUser(env, request) {
   return { uid, profile };
 }
 async function scheduleFieldBoss(env, scheduler, bossId, serverId) {
-  const [boss, cuts] = await Promise.all([
-    getDocument(env,"bosses/"+bossId), listCollection(env,"cut_records")
+  const [boss, rows] = await Promise.all([
+    getDocument(env,"bosses/"+bossId),
+    queryCollection(env,"cut_records",[fieldEquals("boss_id",String(bossId)),fieldEquals("server_id",Number(serverId))])
   ]);
   if (!boss || boss.is_active === false) return;
-  const rows = cuts.filter(c => String(c.boss_id) === String(bossId) && Number(c.server_id) === Number(serverId) && !c.pending_delete_at)
+  const activeRows = rows.filter(c => !c.pending_delete_at)
     .sort((a,b) => new Date(b.updated_at || b.cut_at) - new Date(a.updated_at || a.cut_at));
-  const last = rows[0];
+  const last = activeRows[0];
   const base = last ? new Date(last.cut_at).getTime() : boss.initial_spawn_at ? new Date(boss.initial_spawn_at).getTime() : NaN;
   const interval = Number(boss.respawn_hours) * 3600000;
   if (!Number.isFinite(base) || !Number.isFinite(interval) || interval <= 0) return;
   let next = base + interval;
   while (next < Date.now() - 300000) next += interval;
-  const event = { id:"field:"+serverId+":"+bossId+":"+next, category:"field", bossId:String(bossId), bossName:String(boss.name || bossId), serverId:Number(serverId), at:next };
-  await scheduler.schedule(eventJobs(event));
+  const event = { id:"field:"+serverId+":"+bossId+":"+next, category:"field", bossId:String(bossId), bossName:String(boss.name || bossId), serverId:Number(serverId), at:next, intervalMs:interval };
+  await scheduler.schedule(eventJobs(event), "field:"+serverId+":"+bossId+":");
 }
 async function scheduleWeekly(env, scheduler) {
   const [fixedDoc, weeklyRows] = await Promise.all([
@@ -266,7 +278,7 @@ async function scheduleWeekly(env, scheduler) {
       const names=String(row.days?.[day] || "").split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
       if (!clock || !names.length) continue;
       const at=nextWeeklyDate(day,clock,now).getTime();
-      await scheduler.schedule(eventJobs({ id:"fixed:"+i+":"+day+":"+at,category:"fixed",rowIndex:i,dayIndex:day,names,at }));
+      await scheduler.schedule(eventJobs({ id:"fixed:"+i+":"+day+":"+at,category:"fixed",rowIndex:i,dayIndex:day,names,at }), "fixed:");
     }
     const dayRows=weeklyRows.filter(r=>Number(r.day_of_week)===day);
     const groups=new Map();
@@ -278,7 +290,7 @@ async function scheduleWeekly(env, scheduler) {
       groups.get(key).rows.push(row);
     }
     for (const group of groups.values()) {
-      await scheduler.schedule(eventJobs({ id:"weekly:"+day+":"+group.at,category:"weekly",dayIndex:day,rows:group.rows,at:group.at }));
+      await scheduler.schedule(eventJobs({ id:"weekly:"+day+":"+group.at,category:"weekly",dayIndex:day,rows:group.rows,at:group.at }), "weekly:");
     }
   }
 }
@@ -286,10 +298,14 @@ export class PushScheduler {
   constructor(state, env) { this.state=state; this.env=env; }
   async fetch(request) {
     const body=await request.json().catch(()=>({}));
-    if (body.action === "schedule") await this.schedule(body.jobs || []);
+    if (body.action === "schedule") await this.schedule(body.jobs || [], body.clearPrefix || "");
     return Response.json({ ok:true, nextAlarm:await this.state.storage.getAlarm() });
   }
-  async schedule(jobs) {
+  async schedule(jobs, clearPrefix = "") {
+    if (clearPrefix) {
+      const existing = await this.state.storage.list({prefix:"job:"+clearPrefix});
+      for (const key of existing.keys()) await this.state.storage.delete(key);
+    }
     for (const job of jobs) {
       if (!job.id || !Number.isFinite(job.at) || job.at <= Date.now()) continue;
       await this.state.storage.put("job:"+job.id,job);
@@ -310,6 +326,17 @@ export class PushScheduler {
       try {
         await dispatchEvent(this.env,job.event);
         await this.state.storage.delete(key);
+        if (job.event.alert === "spawn") {
+          let nextEvent = null;
+          if (job.event.category === "field" && Number.isFinite(job.event.intervalMs)) {
+            const at = job.event.at + job.event.intervalMs;
+            nextEvent = { ...job.event, id:"field:"+job.event.serverId+":"+job.event.bossId+":"+at, at };
+          } else if (job.event.category === "fixed" || job.event.category === "weekly") {
+            const at = job.event.at + 7*24*60*60*1000;
+            nextEvent = { ...job.event, id:job.event.category+":"+job.event.dayIndex+":"+at, at };
+          }
+          if (nextEvent) await this.schedule(eventJobs(nextEvent));
+        }
       } catch (e) {
         console.error("scheduled push failed",job.id,e.message);
         job.at=Date.now()+5*60000;
@@ -330,16 +357,17 @@ export default {
       const id=env.PUSH_SCHEDULER.idFromName("global");
       const stub=env.PUSH_SCHEDULER.get(id);
       if (url.pathname==="/schedule/cut") {
-        const record=await getDocument(env,"cut_records/"+String(body.recordId||""));
-        if (!record || record.created_by!==uid || Number(record.server_id)!==Number(body.serverId)) return Response.json({error:"컷 기록을 확인할 수 없습니다."},{status:403});
-        await scheduleFieldBoss(env,{schedule:async jobs=>stub.fetch("https://scheduler/schedule",{method:"POST",body:JSON.stringify({action:"schedule",jobs})})},record.boss_id,record.server_id);
+        const bossId=String(body.bossId||"");
+        const serverId=Number(body.serverId);
+        if (!bossId || ![1,2,3].includes(serverId)) return Response.json({error:"보스 또는 서버 번호가 올바르지 않습니다."},{status:400});
+        await scheduleFieldBoss(env,{schedule:(jobs,clearPrefix)=>stub.fetch("https://scheduler/schedule",{method:"POST",body:JSON.stringify({action:"schedule",jobs,clearPrefix})})},bossId,serverId);
         return Response.json({ok:true});
       }
       if (url.pathname==="/admin/rebuild") {
         if (profile.role!=="admin") return Response.json({error:"관리자만 실행할 수 있습니다."},{status:403});
-        await scheduleWeekly(env,{schedule:async jobs=>stub.fetch("https://scheduler/schedule",{method:"POST",body:JSON.stringify({action:"schedule",jobs})})});
+        await scheduleWeekly(env,{schedule:(jobs,clearPrefix)=>stub.fetch("https://scheduler/schedule",{method:"POST",body:JSON.stringify({action:"schedule",jobs,clearPrefix})})});
         const bosses=await listCollection(env,"bosses");
-        for (const boss of bosses.filter(b=>b.is_active!==false)) for (const serverId of [1,2,3]) await scheduleFieldBoss(env,{schedule:async jobs=>stub.fetch("https://scheduler/schedule",{method:"POST",body:JSON.stringify({action:"schedule",jobs})})},boss.id,serverId);
+        for (const boss of bosses.filter(b=>b.is_active!==false)) for (const serverId of [1,2,3]) await scheduleFieldBoss(env,{schedule:(jobs,clearPrefix)=>stub.fetch("https://scheduler/schedule",{method:"POST",body:JSON.stringify({action:"schedule",jobs,clearPrefix})})},boss.id,serverId);
         return Response.json({ok:true,message:"예약을 등록했습니다."});
       }
       return new Response("Not found",{status:404});
