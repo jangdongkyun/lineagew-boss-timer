@@ -7542,7 +7542,16 @@ $("closeClanMembersBtn").addEventListener("click",()=>{
   closeBackPopup("clanMembersBox");
 });
 
+// 긴급 조회 중단 스위치: Firestore 실시간 구독 및 주기적 안전 조회를 일시 중지합니다.
+const BOTAM_FIRESTORE_SYNC_PAUSED = true;
+
 function setupRealtime(){
+  if(BOTAM_FIRESTORE_SYNC_PAUSED){
+    realtimeChannels.forEach(stop=>{ try{ if(typeof stop==="function") stop(); }catch(e){} });
+    realtimeChannels=[];
+    console.warn("BOTAM_FIRESTORE_SYNC_PAUSED: 실시간 구독 중지");
+    return;
+  }
   realtimeChannels.forEach(stop=>{
     try{ if(typeof stop==="function") stop(); }catch(e){}
   });
@@ -9062,7 +9071,7 @@ setInterval(()=>{
 
 /* 접속 상태는 1분마다 갱신 */
 setInterval(async()=>{
-  if(!user) return;
+  if(!user || BOTAM_FIRESTORE_SYNC_PAUSED) return;
   if(Date.now()-lastPresenceUpdate>=60000){
     await updatePresence();
   }
@@ -9071,7 +9080,7 @@ setInterval(async()=>{
 /* 온라인 상태는 1분마다 presence만 갱신합니다.
    회원 프로필은 실시간 구독으로 반영하고, 5분마다 안전 갱신합니다. */
 setInterval(async()=>{
-  if(!user) return;
+  if(!user || BOTAM_FIRESTORE_SYNC_PAUSED) return;
   try{
     await loadPresence();
     renderOnline();
@@ -9081,7 +9090,7 @@ setInterval(async()=>{
 },60000);
 
 setInterval(async()=>{
-  if(!user) return;
+  if(!user || BOTAM_FIRESTORE_SYNC_PAUSED) return;
   try{
     await loadMembers();
     renderOnline();
