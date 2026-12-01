@@ -195,9 +195,10 @@ async function sendFCM(env, token, title, body, data) {
     method: "POST",
     headers: { authorization: "Bearer " + access, "content-type": "application/json" },
     body: JSON.stringify({ message: {
-      token, notification: { title, body },
-      data: Object.fromEntries(Object.entries(data).map(([k,v]) => [k,String(v ?? "")])),
-      webpush: { headers: { Urgency: "high" }, notification: { icon: "/assets/icon-192.png", badge: "/assets/icon-192.png", tag: data.eventId } }
+      token,
+      // Data-only message: the existing service worker displays exactly one notification.
+      data: Object.fromEntries(Object.entries({ ...data, title, body }).map(([k,v]) => [k,String(v ?? "")])),
+      webpush: { headers: { Urgency: "high" } }
     } })
   });
   if (!response.ok) throw new Error("FCM " + response.status + ": " + (await response.text()).slice(0,300));
