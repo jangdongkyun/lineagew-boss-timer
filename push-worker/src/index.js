@@ -160,11 +160,7 @@ function selectedForUser(event, settings) {
   }
   if (event.category === "fixed") {
     if (map.__fixed_enabled !== true) return false;
-    return event.names.some(name => {
-      const key = "fixed:" + event.rowIndex + ":" + event.dayIndex + ":" + encodeURIComponent(name);
-      const legacy = "fixed:" + event.rowIndex + ":" + event.dayIndex;
-      return (map[key] !== undefined ? map[key] : map[legacy]) !== false;
-    });
+    return selectedNamesForUser(event,settings).length > 0;
   }
   if (event.category === "weekly") {
     if (map.__weekly_enabled !== true) return false;
@@ -178,11 +174,11 @@ function selectedForUser(event, settings) {
 function selectedNamesForUser(event, settings) {
   if (event.category === "fixed") {
     const map = settings.push_boss_settings || {};
-    return event.names.filter(name => {
-      const key = "fixed:" + event.rowIndex + ":" + event.dayIndex + ":" + encodeURIComponent(name);
-      const legacy = "fixed:" + event.rowIndex + ":" + event.dayIndex;
+    return (event.items || []).flatMap(item => item.names.filter(name => {
+      const key = "fixed:" + item.rowIndex + ":" + event.dayIndex + ":" + encodeURIComponent(name);
+      const legacy = "fixed:" + item.rowIndex + ":" + event.dayIndex;
       return (map[key] !== undefined ? map[key] : map[legacy]) !== false;
-    });
+    }));
   }
   if (event.category === "weekly") {
     const map = settings.push_boss_settings || {};
@@ -288,12 +284,17 @@ async function scheduleWeekly(env, scheduler) {
   await scheduler.schedule([], "weekly:");
   const now = new Date();
   for (let day=0;day<7;day++) {
+    const fixedGroups=new Map();
     for (let i=0;i<fixedRows.length;i++) {
       const row=fixedRows[i], clock=parseClock(row.time);
       const names=String(row.days?.[day] || "").split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
       if (!clock || !names.length) continue;
       const at=nextWeeklyDate(day,clock,now).getTime();
-      await scheduler.schedule(eventJobs({ id:"fixed:"+i+":"+day+":"+at,category:"fixed",rowIndex:i,dayIndex:day,names,at }));
+      if (!fixedGroups.has(at)) fixedGroups.set(at,{at,items:[]});
+      fixedGroups.get(at).items.push({rowIndex:i,names});
+    }
+    for (const group of fixedGroups.values()) {
+      await scheduler.schedule(eventJobs({ id:"fixed:"+day+":"+group.at,category:"fixed",dayIndex:day,items:group.items,at:group.at }));
     }
     const dayRows=weeklyRows.filter(r=>Number(r.day_of_week)===day);
     const groups=new Map();
@@ -397,7 +398,7 @@ export default {
         if (profile.role!=="admin") return corsResponse(request,Response.json({error:"관리자만 실행할 수 있습니다."},{status:403}),env);
         await scheduleWeekly(env,{schedule:(jobs,clearPrefix)=>stub.fetch("https://scheduler/schedule",{method:"POST",body:JSON.stringify({action:"schedule",jobs,clearPrefix})})});
         const bosses=await listCollection(env,"bosses");
-        for (const boss of bosses.filter(b=>b.is_active!==false)) for (const serverId of [1,2,3]) await scheduleFieldBoss(env,{schedule:(jobs,clearPrefix)=>stub.fetch("https://scheduler/schedule",{method:"POST",body:JSON.stringify({action:"schedule",jobs,clearPrefix})})},boss.id,serverId);
+        for (const boss of bosses) for (const serverId of [1,2,3]) await scheduleFieldBoss(env,{schedule:(jobs,clearPrefix)=>stub.fetch("https://scheduler/schedule",{method:"POST",body:JSON.stringify({action:"schedule",jobs,clearPrefix})})},boss.id,serverId);
         return corsResponse(request,Response.json({ok:true,message:"예약을 등록했습니다."}),env);
       }
       return corsResponse(request,new Response("Not found",{status:404}),env);
