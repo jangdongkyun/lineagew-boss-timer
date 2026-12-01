@@ -21,6 +21,41 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.last_server_id == serverId;
     }
 
+    function validPublicMemberShape(userId) {
+      return request.resource.data.keys().hasOnly([
+          'id', 'nickname', 'character_class', 'role', 'account_status', 'created_at'
+        ])
+        && request.resource.data.keys().hasAll([
+          'id', 'nickname', 'character_class', 'role', 'account_status', 'created_at'
+        ])
+        && request.resource.data.id == userId
+        && request.resource.data.nickname is string
+        && (request.resource.data.character_class == null
+          || request.resource.data.character_class is string)
+        && request.resource.data.role in ['admin', 'member']
+        && request.resource.data.account_status in ['pending', 'active', 'banned', 'withdrawn']
+        && (request.resource.data.created_at == null || request.resource.data.created_at is string);
+    }
+    function publicMemberMatchesOwnProfile(userId) {
+      let profile = getAfter(/databases/$(database)/documents/profiles/$(userId)).data;
+      return profile.account_status == 'active'
+        && request.resource.data.id == userId
+        && request.resource.data.nickname == profile.nickname
+        && request.resource.data.character_class == profile.get('character_class', null)
+        && request.resource.data.role == profile.role
+        && request.resource.data.account_status == profile.account_status
+        && request.resource.data.created_at == profile.get('created_at', null);
+    }
+
+    match /public_members/{userId} {
+      // Only the allowlisted roster fields are exposed; full profiles remain private.
+      allow read: if admin() || (activeMember() && resource.data.account_status == 'active');
+      allow create, update: if validPublicMemberShape(userId)
+        && (admin() || (activeMember() && userId == request.auth.uid
+          && publicMemberMatchesOwnProfile(userId)));
+      allow delete: if admin();
+    }
+
     match /profiles/{userId} {
       // A member may read only their own full profile. Other members are exposed
       // through getPublicMembers, which returns a strict public-field allowlist.
