@@ -112,7 +112,7 @@ async function writeDocument(env, path, data) {
     body: JSON.stringify({ fields })
   });
 }
-function mondayIndex(date) { return (date.getDay() + 6) % 7; }
+function mondayIndex(date) { return (date.getUTCDay() + 6) % 7; }
 function parseClock(value) {
   const m = String(value || "").match(/^(\d{1,2}):(\d{2})$/);
   if (!m) return null;
@@ -121,14 +121,16 @@ function parseClock(value) {
   return { hour: h, minute: min };
 }
 function nextWeeklyDate(dayIndex, clock, from = new Date()) {
-  const date = new Date(from);
-  date.setSeconds(0,0);
-  const delta = (dayIndex - mondayIndex(date) + 7) % 7;
-  date.setDate(date.getDate() + delta);
-  date.setHours(clock.hour === 24 ? 0 : clock.hour, clock.minute, 0, 0);
-  if (clock.hour === 24) date.setDate(date.getDate() + 1);
-  if (date.getTime() <= from.getTime()) date.setDate(date.getDate() + 7);
-  return date;
+  // Cloudflare runs on UTC. Schedule rows are Asia/Seoul local time (UTC+9).
+  const local = new Date(from.getTime() + 9*60*60*1000);
+  local.setUTCSeconds(0,0);
+  const delta = (dayIndex - mondayIndex(local) + 7) % 7;
+  local.setUTCDate(local.getUTCDate() + delta);
+  local.setUTCHours(clock.hour === 24 ? 0 : clock.hour, clock.minute, 0, 0);
+  if (clock.hour === 24) local.setUTCDate(local.getUTCDate() + 1);
+  let target = local.getTime() - 9*60*60*1000;
+  if (target <= from.getTime()) target += 7*24*60*60*1000;
+  return new Date(target);
 }
 function eventJobs(event) {
   const offsets = [
