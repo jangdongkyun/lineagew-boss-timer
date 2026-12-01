@@ -7072,15 +7072,21 @@ async function setMemberStatus(memberId,status){
   if(!isAdmin()) return alert("관리자만 사용할 수 있습니다.");
   const target = members.find(m=>String(m.id)===String(memberId));
   if(!target) return alert("회원을 찾을 수 없습니다.");
-  const label = status==="banned" ? "영구 추방" : status==="active" ? "추방 해제" : "탈퇴 처리";
-  if(!confirm(`${target.nickname || "해당 회원"} 회원을 ${label}할까요?`)) return;
+  const label = status==="banned" ? "영구 추방" : status==="active" ? "추방 해제" : "탈퇴 및 기록 삭제";
+  const prompt = status==="withdrawn"
+    ? `${target.nickname || "해당 회원"} 회원의 Firestore 개인정보, 컷 기록, 컷 이력, 활동 로그, 알림 설정을 영구 삭제합니다. 삭제 후 복구할 수 없습니다. Firebase Authentication 계정은 무료 Spark 구성상 별도로 삭제해야 같은 이메일로 재가입할 수 있습니다. 계속할까요?`
+    : `${target.nickname || "해당 회원"} 회원을 ${label}할까요?`;
+  if(!confirm(prompt)) return;
   try{
     const api=window.botamFirebaseAPI;
     if(!api?.adminSetMemberStatus) throw new Error("Firebase 관리자 기능이 아직 준비되지 않았습니다.");
-    await api.adminSetMemberStatus(memberId,status);
+    const result = await api.adminSetMemberStatus(memberId,status);
     await loadMembers();
     renderOnline();
     renderAdminMembers();
+    if(status==="withdrawn"){
+      alert(`Firestore 회원 기록 삭제 완료: ${Number(result?.deleted_documents || 0)}개 문서. 마지막으로 Firebase Console > Authentication > Users에서 해당 이메일 계정을 삭제해야 동일 이메일 재가입이 가능합니다.`);
+    }
   }catch(e){
     alert(`${label} 실패: ${e.message || e}`);
   }
