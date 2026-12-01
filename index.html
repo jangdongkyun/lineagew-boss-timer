@@ -1322,6 +1322,74 @@ body {
 #personalAlertTestBar [data-personal-push-test] { display:none !important; }
 
 </style>
+
+<style>
+/* 버튼 높이를 글자 크기에 맞춰 전체적으로 압축 */
+#adminTools .admin-modal-header button,
+#adminTools button,
+#weeklyLootOpenBtn,
+#fixedBossOpenBtn,
+#fixedBossModal button,
+#weeklyLootModal button,
+#bossMoreControls button{
+  box-sizing:border-box;
+  min-height:26px;
+  height:auto;
+  padding:4px 8px;
+  line-height:1.15;
+  font-size:11px;
+}
+#bossMoreControls{
+  gap:5px;
+  margin-top:7px;
+}
+#bossMoreControls button{
+  min-width:0;
+  flex:1 1 auto;
+  padding:4px 7px;
+  font-size:11px;
+  font-weight:700;
+}
+#adminTools .admin-modal-header{
+  min-height:42px;
+  padding:7px 10px;
+  margin:6px auto 8px;
+  font-size:16px;
+}
+#adminTools .admin-modal-header button{
+  min-height:25px;
+  padding:3px 8px;
+}
+#weeklyLootModal > div{
+  padding:9px !important;
+}
+#weeklyLootModal #weeklyLootAdminActions,
+#fixedBossModal .row{
+  gap:5px;
+}
+#weeklyLootModal #weeklyLootAdminActions button,
+#fixedBossModal .row button{
+  min-height:25px;
+  padding:4px 7px;
+}
+@media(max-width:600px){
+  #bossMoreControls button{
+    min-height:24px;
+    padding:3px 6px;
+    font-size:10px;
+  }
+  #adminTools .admin-modal-header{
+    min-height:38px;
+    padding:6px 8px;
+    margin:4px auto 7px;
+    font-size:15px;
+  }
+  #weeklyLootModal > div{
+    padding:8px !important;
+  }
+}
+</style>
+
 </head>
 <body>
 <div class="wrap">
