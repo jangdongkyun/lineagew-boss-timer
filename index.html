@@ -5399,6 +5399,7 @@ function ensurePersonalAlertUI(){
       <div id="personalPushOptions" style="margin-top:10px">
         <p>필드보스 알림 시점</p>
         <label><input type="checkbox" id="myPush5m"> 5분 전</label><br>
+        <label><input type="checkbox" id="myPush3m"> 3분 전</label><br>
         <label><input type="checkbox" id="myPush1m"> 1분 전</label><br>
         <label><input type="checkbox" id="myPushSpawn"> 출현</label>
         <p style="margin:8px 0 6px">푸시 받을 필드보스 선택</p>
@@ -5487,7 +5488,7 @@ function ensurePersonalAlertUI(){
     const pushRow=makeRow("personalPushCategoryButtons");
     addButtons(pushRow,[{id:"personalPushFieldPopup",label:"필드보스"},{id:"personalPushFixedPopup",label:"고정보스"},{id:"personalPushWeeklyPopup",label:"주간 룻권보스"}]);
     $("personalPushAllOptions").insertBefore(pushRow,$("personalPushAllOptions").firstChild);
-    const pushTimingCard=makeTimingCard("personalPushTimingCard","알림 시각 설정",["myPush5m","myPush1m","myPushSpawn"]);
+    const pushTimingCard=makeTimingCard("personalPushTimingCard","알림 시각 설정",["myPush5m","myPush3m","myPush1m","myPushSpawn"]);
     pushRow.insertAdjacentElement("afterend",pushTimingCard);
     $("personalPushOptions").querySelector("p")?.remove();
     const pf=makePopup("personalPushFieldPopup","필드보스 푸시 설정");
@@ -5676,6 +5677,7 @@ async function openPersonalAlertSettings(){
   const pushSettings = s.push_boss_settings || {};
   $("personalPushEnabled").checked = !!s.push_enabled;
   $("myPush5m").checked = s.push_alert_5m !== false;
+  $("myPush3m").checked = s.push_alert_3m === true;
   $("myPush1m").checked = s.push_alert_1m !== false;
   $("myPushSpawn").checked = s.push_alert_spawn !== false;
   $("personalWeeklyPushEnabled").checked = pushSettings.__weekly_enabled === true;
@@ -5695,7 +5697,7 @@ async function openPersonalAlertSettings(){
   $("personalFixedPushEnabled").checked = pushSettings.__fixed_enabled === true;
   // 고정보스 선택 목록은 항상 표시하고, 위 체크박스가 알림 사용 여부를 제어합니다.
   $("personalFixedPushOptions").style.display = "block";
-  const pushTimingFallbacks={"5m":$("myPush5m").checked,"1m":$("myPush1m").checked,"spawn":$("myPushSpawn").checked};
+  const pushTimingFallbacks={"5m":$("myPush5m").checked,"3m":$("myPush3m").checked,"1m":$("myPush1m").checked,"spawn":$("myPushSpawn").checked};
   $("personalFixedPushBossOptions").innerHTML = fixedPushItems.length
     ? fixedPushItems.map(item=>{
         const checked=item.keys.every(entry=>(pushSettings[entry.key]!==undefined?pushSettings[entry.key]:pushSettings[entry.legacyKey])!==false);
@@ -6223,7 +6225,7 @@ async function savePersonalAlertSettings(){
 
     push_enabled: $("personalPushEnabled").checked,
     push_alert_5m: $("myPush5m").checked,
-    push_alert_3m: false,
+    push_alert_3m: $("myPush3m").checked,
     push_alert_1m: $("myPush1m").checked,
     push_alert_30s: false,
     push_alert_10s: false,

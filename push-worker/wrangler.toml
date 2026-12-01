@@ -1,0 +1,15 @@
+name = "firebase-push-worker-staging"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+[[durable_objects.bindings]]
+name = "PUSH_SCHEDULER"
+class_name = "PushScheduler"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["PushScheduler"]
+
+[vars]
+ALLOWED_ORIGINS = "https://botam-lineagew-staging.web.app,https://botam-lineagew-staging.firebaseapp.com"
+FIREBASE_WEB_API_KEY = "AIzaSyAv9lAmiBhEVt_RMvAgKdtMrXPyFKJOusI"
