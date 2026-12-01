@@ -7146,6 +7146,10 @@ async function saveBoss(){
 }
 
 
+// 관리자 보스 추가/수정 저장 및 입력 초기화 버튼 연결
+$("addBossBtn")?.addEventListener("click",saveBoss);
+$("clearBossForm")?.addEventListener("click",resetBossForm);
+
 async function resetAllBossTimes(){
   if(!isAdmin()){
     alert("관리자만 사용할 수 있습니다.");
