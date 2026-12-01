@@ -8607,9 +8607,12 @@ if(box.style.display === "none"){
     return message("비밀번호는 6자 이상 입력하세요.");
   }
 
+  const button=$("signupBtn");
+  if(button.disabled) return;
+  button.disabled=true;
   try{
-    const api=window.botamFirebaseAPI;
-    if(!api?.signUp) throw new Error("Firebase 회원가입 기능이 아직 준비되지 않았습니다.");
+    const api=await firebaseApiReady;
+    if(!api?.signUp) throw new Error("Firebase 회원가입 기능을 불러오지 못했습니다. 새로고침 후 다시 시도해 주세요.");
     await api.signUp(email,password,nickname);
     $("signupNickBox").style.display="none";
     $("signupBtn").textContent="회원가입";
@@ -8617,7 +8620,10 @@ if(box.style.display === "none"){
     $("signupNick").value="";
     message("회원가입 신청이 완료되었습니다. 관리자 승인 후 로그인할 수 있습니다.");
   }catch(error){
+    console.error("[보탐봇] 회원가입 실패:",error);
     message("회원가입 실패: "+(error.message||error));
+  }finally{
+    button.disabled=false;
   }
 });
 
