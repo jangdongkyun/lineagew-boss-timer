@@ -224,9 +224,9 @@ export function watchProfile(uid, callback, onError = console.error) {
 }
 
 
-export async function getServerHistory(serverId, limit = 300) {
+export async function getServerHistory(serverId, maxRows = 300) {
   if (![1, 2, 3].includes(Number(serverId))) throw new Error("잘못된 서버 번호입니다.");
-  const safeLimit = Math.max(1, Math.min(2000, Number(limit) || 300));
+  const safeLimit = Math.max(1, Math.min(2000, Number(maxRows) || 300));
   const snap = await getDocs(query(
     collection(getDb(), "cut_record_history"),
     where("server_id", "==", Number(serverId)),
