@@ -91,17 +91,15 @@ service cloud.firestore {
     }
 
     match /cut_records/{recordId} {
-      // Main-server operations use the existing server 1 records only.
-      // Legacy server 2 and 3 records remain stored but are not accessible through the app.
-      allow read: if activeMember() && resource.data.server_id == 1;
+      // All cut records belong to one shared field; legacy server_id values are ignored.
+      allow read: if activeMember();
       allow create: if activeMember()
-        && request.resource.data.server_id == 1
         && request.resource.data.keys().hasOnly([
-          'boss_id', 'server_id', 'cut_at', 'created_by', 'created_by_nickname',
+          'boss_id', 'cut_at', 'created_by', 'created_by_nickname',
           'created_at', 'timer_priority_at', 'updated_at', 'updated_by', 'pending_delete_at'
         ])
         && request.resource.data.keys().hasAll([
-          'boss_id', 'server_id', 'cut_at', 'created_by', 'created_at',
+          'boss_id', 'cut_at', 'created_by', 'created_at',
           'timer_priority_at', 'updated_at', 'updated_by', 'pending_delete_at'
         ])
         && request.resource.data.created_by == request.auth.uid
@@ -109,39 +107,36 @@ service cloud.firestore {
         && request.resource.data.boss_id is string
         && request.resource.data.cut_at is string
         && request.resource.data.created_at is string
-        && request.resource.data.timer_priority_at is string
+        && (!('timer_priority_at' in request.resource.data) || request.resource.data.timer_priority_at is string)
         && request.resource.data.updated_at is string
         && request.resource.data.pending_delete_at == null
         && (!('created_by_nickname' in request.resource.data)
           || (request.resource.data.created_by_nickname is string
             && request.resource.data.created_by_nickname.size() <= 24));
       allow update: if activeMember()
-        && resource.data.server_id == 1
-        && request.resource.data.server_id == 1
         && request.resource.data.boss_id == resource.data.boss_id
         && request.resource.data.created_by == resource.data.created_by
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
           'cut_at', 'timer_priority_at', 'updated_at', 'updated_by', 'pending_delete_at'
         ])
         && request.resource.data.updated_at is string
-        && request.resource.data.timer_priority_at is string
+        && (!('timer_priority_at' in request.resource.data) || request.resource.data.timer_priority_at is string)
         && request.resource.data.updated_by == request.auth.uid
         && request.resource.data.cut_at is string
         && (request.resource.data.pending_delete_at == null
           || request.resource.data.pending_delete_at is string);
-      allow delete: if activeMember() && resource.data.server_id == 1;
+      allow delete: if activeMember();
     }
 
     match /cut_record_history/{historyId} {
-      allow read: if activeMember() && resource.data.server_id == 1;
+      allow read: if activeMember();
       allow create: if activeMember()
-        && request.resource.data.server_id == 1
         && request.resource.data.keys().hasOnly([
-          'server_id', 'action', 'record_id', 'old_data', 'new_data',
+          'action', 'record_id', 'old_data', 'new_data',
           'changed_by', 'changed_at', 'created_at'
         ])
         && request.resource.data.keys().hasAll([
-          'server_id', 'action', 'record_id', 'changed_by', 'changed_at', 'created_at'
+          'action', 'record_id', 'changed_by', 'changed_at', 'created_at'
         ])
         && request.resource.data.action in ['INSERT', 'UPDATE', 'DELETE']
         && request.resource.data.record_id is string
