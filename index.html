@@ -4143,17 +4143,15 @@ async function loadAll(initialProfile=null){
   if(initialProfile) profile=initialProfile;
   else await loadProfile();
 
-// 보스 목록과 현재 서버 컷 기록만 최초 조회합니다.
-await Promise.all([
-  loadBosses(),
-  loadCuts()
-]);
+// 보스 목록은 로그인 시 한 번만 읽습니다.
+  // 컷 기록은 아래의 단일 실시간 구독 첫 응답으로 받으므로 중복 조회하지 않습니다.
+  await loadBosses();
 
-// 실시간 데이터 구독은 한 번만 연결합니다.
+  // 실시간 구독은 다른 회원의 컷 변경을 공유하는 용도로만 하나 유지합니다.
   setupRealtime();
   renderAll();
 
-  // 관리자 대기 업무는 첫 화면 표시를 막지 않도록 백그라운드에서 조회합니다.
+  // 관리자 배지는 첫 화면에서 한 번만 조회하고, 이후 실시간 감시는 하지 않습니다.
   if(profile && profile.role === "admin"){
     loadAdminPendingTasks().catch(error=>{
       console.error("관리자 대기 업무 초기 조회 실패:",error);
@@ -6769,45 +6767,13 @@ function setupRealtime(){
   if(!api) throw new Error("Firebase 실시간 연결 기능이 아직 준비되지 않았습니다.");
   const onError=(label)=>(error)=>console.error(label+" 실시간 동기화 실패:",error);
 
+  // 실시간 구독은 컷 기록 하나만 유지합니다.
+  // 카운트다운/예정 알림은 이미 내려받은 컷 시각을 기준으로 브라우저에서 계산합니다.
+  // 보스 목록·프로필·주간 시간표·관리자 승인 목록은 각각 필요한 시점에 1회 조회합니다.
   realtimeChannels.push(api.watchCuts(currentServerId,rows=>{
     cuts=rows||[];
     renderAll();
   },onError("컷 기록")));
-
-  realtimeChannels.push(api.watchProfile(user.id,row=>{
-    if(!row) return;
-    profile=row;
-    currentServerId=1;
-    if((row.account_status||"active")!=="active"){
-      api.signOut().finally(()=>leaveApp());
-      alert("관리자에 의해 계정 이용이 중지되었습니다.");
-      return;
-    }
-    renderAll();
-  },onError("회원 프로필")));
-
-  // 회원 프로필/명단은 실시간 구독하지 않습니다.
-  // 혈맹원 조회 또는 관리자 회원 관리 화면을 열 때만 getMembers()로 읽습니다.
-
-  realtimeChannels.push(api.watchBosses(rows=>{
-    bosses=rows||[];
-    renderAll();
-  },onError("보스 목록")));
-
-  realtimeChannels.push(api.watchWeeklyLootSchedule(rows=>{
-    weeklyLootRows=(rows||[]).map(r=>({...r,spawn_time:String(r.spawn_time||"").slice(0,5)}));
-    weeklyLootOriginalRows=JSON.parse(JSON.stringify(weeklyLootRows));
-    if(!weeklyLootEditMode) weeklyLootRender();
-  },onError("주간 룻권 시간표")));
-
-  if(isAdmin() && api.watchMemberAccessRequests){
-    realtimeChannels.push(api.watchMemberAccessRequests(async()=>{
-      try{
-        await loadAdminPendingTasks();
-        renderAdminMembers();
-      }catch(error){console.error("신규 회원 승인 실시간 갱신 실패:",error);}
-    },onError("회원 승인 요청")));
-  }
 
 }
 
