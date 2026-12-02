@@ -1796,59 +1796,10 @@ body {
   </div>
   
   
-<!-- 온라인 접속 정보 -->
-<div class="panel online-panel">
-  <div class="row" style="justify-content:space-between;margin-bottom:6px">
-    <h2>🟢 접속자 정보</h2>
-    <span class="badge">온라인 회원</span>
-  </div>
-
-  <div class="member-status-box">
-    <div class="member-status-title">
-      <span style="color:#63d69b">🟢 온라인</span>
-      <button type="button" class="member-count-btn"
-        id="onlineToggle" aria-expanded="false">
-        <span id="onlineCountTop">0</span>명
-      </button>
-    </div>
-    <div id="onlineList" class="member-list">
-      <span class="online-empty">확인 중...</span>
-    </div>
-  </div>
-</div>
-
-<!-- 오프라인 회원 정보 -->
-<div class="panel offline-panel">
-  <div class="row" style="justify-content:space-between;margin-bottom:6px">
-    <h2>⚪ 오프라인 정보</h2>
-    <span class="badge">미접속 회원</span>
-  </div>
-
-  <div class="member-status-box">
-    <div class="member-status-title">
-      <span style="color:#b8c3d1">⚪ 오프라인</span>
-      <button type="button" class="member-count-btn"
-        id="offlineToggle" aria-expanded="false">
-        <span id="offlineCount">0</span>명
-      </button>
-    </div>
-    <div id="offlineList" class="member-list"></div>
-  </div>
-</div>
-
-  
-  <div class="stats">
+<div class="stats">
     <div class="stat">등록 보스 <b id="bossCount">0</b></div>
-    <div class="stat">온라인 <b id="onlineCount">0</b></div>
-    <div class="stat">오프라인 <b id="offlineCountStat">0</b></div>
     <div class="stat">현재 시각 <b id="clock">--:--:--</b></div>
   </div>
-  <!-- 전체 가입 회원의 접속 상태: 모든 회원에게 공개 -->
-
-
-
-
- 
 <div id="adminTools">
 
   <div class="admin-modal-header">
@@ -2160,11 +2111,8 @@ let bosses = [];
 let cuts = [];
 let currentRespawnMultiplier = 1;
 let selectedRespawnBossIds = new Set();
-let presenceRows = [];
 let members = [];
 let adminPendingState = {memberRows:[]};
-let offlineExpanded = false;
-let onlineExpanded = false;
 let soundOn = false;
 let voiceMasterOn = true;
 let myAlertSettings = null;
@@ -2280,7 +2228,6 @@ function markVoiceAlerted(key){
   try{localStorage.setItem(storageKey,JSON.stringify([...alerted].slice(-500)));}
   catch(error){console.warn("음성 알림 중복 방지 기록을 저장하지 못했습니다.",error);}
 }
-let lastPresenceUpdate = 0;
 
 const $ = id => document.getElementById(id);
 
@@ -4193,14 +4140,6 @@ async function loadCuts(){
 }
 
 
-async function loadPresence(){
-  const api=window.botamFirebaseAPI;
-  if(!api?.getPresence) throw new Error("Firebase 접속 상태 기능이 아직 준비되지 않았습니다.");
-  presenceRows = (await api.getPresence()) || [];
-}
-
-  
-
 async function loadMembers(){
   const api=window.botamFirebaseAPI;
   if(!api?.getMembers) throw new Error("Firebase 회원 목록 기능이 아직 준비되지 않았습니다.");
@@ -4226,20 +4165,6 @@ const classMarkPaths = {
   "무희": "assets/classes/무희.png"
 };
 
-// 혈맹원별 최종 접속 시각 표시
-function formatClanLastSeen(userId){
-  const row = presenceRows.find(p=>String(p.user_id)===String(userId));
-  if(!row?.last_seen) return "기록 없음";
-
-  const date = new Date(row.last_seen);
-  if(Number.isNaN(date.getTime())) return "기록 없음";
-
-  return new Intl.DateTimeFormat("ko-KR",{
-    year:"2-digit",month:"2-digit",day:"2-digit",
-    hour:"2-digit",minute:"2-digit",hour12:false
-  }).format(date);
-}
-
 // 혈맹원 전체 목록 표시
 function renderClanMembers(){
   const list = $("clanMembersList");
@@ -4257,7 +4182,6 @@ function renderClanMembers(){
   list.innerHTML = visibleMembers.map(member=>{
     const characterClass = member.character_class || "";
     const markPath = classMarkPaths[characterClass];
-    const lastSeen = formatClanLastSeen(member.id);
 
     return `
       <div class="row" style="
@@ -4283,19 +4207,6 @@ function renderClanMembers(){
           }
           <span>${escapeHtml(member.nickname || "혈맹원")}</span>
         </div>
-        <div style="
-          flex:0 0 auto;
-          min-width:104px;
-          text-align:right;
-          color:#d8bd83;
-          font-size:11px;
-          line-height:1.4;
-          white-space:nowrap;
-        ">
-          <span style="color:#9f9276">최종접속</span><br>
-          <b>${escapeHtml(lastSeen)}</b>
-        </div>
-      </div>
     `;
   }).join("");
 }
@@ -4365,8 +4276,6 @@ document.getElementById("serverSelector")
         );
       });
 
-      await updatePresence();
-
       await loadCuts();
 
       setupRealtime();
@@ -4433,21 +4342,6 @@ await Promise.all([
   }
 }
   
-async function updatePresence(){
-  if(!user) return;
-  try{
-    const api=window.botamFirebaseAPI;
-    if(!api?.saveMyPresence) throw new Error("Firebase 접속 상태 저장 기능이 아직 준비되지 않았습니다.");
-    await api.saveMyPresence(user.id,{
-      nickname:profile?.nickname || "",
-      server_id:currentServerId
-    });
-    lastPresenceUpdate=Date.now();
-  }catch(e){
-    console.warn("접속 상태 갱신:",e.message);
-  }
-}
-
 // 보스카드 더보기 설정: 처음 5마리, 버튼을 누를 때마다 5마리 추가
 const BOSS_CARD_BATCH_SIZE = 5;
 let bossCardVisibleCount = (()=>{
@@ -6704,64 +6598,6 @@ async function renderParticipationHistory(){
 }
 
 
-function renderOnline(){
-  const now = Date.now();
-
-  const activeIds = new Set(
-    presenceRows
-      .filter(p=>now-new Date(p.last_seen).getTime() < 120000)
-      .map(p=>String(p.user_id))
-  );
-
-  // 1·2·3번 서버 전체 회원 표시
-  const visibleMembers = members.filter(m =>
-    (m.account_status || "active") === "active"
-  );
-
-  const online = visibleMembers.filter(m=>activeIds.has(String(m.id)))
-    .sort((a,b)=>(a.nickname || "").localeCompare(b.nickname || "","ko"));
-
-  const offline = visibleMembers.filter(m=>!activeIds.has(String(m.id)))
-    .sort((a,b)=>(a.nickname || "").localeCompare(b.nickname || "","ko"));
-
-  $("onlineCount").textContent = online.length;
-  $("onlineCountTop").textContent = online.length;
-  $("offlineCount").textContent = offline.length;
-  $("offlineCountStat").textContent = offline.length;
-
-  $("onlineList").classList.toggle("is-open", onlineExpanded);
-  $("onlineToggle").setAttribute("aria-expanded", String(onlineExpanded));
-  $("offlineList").classList.toggle("is-open", offlineExpanded);
-  $("offlineToggle").setAttribute("aria-expanded", String(offlineExpanded));
-
-  // 온라인: 2번은 (2), 3번은 (3) 표시
-  $("onlineList").innerHTML = online.length
-    ? online.map(m=>{
-        const serverId = Number(m.last_server_id || 1);
-        const serverLabel = serverId === 1 ? "" : ` (${serverId})`;
-
-        return `<span class="online-chip">${escapeHtml(m.nickname || "혈맹원")}${serverLabel}</span>`;
-      }).join("")
-    : '<span class="online-empty">현재 온라인 혈맹원이 없습니다.</span>';
-
-  // 오프라인: 서버 번호 없이 표시
-  $("offlineList").innerHTML = offline.length
-    ? offline.map(m=>`<span class="offline-chip">${escapeHtml(m.nickname || "혈맹원")}</span>`).join("")
-    : '<span class="online-empty">오프라인 회원이 없습니다.</span>';
-}
-
-$("onlineToggle").addEventListener("click",()=>{
-  onlineExpanded = !onlineExpanded;
-  $("onlineList").classList.toggle("is-open", onlineExpanded);
-  $("onlineToggle").setAttribute("aria-expanded", String(onlineExpanded));
-});
-
-$("offlineToggle").addEventListener("click",()=>{
-  offlineExpanded = !offlineExpanded;
-  $("offlineList").classList.toggle("is-open", offlineExpanded);
-  $("offlineToggle").setAttribute("aria-expanded", String(offlineExpanded));
-});
-
 async function setMemberStatus(memberId,status){
   if(!isAdmin()) return alert("관리자만 사용할 수 있습니다.");
   const target = members.find(m=>String(m.id)===String(memberId));
@@ -6773,7 +6609,6 @@ async function setMemberStatus(memberId,status){
     if(!api?.adminSetMemberStatus) throw new Error("Firebase 관리자 기능이 아직 준비되지 않았습니다.");
     await api.adminSetMemberStatus(memberId,status);
     await loadMembers();
-    renderOnline();
     renderAdminMembers();
   }catch(e){
     alert(`${label} 실패: ${e.message || e}`);
@@ -6818,7 +6653,6 @@ function renderAdminMembers(){
         if(!api?.adminSetMemberAccessStatus) throw new Error("Firebase 가입 승인 기능이 준비되지 않았습니다.");
         await api.adminSetMemberAccessStatus(memberId,"approved");
         await loadMembers();
-        renderOnline();
         renderAdminMembers();
         await loadAdminPendingTasks();
         alert("회원 승인 상태를 복구했습니다. 해당 회원은 다시 로그인할 수 있습니다.");
@@ -7173,11 +7007,6 @@ function setupRealtime(){
 
   // 회원 프로필/명단은 실시간 구독하지 않습니다.
   // 혈맹원 조회 또는 관리자 회원 관리 화면을 열 때만 getMembers()로 읽습니다.
-
-  realtimeChannels.push(api.watchPresence(rows=>{
-    presenceRows=rows||[];
-    renderOnline();
-  },onError("접속 상태")));
 
   realtimeChannels.push(api.watchBosses(rows=>{
     bosses=rows||[];
@@ -8370,7 +8199,6 @@ await loadAll(initialProfile);
     }
     // 알림 설정과 접속 상태 저장은 보스 화면을 띄운 뒤 백그라운드에서 처리합니다.
     loadMyAlertSettings().catch(error=>console.warn("개인 알림 설정 초기 조회 실패:",error));
-    updatePresence().catch(error=>console.warn("접속 상태 초기 저장 실패:",error));
     kobotSetStatus("코봇 시작 버튼을 누르면 사용할 수 있어요.");
     kobotSetMessage("컷 입력을 사용하려면 코봇 시작을 누르고 보스 이름과 컷 시간을 바로 말씀해 주세요.");
   }catch(e){
@@ -8388,10 +8216,7 @@ async function leaveApp(){
   profile = null;
   bosses = [];
   cuts = [];
-  presenceRows = [];
   members = [];
-  offlineExpanded = false;
-  onlineExpanded = false;
   $("app").style.display = "none";
   $("auth").style.display = "block";
   $("serverSelector").style.display = "none";
@@ -8622,16 +8447,7 @@ setInterval(()=>{
   }
 },1000);
 
-/* 접속 상태는 1분마다 갱신 */
-setInterval(async()=>{
-  if(!user) return;
-  if(Date.now()-lastPresenceUpdate>=60000){
-    await updatePresence();
-  }
-},60000);
-
-/* 혈맹원과 접속 상태는 Firestore 실시간 구독으로 갱신합니다.
-   반복 전체 조회는 사용하지 않습니다. */
+/* 혈맹원 명단은 조회할 때만 갱신합니다. 접속 상태 추적은 사용하지 않습니다. */
 
 /* Firebase 인증 상태는 아래 watchAuth에서 복구합니다. */
 
