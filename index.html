@@ -10405,5 +10405,44 @@ document.addEventListener("click",event=>{
 </script>
 
   <script type="module" src="./firebase-config.js"></script>
+
+<style>
+/* 모바일 남은 시간은 공백이 있어도 줄바꿈 없이 한 줄로 표시 */
+@media(max-width:700px){
+  #bossList .timer-row,
+  #bossSearchModalCard .timer-row{
+    width:100%!important;
+    max-width:100%!important;
+    margin:0!important;
+    justify-content:center!important;
+  }
+  #bossList .timer-row .timer,
+  #bossSearchModalCard .timer-row .timer{
+    display:block!important;
+    width:100%!important;
+    min-width:0!important;
+    white-space:nowrap!important;
+    overflow:hidden!important;
+    text-overflow:clip!important;
+    font-size:clamp(10px,2.8vw,12px)!important;
+    letter-spacing:-.35px!important;
+    padding:3px 1px!important;
+  }
+  /* 보스 검색 팝업의 확인 버튼을 펼치기/접기처럼 작고 간결하게 */
+  .boss-search-confirm{
+    display:block!important;
+    width:auto!important;
+    min-width:76px!important;
+    min-height:27px!important;
+    height:27px!important;
+    margin:8px auto 0!important;
+    padding:3px 16px!important;
+    border-radius:6px!important;
+    font-size:11px!important;
+    line-height:1.1!important;
+  }
+}
+</style>
+
 </body>
 </html>
