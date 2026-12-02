@@ -6352,26 +6352,7 @@ function renderAdminMembers(){
   list.querySelectorAll("[data-member-status]").forEach(btn=>{
     btn.addEventListener("click",()=>setMemberStatus(btn.dataset.memberId,btn.dataset.memberStatus));
   });
-  list.querySelectorAll("[data-member-approval-repair]").forEach(btn=>{
-    btn.addEventListener("click",async()=>{
-      const memberId=btn.dataset.memberId;
-      const target=members.find(item=>String(item.id)===String(memberId));
-      if(!target || !confirm((target.nickname||"해당 회원")+"님의 가입 승인 상태를 복구할까요?")) return;
-      btn.disabled=true;
-      try{
-        const api=window.botamFirebaseAPI;
-        if(!api?.adminSetMemberAccessStatus) throw new Error("Firebase 가입 승인 기능이 준비되지 않았습니다.");
-        await api.adminSetMemberAccessStatus(memberId,"approved");
-        await loadMembers();
-        renderAdminMembers();
-        
-        alert("회원 승인 상태를 복구했습니다. 해당 회원은 다시 로그인할 수 있습니다.");
-      }catch(error){
-        alert("승인 상태 복구 실패: "+(error.message||error));
-        btn.disabled=false;
-      }
-    });
-  });
+
 }
 
 function renderAdmin(){
