@@ -6410,7 +6410,9 @@ function renderAdminMembers(){
   panel.style.display = isAdmin() ? "block" : "none";
   if(!isAdmin()) return;
   const list = $("adminMemberList");
-  const sorted = [...members].sort((a,b)=>(a.nickname || "").localeCompare(b.nickname || "","ko"));
+  // 탈퇴 처리된 계정은 관리자 회원 목록에서 숨기되, 프로필과 기록 데이터는 보존합니다.
+  const sorted = members.filter(m => (m.account_status || "active") !== "withdrawn")
+    .sort((a,b)=>(a.nickname || "").localeCompare(b.nickname || "","ko"));
   list.innerHTML = sorted.length ? sorted.map(m=>{
     const status = m.account_status || "active";
     const statusLabel = status==="banned" ? "영구 추방" : status==="withdrawn" ? "탈퇴" : status==="pending" ? "승인 대기" : "정상";
