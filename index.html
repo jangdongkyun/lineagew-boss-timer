@@ -14,7 +14,7 @@
 <link rel="icon" href="./assets/pwa-icon-512.png" type="image/png" sizes="512x512">
 <link rel="apple-touch-icon" href="./assets/pwa-icon-512.png">
 <title>해적 렌팀 스케쥴러</title>
-<script type="module" src="./firebase-config.js?v=20261202-loginfix1"></script>
+<script type="module" src="./firebase-config.js?v=20261202-stability2"></script>
 
   <style>
 :root{
@@ -1951,7 +1951,7 @@ body {
 
 <script>
 // Firebase API를 미리 준비합니다. 실제 화면 전환은 각 기능의 Firebase 대응이 끝난 뒤 적용합니다.
-const firebaseApiReady = import("./firebase-main-bridge.js?v=20261202-loginfix1")
+const firebaseApiReady = import("./firebase-main-bridge.js?v=20261202-stability2")
   .then(() => window.botamFirebaseAPI)
   .catch(error => { console.error("Firebase 연결 모듈 초기화 실패:", error); throw error; });
 

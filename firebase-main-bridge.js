@@ -1,8 +1,8 @@
-import "./firebase-config.js?v=20261202-loginfix1";
+import "./firebase-config.js?v=20261202-stability2";
 import {
   firebaseSignIn, firebaseSignUp, firebaseSignOut, watchFirebaseAuth,
   firebaseChangePassword
-} from "./firebase-auth.js?v=20261202-loginfix1";
+} from "./firebase-auth.js?v=20261202-stability2";
 import {
   getProfile, getMainScreenData, getBosses, getCuts, addCut, updateCutTime, cancelOwnCut, rollbackCut,
   getServerHistory, getFixedBossSchedule, getWeeklyLootSchedule,
@@ -15,7 +15,7 @@ import {
   watchBosses, watchFixedBossSchedule, watchWeeklyLootSchedule,
   watchAlertSettings, watchServerHistory,
   watchParticipationSummary
-} from "./firebase-data.js?v=20261202-loginfix1";
+} from "./firebase-data.js?v=20261202-stability2";
 
 await window.botamFirebaseReady;
 
