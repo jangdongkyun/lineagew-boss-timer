@@ -4151,8 +4151,12 @@ async function loadAll(initialProfile=null){
   setupRealtime();
   renderAll();
 
-  // 관리자 승인 대기 목록은 관리자 화면을 열 때 조회합니다.
-
+  // 관리자 배지는 첫 화면에서 한 번만 조회하고, 이후 실시간 감시는 하지 않습니다.
+  if(profile && profile.role === "admin"){
+    loadAdminPendingTasks().catch(error=>{
+      console.error("관리자 대기 업무 초기 조회 실패:",error);
+    });
+  }
 }
   
 // 보스카드 더보기 설정: 처음 5마리, 버튼을 누를 때마다 5마리 추가
