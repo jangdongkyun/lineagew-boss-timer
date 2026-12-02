@@ -14,8 +14,6 @@ on:
       - "firebase-main-bridge.js"
       - "firebase-config.js"
       - "index.html"
-      - "mini.html"
-      - "push.js"
       - "sw.js"
       - "chat-command-parser.js"
       - "tests/**"
@@ -40,8 +38,6 @@ jobs:
         run: node --input-type=module --check < firebase-data.js
       - name: Check Firebase bridge syntax
         run: node --input-type=module --check < firebase-main-bridge.js
-      - name: Check Firebase messaging syntax
-        run: node --input-type=module --check < firebase-messaging.js
       - name: Check remaining client scripts
         run: |
           node --check sw.js
