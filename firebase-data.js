@@ -132,7 +132,7 @@ export async function addCut({ bossId, serverId, cutAt }) {
         old_data: row.data, new_data: next, changed_by: uid });
     }
   });
-  return { ok: true, id: recordRef.id };
+  return { ok: true, id: recordRef.id, record: { id: recordRef.id, ...record } };
 }
 
 export async function updateCutTime({ recordId, serverId, cutAt }) {
