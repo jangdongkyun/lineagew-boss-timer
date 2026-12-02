@@ -1965,7 +1965,6 @@ let cuts = [];
 let currentRespawnMultiplier = 1;
 let selectedRespawnBossIds = new Set();
 let members = [];
-let adminPendingState = {memberRows:[]};
 let soundOn = false;
 let voiceMasterOn = true;
 let myAlertSettings = null;
@@ -2319,7 +2318,7 @@ adminToolsExpanded = true;
 adminTools.classList.add("is-open");
 adminTools.scrollTop = 0;
 try{
-  await Promise.all([loadAdminPendingTasks(),loadMembers()]);
+  await loadMembers();
   renderAdminMembers();
 }catch(error){console.error("관리자 화면 데이터 새로고침 실패:",error);}
 });
@@ -4088,12 +4087,6 @@ async function loadAll(initialProfile=null){
   setupRealtime();
   renderAll();
 
-  // 관리자 배지는 첫 화면에서 한 번만 조회하고, 이후 실시간 감시는 하지 않습니다.
-  if(profile && profile.role === "admin"){
-    loadAdminPendingTasks().catch(error=>{
-      console.error("관리자 대기 업무 초기 조회 실패:",error);
-    });
-  }
 }
   
 // 보스카드 더보기 설정: 처음 5마리, 버튼을 누를 때마다 5마리 추가
@@ -6351,8 +6344,6 @@ function renderAdminMembers(){
       actions = `<button class="danger" data-member-status="banned" data-member-id="${escapeHtml(m.id)}">영구 추방</button><button class="ghost" data-member-status="withdrawn" data-member-id="${escapeHtml(m.id)}">탈퇴 처리</button>`;
     }else if(status==="banned"){
       actions = `<button class="good" data-member-status="active" data-member-id="${escapeHtml(m.id)}">추방 해제</button><button class="ghost" data-member-status="withdrawn" data-member-id="${escapeHtml(m.id)}">탈퇴 처리</button>`;
-    }else if(status==="pending"){
-      actions = `<button class="good" data-member-approval-repair="approved" data-member-id="${escapeHtml(m.id)}">승인 상태 복구</button>`;
     }else{
       actions = `<span class="muted">탈퇴 처리된 계정</span>`;
     }
