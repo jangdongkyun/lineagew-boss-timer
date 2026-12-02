@@ -668,85 +668,6 @@ h3{font-size:14px;margin:0 0 10px}
   color:#c7d5e7;
   font-size:11px;
 }
-/* 혈맹원 명단: 온라인/오프라인 공통 접기·펼치기 */
-.member-list{display:none;margin-top:9px;padding-top:9px;border-top:1px solid var(--line);flex-wrap:wrap;gap:6px;font-size:12px;color:var(--muted);line-height:1.8}
-.member-list.is-open{display:flex}
-/* 상단 온라인 혈맹원 표시 */
-.online-panel{
-  padding:11px 14px;
-  margin-bottom:12px;
-}
-
-.online-panel h2{
-  margin:0;
-  font-size:14px;
-}
-
-.online-chip{
-  display:inline-block;
-  padding:5px 9px;
-  border-radius:7px;
-  background:#20382f;
-  border:1px solid #47785f;
-  color:#a9e5c1;
-  font-weight:700;
-}
-
-.online-empty{
-  color:var(--muted);
-  font-size:12px;
-}
-.member-status-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.member-status-box{border:1px solid var(--line);border-radius:10px;padding:10px;background:#101923;min-width:0}
-.member-status-title{display:flex;align-items:center;justify-content:space-between;gap:8px;font-weight:800;font-size:13px}
-.member-count-btn{border:0;padding:0;background:transparent;color:inherit;font-size:20px;font-weight:900}
-.member-count-btn:hover{filter:brightness(1.25);text-decoration:underline}
-.offline-toggle{cursor:pointer;color:#cbd5e1}
-.offline-chip{display:inline-block;padding:5px 9px;border-radius:7px;background:#27313f;border:1px solid #536174;color:#d0d8e4;font-weight:700;font-size:12px}
-.member-admin-item{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 0;border-bottom:1px solid var(--line)}
-.member-admin-item:last-child{border-bottom:0}
-.member-admin-meta{font-size:12px;color:var(--muted);margin-top:4px}
-.member-admin-actions{display:flex;gap:5px;flex-wrap:wrap}
-.member-admin-actions button{font-size:11px;padding:6px 8px}
-.member-state{font-size:11px;padding:3px 6px;border-radius:5px;background:#29384a}
-.member-state.banned{background:#6b2930;color:#ffd5d8}
-.member-state.withdrawn{background:#414955;color:#d5dbe3}
-@media(max-width:480px){.member-status-grid{grid-template-columns:1fr}}
-@media(max-width:700px){
-  .wrap{padding:11px}
-  .logo{font-size:19px}
-
-  .boss-card{
-    grid-template-columns:minmax(0,1fr) minmax(90px,.8fr);
-    gap:5px;
-    padding:7px;
-  }
-
-  .boss-main{grid-column:auto}
-  .boss-actions{
-    grid-column:1/-1;
-    grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);
-    gap:5px;
-  }
-
-  .boss-actions button{
-    font-size:11px;
-    padding:6px 5px;
-  }
-
-  .boss-actions input{
-    min-width:0;
-    font-size:12px;
-  }
-
-  .section-grid{grid-template-columns:1fr}
-  .timer{font-size:16px}
-  .boss-name{font-size:19.5px}
-}
-
-
-
-/* 메인 화면 통계 영역 숨김 - 기능 및 데이터 유지 */
 .stats{
   display:none !important;
 }
@@ -6774,7 +6695,6 @@ function renderAll(){
 
   renderBosses();
   updateTimers();
-  renderOnline();
   renderAdmin();
 }
 
@@ -8382,17 +8302,6 @@ function kobotMergePanels(){
 }
 
 kobotMergePanels();
-// 접속자 정보와 오프라인 정보를 컷 히스토리 바로 위로 배치
-(function(){
-  const onlinePanel = document.querySelector(".online-panel");
-  const offlinePanel = document.querySelector(".offline-panel");
-  const cutHistoryPanel = document.getElementById("cutHistorySection");
-
-  if(onlinePanel && offlinePanel && cutHistoryPanel && cutHistoryPanel.parentNode){
-    cutHistoryPanel.parentNode.insertBefore(onlinePanel, cutHistoryPanel);
-    cutHistoryPanel.parentNode.insertBefore(offlinePanel, cutHistoryPanel);
-  }
-})();
 const kobotManualModal = $("kobotManualModal");
 $("kobotManualBtn").addEventListener("click",()=>{
   openBackPopup("kobotManualModal");
