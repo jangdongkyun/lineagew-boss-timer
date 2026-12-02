@@ -16,7 +16,6 @@ function sortByDateDesc(rows, field) {
 
 export async function getMainScreenData(uid, serverId = 1) {
   if (!uid) throw new Error("로그인이 필요합니다.");
-  if (Number(serverId) !== 1) throw new Error("메인 서버만 운영합니다.");
   const [profile, bosses, cuts, members] = await Promise.all([
     getProfile(uid),
     getBosses(),
@@ -44,12 +43,9 @@ export async function getBosses() {
 }
 
 export async function getCuts(serverId = 1, maxRows = 150) {
-  // 메인 서버(기존 1번 서버)만 조회하고 2·3번 데이터는 보존합니다.
-  serverId = 1;
   const safeLimit = Math.max(1, Math.min(500, Number(maxRows) || 150));
   const q = query(
     collection(getDb(), "cut_records"),
-    where("server_id", "==", Number(serverId)),
     orderBy("updated_at", "desc"),
     limit(safeLimit)
   );
@@ -70,14 +66,14 @@ function cutHistoryRef(db) {
   return doc(collection(db, "cut_record_history"));
 }
 
-async function readBossCutDocs(tx, db, bossId, serverId) {
+async function readBossCutDocs(tx, db, bossId) {
   // The Web SDK transaction API reads document references, not query snapshots.
   // Discover matching refs first, then re-read each document inside the transaction.
   const records = collection(db, "cut_records");
-  const stringQuery = query(records, where("boss_id", "==", String(bossId)), where("server_id", "==", serverId));
+  const stringQuery = query(records, where("boss_id", "==", String(bossId)));
   const numericId = Number(bossId);
   const numericQuery = Number.isFinite(numericId)
-    ? query(records, where("boss_id", "==", numericId), where("server_id", "==", serverId))
+    ? query(records, where("boss_id", "==", numericId))
     : null;
   const [stringSnap, numericSnap] = await Promise.all([
     getDocs(stringQuery),
@@ -92,16 +88,13 @@ async function readBossCutDocs(tx, db, bossId, serverId) {
 }
 
 function writeCutHistory(tx, db, payload) {
-  // 컷 히스토리 이벤트 로그는 1번 서버만 수집합니다.
-  // 2·3번 서버의 실제 컷 기록(cut_records)은 기존대로 저장·운영합니다.
-  if (Number(payload?.server_id) !== 1) return;
   const now = new Date().toISOString();
   tx.set(cutHistoryRef(db), { ...payload, changed_at: now, created_at: now });
 }
 
 export async function addCut({ bossId, serverId, cutAt }) {
   const db = getDb(), uid = window.botamFirebase?.auth?.currentUser?.uid;
-  const sid = 1, boss = String(bossId || ""), timestamp = cutTimestamp(cutAt);
+  const boss = String(bossId || ""), timestamp = cutTimestamp(cutAt);
   if (!uid) throw new Error("로그인이 필요합니다.");
   if (!boss) throw new Error("보스 이름이 올바르지 않습니다.");
   const profile = await getProfile(uid);
@@ -112,23 +105,23 @@ export async function addCut({ bossId, serverId, cutAt }) {
   const now = new Date().toISOString(), pendingAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
   let savedRecord = null;
   await runTransaction(db, async tx => {
-    const rows = await readBossCutDocs(tx, db, boss, sid);
+    const rows = await readBossCutDocs(tx, db, boss);
     // 최근 입력/수정 순서로 최근 2건을 보존합니다.
     // cut_at 정렬은 과거 시각을 나중에 입력한 기록을 삭제할 수 있습니다.
     const active = rows.filter(row => !row.data.pending_delete_at)
       .sort((a,b) => new Date(b.data.timer_priority_at || b.data.updated_at || b.data.created_at || b.data.cut_at)
         - new Date(a.data.timer_priority_at || a.data.updated_at || a.data.created_at || a.data.cut_at));
-    const record = { boss_id: boss, server_id: sid, cut_at: timestamp, created_by: uid,
+    const record = { boss_id: boss, cut_at: timestamp, created_by: uid,
       created_by_nickname: profile.nickname || "혈맹원", created_at: now, timer_priority_at: now,
       updated_at: now, updated_by: uid, pending_delete_at: null };
     savedRecord = { id: recordRef.id, ...record };
     tx.set(recordRef, record);
-    writeCutHistory(tx, db, { server_id: sid, action: "INSERT", record_id: recordRef.id,
+    writeCutHistory(tx, db, { action: "INSERT", record_id: recordRef.id,
       new_data: { id: recordRef.id, ...record }, changed_by: uid });
     for (const row of active.slice(2)) {
       const next = { ...row.data, pending_delete_at: pendingAt, updated_at: now, updated_by: uid };
       tx.update(row.ref, { pending_delete_at: pendingAt, updated_at: now, updated_by: uid });
-      writeCutHistory(tx, db, { server_id: sid, action: "UPDATE", record_id: row.id,
+      writeCutHistory(tx, db, { action: "UPDATE", record_id: row.id,
         old_data: row.data, new_data: next, changed_by: uid });
     }
   });
@@ -138,7 +131,7 @@ export async function addCut({ bossId, serverId, cutAt }) {
 
 export async function updateCutTime({ recordId, serverId, cutAt }) {
   const db = getDb(), uid = window.botamFirebase?.auth?.currentUser?.uid;
-  const sid = 1, id = String(recordId || ""), timestamp = cutTimestamp(cutAt);
+  const id = String(recordId || ""), timestamp = cutTimestamp(cutAt);
   if (!uid) throw new Error("로그인이 필요합니다.");
   if (!id) throw new Error("수정할 컷 기록을 확인해 주세요.");
   const recordRef = doc(db, "cut_records", id), now = new Date().toISOString();
@@ -146,10 +139,9 @@ export async function updateCutTime({ recordId, serverId, cutAt }) {
     const snap = await tx.get(recordRef);
     if (!snap.exists()) throw new Error("수정할 컷 기록이 없습니다.");
     const old = snap.data();
-    if (Number(old.server_id) !== sid) throw new Error("선택한 서버의 기록이 아닙니다.");
     const updates = { cut_at: timestamp, timer_priority_at: now, updated_at: now, updated_by: uid, pending_delete_at: null };
     tx.update(recordRef, updates);
-    writeCutHistory(tx, db, { server_id: sid, action: "UPDATE", record_id: id,
+    writeCutHistory(tx, db, { action: "UPDATE", record_id: id,
       old_data: old, new_data: { ...old, ...updates }, changed_by: uid });
   });
   return { ok: true };
@@ -157,7 +149,7 @@ export async function updateCutTime({ recordId, serverId, cutAt }) {
 
 export async function cancelOwnCut({ recordId, serverId }) {
   const db = getDb(), uid = window.botamFirebase?.auth?.currentUser?.uid;
-  const sid = 1, id = String(recordId || "");
+  const id = String(recordId || "");
   if (!uid) throw new Error("로그인이 필요합니다.");
   if (!id) throw new Error("취소할 컷 기록을 확인해 주세요.");
   const recordRef = doc(db, "cut_records", id);
@@ -165,15 +157,12 @@ export async function cancelOwnCut({ recordId, serverId }) {
     const snap = await tx.get(recordRef);
     if (!snap.exists()) throw new Error("취소할 컷 기록이 없습니다.");
     const row = snap.data();
-    if (Number(row.server_id) !== sid) {
-      throw new Error("선택한 서버의 컷 기록만 취소할 수 있습니다.");
-    }
     const profileSnap = await tx.get(doc(db, "profiles", uid));
     if (!profileSnap.exists() || profileSnap.data().account_status !== "active") {
       throw new Error("승인된 혈맹원만 컷 기록을 취소할 수 있습니다.");
     }
     tx.delete(recordRef);
-    writeCutHistory(tx, db, { server_id: sid, action: "DELETE", record_id: id,
+    writeCutHistory(tx, db, { action: "DELETE", record_id: id,
       old_data: row, changed_by: uid });
   });
   return { ok: true };
@@ -181,12 +170,12 @@ export async function cancelOwnCut({ recordId, serverId }) {
 
 export async function rollbackCut({ bossId, serverId, selectedRecordId }) {
   const db = getDb(), uid = window.botamFirebase?.auth?.currentUser?.uid;
-  const sid = 1, boss = String(bossId || ""), selected = String(selectedRecordId || "");
+  const boss = String(bossId || ""), selected = String(selectedRecordId || "");
   if (!uid) throw new Error("로그인이 필요합니다.");
   if (!boss || !selected) throw new Error("복구할 보스와 기록을 확인해 주세요.");
   const now = new Date().toISOString(), pendingAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
   await runTransaction(db, async tx => {
-    const rows = (await readBossCutDocs(tx, db, boss, sid)).filter(row => !row.data.pending_delete_at)
+    const rows = (await readBossCutDocs(tx, db, boss)).filter(row => !row.data.pending_delete_at)
       .sort((a,b) => new Date(b.data.timer_priority_at || b.data.updated_at || b.data.created_at || b.data.cut_at)
         - new Date(a.data.timer_priority_at || a.data.updated_at || a.data.created_at || a.data.cut_at));
     const index = rows.findIndex(row => row.id === selected);
@@ -195,7 +184,7 @@ export async function rollbackCut({ bossId, serverId, selectedRecordId }) {
       const pending = i < index ? pendingAt : null;
       const next = { ...row.data, pending_delete_at: pending, updated_at: now, updated_by: uid };
       tx.update(row.ref, { pending_delete_at: pending, updated_at: now, updated_by: uid });
-      writeCutHistory(tx, db, { server_id: sid, action: "UPDATE", record_id: row.id,
+      writeCutHistory(tx, db, { action: "UPDATE", record_id: row.id,
         old_data: row.data, new_data: next, changed_by: uid });
     });
   });
@@ -203,10 +192,8 @@ export async function rollbackCut({ bossId, serverId, selectedRecordId }) {
 }
 
 export function watchCuts(serverId = 1, callback, onError = console.error) {
-  serverId = 1;
   const q = query(
     collection(getDb(), "cut_records"),
-    where("server_id", "==", Number(serverId)),
     orderBy("updated_at", "desc"),
     limit(150)
   );
@@ -227,11 +214,9 @@ export function watchProfile(uid, callback, onError = console.error) {
 
 
 export async function getServerHistory(serverId, maxRows = 300) {
-  if (Number(serverId) !== 1) throw new Error("컷 히스토리는 1번 서버만 수집·조회합니다.");
   const safeLimit = Math.max(1, Math.min(2000, Number(maxRows) || 300));
   const snap = await getDocs(query(
     collection(getDb(), "cut_record_history"),
-    where("server_id", "==", Number(serverId)),
     orderBy("created_at", "desc"),
     limit(safeLimit)
   ));
@@ -571,11 +556,9 @@ export function watchAlertSettings(uid, callback, onError = console.error) {
 }
 
 export function watchServerHistory(serverId, callback, onError = console.error) {
-  if (Number(serverId) !== 1) throw new Error("컷 히스토리는 1번 서버만 수집·조회합니다.");
   // Keep the live history subscription bounded just like getServerHistory.
   const q = query(
     collection(getDb(), "cut_record_history"),
-    where("server_id", "==", Number(serverId)),
     orderBy("created_at", "desc"),
     limit(500)
   );
