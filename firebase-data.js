@@ -17,17 +17,16 @@ function sortByDateDesc(rows, field) {
 export async function getMainScreenData(uid, serverId) {
   if (!uid) throw new Error("로그인이 필요합니다.");
   if (![1, 2, 3].includes(Number(serverId))) throw new Error("잘못된 서버 번호입니다.");
-  const [profile, bosses, cuts, presence, members] = await Promise.all([
+  const [profile, bosses, cuts, members] = await Promise.all([
     getProfile(uid),
     getBosses(),
     getCuts(serverId, 150),
-    getPresence(),
     getMembers()
   ]);
   if (profile.account_status !== "active") {
     throw new Error("승인된 혈맹원 계정만 이용할 수 있습니다.");
   }
-  return { profile, bosses, cuts, presence, members, serverId: Number(serverId) };
+  return { profile, bosses, cuts, members, serverId: Number(serverId) };
 }
 
 export async function getProfile(uid) {
@@ -537,10 +536,6 @@ export async function getMembers() {
     created_at: row.created_at || null
   }));
 }
-export async function getPresence() {
-  const snap = await getDocs(collection(getDb(), "presence"));
-  return snap.docs.map(d => ({ id: d.id, ...d.data() }));
-}
 export async function getParticipationSummary() {
   const snap = await getDocs(collection(getDb(), "monthly_participation_summary"));
   return snap.docs.map(d => ({ id: d.id, ...d.data() }));
@@ -614,10 +609,6 @@ export function watchMembers(callback, onError = console.error) {
     if (timer) clearInterval(timer);
   };
 }
-export function watchPresence(callback, onError = console.error) {
-  return onSnapshot(collection(getDb(), "presence"), snap => callback(snap.docs.map(d => ({ id: d.id, ...d.data() }))), onError);
-}
-
 
 export function watchBosses(callback, onError = console.error) {
   return onSnapshot(collection(getDb(), "bosses"), snap => {
@@ -662,20 +653,6 @@ export function watchServerHistory(serverId, callback, onError = console.error) 
   }, onError);
 }
 
-
-export async function saveMyPresence(uid, presence) {
-  if (!uid || uid !== window.botamFirebase?.auth?.currentUser?.uid) {
-    throw new Error("본인 접속 정보만 수정할 수 있습니다.");
-  }
-  const allowed = {
-    user_id: uid,
-    nickname: String(presence?.nickname || "").slice(0, 24),
-    server_id: Number(presence?.server_id || 1),
-    last_seen: new Date().toISOString()
-  };
-  if (![1, 2, 3].includes(allowed.server_id)) throw new Error("잘못된 서버 번호입니다.");
-  await setDoc(doc(getDb(), "presence", uid), allowed, { merge: true });
-}
 
 export function watchParticipationSummary(callback, onError = console.error) {
   return onSnapshot(collection(getDb(), "monthly_participation_summary"), snap => {
