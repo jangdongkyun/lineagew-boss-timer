@@ -7,13 +7,13 @@ const data = read("firebase-data.js");
 const auth = read("firebase-auth.js");
 
 function importedNames(source, file) {
-  const escaped = file.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const match = source.match(new RegExp("import\\s*\\{([^}]*)\\}\\s*from\\s*[\\\"']\\./" + escaped + "(?:\\?[^\\\"']*)?[\\\"']"));
+  const escaped = file.replaceAll(".", "\\.");
+  const match = source.match(new RegExp("import\\s*\\{([^}]*)\\}\\s*from\\s*['\"]\\./" + escaped + "(?:\\?[^'\"]*)?['\"]"));
   if (!match) throw new Error("Import block not found for " + file);
   return match[1].split(",").map(value => value.trim()).filter(Boolean);
 }
 function exportedNames(source) {
-  return new Set([...source.matchAll(/export\\s+(?:async\\s+)?(?:function|const|let|class)\\s+([A-Za-z_$][\\w$]*)/g)].map(match => match[1]));
+  return new Set([...source.matchAll(/export\s+(?:async\s+)?(?:function|const|let|class)\s+([A-Za-z_$][\w$]*)/g)].map(match => match[1]));
 }
 function assertAllExist(names, exports, label) {
   const missing = names.filter(name => !exports.has(name));
@@ -25,9 +25,9 @@ const authImports = importedNames(bridge, "firebase-auth.js");
 assertAllExist(dataImports, exportedNames(data), "Firebase data");
 assertAllExist(authImports, exportedNames(auth), "Firebase auth");
 
-const apiMatch = bridge.match(/const\\s+api\\s*=\\s*\\{([\\s\\S]*?)\\n\\};/);
+const apiMatch = bridge.match(/const\s+api\s*=\s*\{([\s\S]*?)\n\};/);
 if (!apiMatch) throw new Error("Firebase API object not found");
-const apiKeys = new Set([...apiMatch[1].matchAll(/(?:^|[,\\n])\\s*([A-Za-z_$][\\w$]*)\\s*(?::|,|$)/g)].map(match => match[1]));
+const apiKeys = new Set([...apiMatch[1].matchAll(/(?:^|[,\n])\s*([A-Za-z_$][\w$]*)\s*(?::|,|$)/g)].map(match => match[1]));
 const expectedAliases = new Map([
   ["signIn", "firebaseSignIn"],
   ["signUp", "firebaseSignUp"],
@@ -44,14 +44,14 @@ for (const name of dataImports) {
   if (!apiKeys.has(name)) throw new Error("Imported data API is not exposed: " + name);
 }
 
-const used = new Set([...html.matchAll(/(?:api|window\\.botamFirebaseAPI)\\.([A-Za-z_$][\\w$]*)/g)].map(match => match[1]));
+const used = new Set([...html.matchAll(/(?:api|window\.botamFirebaseAPI)\.([A-Za-z_$][\w$]*)/g)].map(match => match[1]));
 const optionalApi = new Set(["watchMemberAccessRequests"]);
 const missingFromBridge = [...used].filter(name => !apiKeys.has(name) && !optionalApi.has(name));
 if (missingFromBridge.length) {
   throw new Error("Firebase API methods used by index.html are missing from bridge: " + missingFromBridge.join(", "));
 }
 
-const entry = html.match(/import\\(\\s*["'](\\.\\/firebase-main-bridge\\.js(?:\\?[^"']*)?)["']\\s*\\)/);
+const entry = html.match(/import\(\s*["'](\.\/firebase-main-bridge\.js(?:\?[^"']*)?)["']\s*\)/);
 if (!entry || !fs.existsSync(entry[1].split("?")[0])) {
   throw new Error("Firebase bridge entry file is missing or not referenced by index.html");
 }
@@ -63,11 +63,11 @@ for (const file of ["firebase-config.js", "firebase-auth.js", "firebase-data.js"
   }
 }
 for (const [label, pattern] of [
-  ["normal cut registration", /async function registerCut[\\s\\S]*?api\\.addCut/],
-  ["time edit", /async function editCut[\\s\\S]*?api\\.updateCutTime/],
-  ["rollback", /async function rollbackCut[\\s\\S]*?api\\.rollbackCut/],
-  ["admin reset", /async function resetAllBossTimes[\\s\\S]*?api\\.adminResetAllBossTimes/],
-  ["KOBOT cut registration", /async function kobotRegisterThroughManualForm[\\s\\S]*?registerCut\\(boss,cutAt\\)/]
+  ["normal cut registration", /async function registerCut[\s\S]*?api\.addCut/],
+  ["time edit", /async function editCut[\s\S]*?api\.updateCutTime/],
+  ["rollback", /async function rollbackCut[\s\S]*?api\.rollbackCut/],
+  ["admin reset", /async function resetAllBossTimes[\s\S]*?api\.adminResetAllBossTimes/],
+  ["KOBOT cut registration", /async function kobotRegisterThroughManualForm[\s\S]*?registerCut\(boss,cutAt\)/]
 ]) {
   if (!pattern.test(html)) throw new Error("Required screen workflow is not connected: " + label);
 }
