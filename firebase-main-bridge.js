@@ -27,15 +27,15 @@ const api = {
   changePassword: firebaseChangePassword,
   getProfile, getMainScreenData, getBosses, getCuts, addCut, updateCutTime, cancelOwnCut, rollbackCut,
   getServerHistory, getFixedBossSchedule, getWeeklyLootSchedule,
-  getAlertSettings, getMembers, getPresence, getParticipationSummary,
+  getAlertSettings, getMembers, getParticipationSummary,
   getMemberAccessRequests, getAccountRecoveryRequests, getMemberActivity,
   adminSetBossRespawnMultiplier, adminSetSelectedBossMultipliers,
   adminSaveBossBaseTimes, adminResetAllBossTimes, adminSetMemberStatus,
   adminSaveWeeklyLootSchedule, adminSaveFixedBossSchedule, adminSetMemberAccessStatus,
   adminSaveBoss, adminSetBossActive,
   saveMyProfile, saveMyAlertSettings, watchCuts, watchProfile, watchMembers,
-  watchPresence, watchBosses, watchFixedBossSchedule, watchWeeklyLootSchedule,
-  watchAlertSettings, watchServerHistory, saveMyPresence,
+  watchBosses, watchFixedBossSchedule, watchWeeklyLootSchedule,
+  watchAlertSettings, watchServerHistory,
   watchParticipationSummary
 };
 window.botamFirebaseAPI = api;
