@@ -7827,7 +7827,7 @@ async function kobotAnswerBossQuery(boss,compact){
     let enteredAt=null;
     try{
       const api=window.botamFirebaseAPI;
-      const data=api?.getServerHistory ? await api.getServerHistory(currentServerId,500) : [];
+      const data=currentServerId===1 && api?.getServerHistory ? await api.getServerHistory(1,500) : [];
       if(Array.isArray(data)){
         const event=data.find(row=>
           String(row.new_data?.id)===String(record.id) &&
