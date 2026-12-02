@@ -6567,6 +6567,9 @@ async function resetAllBossTimes(){
     if(btn) btn.disabled = false;
   }
 }
+
+// 관리자 전체 초기화 버튼 클릭 이벤트 연결
+$("resetAllBossBtn")?.addEventListener("click", resetAllBossTimes);
   
 async function changeNickname(){
   const nickname = $("newNick").value.trim();
