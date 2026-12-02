@@ -3110,14 +3110,16 @@ function buildLatestCutIndex(){
     const bossId = String(c.boss_id || "");
     if(!bossId) continue;
     const cutAt = new Date(c.cut_at).getTime();
-    if(!Number.isFinite(cutAt) || cutAt <= (resetByBoss.get(bossId) || 0)) continue;
-    // 수동으로 입력해 새로 등록한 컷은 실제 컷 시각이 과거여도 현재 타이머 기준이 됩니다.
-    // 따라서 가장 최근에 등록/수정된 기록(updated_at)을 우선하고, 동률일 때 실제 컷 시각으로 판단합니다.
-    const orderAt = new Date(c.updated_at || c.cut_at).getTime();
+    if(!Number.isFinite(cutAt)) continue;
+    // 등록/시각수정 순서를 별도 타임스탬프로 보존합니다.
+    // 실제 컷 시각이 과거여도 가장 나중에 입력한 기록이 항상 우선합니다.
+    const orderAt = new Date(c.timer_priority_at || c.updated_at || c.cut_at).getTime();
+    if(!Number.isFinite(orderAt) || orderAt <= (resetByBoss.get(bossId) || 0)) continue;
     const previous = index.get(bossId);
-    const previousOrder = previous ? new Date(previous.updated_at || previous.cut_at).getTime() : -Infinity;
-    const previousCutAt = previous ? new Date(previous.cut_at).getTime() : -Infinity;
-    if(!previous || orderAt > previousOrder || (orderAt === previousOrder && cutAt > previousCutAt)){
+    const previousOrder = previous
+      ? new Date(previous.timer_priority_at || previous.updated_at || previous.cut_at).getTime()
+      : -Infinity;
+    if(!previous || orderAt > previousOrder){
       index.set(bossId,c);
     }
   }
