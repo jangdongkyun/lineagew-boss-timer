@@ -3632,7 +3632,6 @@ function showSearchCutConfirmation(boss,recordId){
       if(!api?.cancelOwnCut) throw new Error("Firebase 컷 취소 기능이 준비되지 않았습니다.");
       await api.cancelOwnCut({recordId,serverId:currentServerId});
       await loadCuts();
-      await loadMembers();
       renderAll();
       overlay.remove();
       closeBossSearchModal();
@@ -3703,8 +3702,8 @@ $("bossSearchModal")?.addEventListener("click",event=>{
 });
 
 async function finalizeCutRegistration(boss){
-  // Firebase registerCut 함수가 서버별 최근 기록 정리와 삭제 대기 처리를 원자적으로 수행합니다.
-  await Promise.all([loadCuts(),loadMembers()]);
+  // 컷 기록은 실시간 구독으로 반영되므로 회원 명단을 다시 읽지 않습니다.
+  await loadCuts();
   renderAll();
 }
 
@@ -3717,8 +3716,8 @@ async function registerCut(boss,cutAt,options={}){
   const inserted=await api.addCut({bossId:boss.id,serverId:currentServerId,cutAt});
   if(!inserted?.id) throw new Error("등록된 컷 기록 번호를 확인하지 못했습니다.");
 
-  // Firebase 서버 함수가 기록 저장과 최근 기록 정리를 함께 처리합니다.
-  await Promise.all([loadCuts(),loadMembers()]);
+  // 컷 기록은 실시간 구독으로 반영되므로 회원 명단을 다시 읽지 않습니다.
+  await loadCuts();
   renderAll();
   return inserted.id;
 }
@@ -4326,11 +4325,7 @@ document.getElementById("serverSelector")
 
       await updatePresence();
 
-      await Promise.all([
-        loadCuts(),
-        loadPresence(),
-        loadMembers()
-      ]);
+      await loadCuts();
 
       setupRealtime();
       renderAll();
@@ -4349,11 +4344,7 @@ document.getElementById("serverSelector")
         );
       });
 
-      await Promise.all([
-        loadCuts(),
-        loadPresence(),
-        loadMembers()
-      ]);
+      await loadCuts();
 
       setupRealtime();
       renderAll();
@@ -7124,7 +7115,7 @@ $("clanMembersBtn").addEventListener("click",async()=>{
     box.style.display = "flex";
     $("clanMembersList").textContent = "혈맹원 목록을 불러오는 중...";
 
-    await Promise.all([loadMembers(),loadPresence()]);
+    // 회원과 접속 상태는 실시간 구독 데이터로 이미 화면에 유지됩니다.
     renderClanMembers();
 
   }catch(error){
@@ -7193,7 +7184,6 @@ function setupRealtime(){
     realtimeChannels.push(api.watchMemberAccessRequests(async()=>{
       try{
         await loadAdminPendingTasks();
-        await loadMembers();
         renderAdminMembers();
       }catch(error){console.error("신규 회원 승인 실시간 갱신 실패:",error);}
     },onError("회원 승인 요청")));
@@ -8630,27 +8620,8 @@ setInterval(async()=>{
   }
 },60000);
 
-/* 온라인 상태는 1분마다 presence만 갱신합니다.
-   회원 프로필은 실시간 구독으로 반영하고, 5분마다 안전 갱신합니다. */
-setInterval(async()=>{
-  if(!user) return;
-  try{
-    await loadPresence();
-    renderOnline();
-  }catch(error){
-    console.warn("온라인 상태 갱신 실패:",error);
-  }
-},60000);
-
-setInterval(async()=>{
-  if(!user) return;
-  try{
-    await loadMembers();
-    renderOnline();
-  }catch(error){
-    console.warn("회원 목록 안전 갱신 실패:",error);
-  }
-},300000);
+/* 혈맹원과 접속 상태는 Firestore 실시간 구독으로 갱신합니다.
+   반복 전체 조회는 사용하지 않습니다. */
 
 /* Firebase 인증 상태는 아래 watchAuth에서 복구합니다. */
 
