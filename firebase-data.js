@@ -565,9 +565,28 @@ export async function getMembers() {
   if (ownProfile.account_status !== "active") throw new Error("승인된 혈맹원 계정만 이용할 수 있습니다.");
   const db = getDb();
   if (ownProfile.role === "admin") {
-    // Admin roster is sourced from profiles. Public roster documents are maintained
-    // by signup, approval and profile-update flows; do not scan that collection here.
-    const snap = await getDocs(collection(db, "profiles"));
+    // Keep the one-time compatibility backfill when an admin explicitly loads the roster.
+    // Routine 30-second polling has been removed; live updates use watchMembers().
+    const [snap, publicSnap] = await Promise.all([
+      getDocs(collection(db, "profiles")),
+      getDocs(collection(db, "public_members"))
+    ]);
+    const publicIds = new Set(publicSnap.docs.map(d => d.id));
+    const missing = snap.docs.filter(d => !publicIds.has(d.id));
+    if (missing.length) {
+      const batch = writeBatch(db);
+      missing.forEach(d => {
+        const p = d.data();
+        batch.set(doc(db, "public_members", d.id), {
+          nickname: p.nickname || "",
+          character_class: p.character_class || "",
+          role: p.role || "member",
+          account_status: p.account_status || "active",
+          created_at: p.created_at || null
+        });
+      });
+      await batch.commit();
+    }
     return snap.docs.map(d => {
       const p = d.data();
       return { id: d.id, nickname: p.nickname || "", character_class: p.character_class || "",
