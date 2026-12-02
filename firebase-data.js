@@ -113,8 +113,11 @@ export async function addCut({ bossId, serverId, cutAt }) {
   let savedRecord = null;
   await runTransaction(db, async tx => {
     const rows = await readBossCutDocs(tx, db, boss, sid);
+    // 최근 입력/수정 순서로 최근 2건을 보존합니다.
+    // cut_at 정렬은 과거 시각을 나중에 입력한 기록을 삭제할 수 있습니다.
     const active = rows.filter(row => !row.data.pending_delete_at)
-      .sort((a,b) => new Date(b.data.cut_at) - new Date(a.data.cut_at));
+      .sort((a,b) => new Date(b.data.timer_priority_at || b.data.updated_at || b.data.created_at || b.data.cut_at)
+        - new Date(a.data.timer_priority_at || a.data.updated_at || a.data.created_at || a.data.cut_at));
     const record = { boss_id: boss, server_id: sid, cut_at: timestamp, created_by: uid,
       created_by_nickname: profile.nickname || "혈맹원", created_at: now, timer_priority_at: now,
       updated_at: now, updated_by: uid, pending_delete_at: null };
@@ -184,7 +187,8 @@ export async function rollbackCut({ bossId, serverId, selectedRecordId }) {
   const now = new Date().toISOString(), pendingAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
   await runTransaction(db, async tx => {
     const rows = (await readBossCutDocs(tx, db, boss, sid)).filter(row => !row.data.pending_delete_at)
-      .sort((a,b) => new Date(b.data.cut_at) - new Date(a.data.cut_at));
+      .sort((a,b) => new Date(b.data.timer_priority_at || b.data.updated_at || b.data.created_at || b.data.cut_at)
+        - new Date(a.data.timer_priority_at || a.data.updated_at || a.data.created_at || a.data.cut_at));
     const index = rows.findIndex(row => row.id === selected);
     if (index < 0 || rows.length < 2) throw new Error("복구할 컷 기록을 찾을 수 없습니다.");
     rows.forEach((row, i) => {
