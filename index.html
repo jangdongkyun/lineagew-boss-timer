@@ -1390,6 +1390,47 @@ body {
 }
 </style>
 
+
+<style>
+/* 모바일 상단 검색 영역과 주요 메뉴 버튼 높이 축소 */
+@media(max-width:600px){
+  .boss-search-panel{
+    margin-top:9px;
+    padding:8px;
+  }
+  .boss-search-panel h3{
+    margin-bottom:5px;
+    font-size:12px;
+    line-height:1.2;
+  }
+  .boss-search-row{gap:5px}
+  .boss-search-row input,
+  .boss-search-row button{
+    height:29px;
+    min-height:29px;
+    padding:3px 7px;
+    font-size:11px;
+    line-height:1.1;
+  }
+  .boss-search-results{gap:4px;margin-bottom:5px}
+  #weeklyLootOpenBtn,
+  #fixedBossOpenBtn{
+    min-height:23px;
+    height:23px;
+    padding:2px 7px;
+    font-size:10px;
+    line-height:1.1;
+  }
+  #adminSettingsBtn{
+    min-height:25px;
+    height:25px;
+    padding:2px 7px;
+    font-size:10px;
+    line-height:1.1;
+  }
+}
+</style>
+
 </head>
 <body>
 <div class="wrap">
