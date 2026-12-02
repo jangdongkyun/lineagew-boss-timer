@@ -3700,8 +3700,8 @@ async function rollbackCut(bossId){
   !c.pending_delete_at
 )
     .sort((a,b) =>
-      new Date(b.updated_at || b.cut_at) -
-      new Date(a.updated_at || a.cut_at)
+      new Date(b.cut_at) -
+      new Date(a.cut_at)
     );
 
   if(bossCuts.length < 2){
