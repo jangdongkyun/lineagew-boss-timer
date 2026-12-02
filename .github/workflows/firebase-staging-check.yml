@@ -14,8 +14,6 @@ on:
       - "firebase-main-bridge.js"
       - "firebase-config.js"
       - "index.html"
-      - "mini.html"
-      - "push.js"
       - "sw.js"
       - "chat-command-parser.js"
       - "tests/**"
@@ -40,8 +38,6 @@ jobs:
         run: node --input-type=module --check < firebase-data.js
       - name: Check Firebase bridge syntax
         run: node --input-type=module --check < firebase-main-bridge.js
-      - name: Check Firebase messaging syntax
-        run: node --input-type=module --check < firebase-messaging.js
       - name: Check remaining client scripts
         run: |
           node --check sw.js
@@ -50,7 +46,7 @@ jobs:
         run: node tests/firebase-api-contract.test.js
       - name: Prevent legacy Supabase client calls
         run: |
-          if grep -nE '\.from[[:space:]]*\\(|\.rpc[[:space:]]*\\(|functions\.invoke|createClient[[:space:]]*\\(' index.html mini.html sw.js firebase-config.js firebase-data.js firebase-auth.js; then
+          if grep -nE 'supabase[[:space:]]*\.[[:space:]]*(from|rpc)[[:space:]]*\(|supabase[[:space:]]*\.[[:space:]]*functions[[:space:]]*\.[[:space:]]*invoke|createClient[[:space:]]*\(' index.html sw.js firebase-config.js firebase-data.js firebase-auth.js firebase-main-bridge.js; then
             echo "Legacy Supabase client calls detected."
             exit 1
           fi

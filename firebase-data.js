@@ -645,22 +645,77 @@ export async function saveMyAlertSettings(uid, settings) {
     updated_at: new Date().toISOString()
   });
 }
+// Subscribe to role-scoped member data; avoid periodic full-roster reads.
 export function watchMembers(callback, onError = console.error) {
   let stopped = false;
-  let timer = null;
-  const refresh = async () => {
+  let unsubscribe = null;
+
+  (async () => {
     try {
-      const rows = await getMembers();
-      if (!stopped) callback(rows);
+      const uid = window.botamFirebase?.auth?.currentUser?.uid;
+      if (!uid) throw new Error("로그인이 필요합니다.");
+      const ownProfile = await getProfile(uid);
+      if (ownProfile.account_status !== "active") {
+        throw new Error("승인된 혈맹원 계정만 이용할 수 있습니다.");
+      }
+      if (stopped) return;
+
+      const collectionName = ownProfile.role === "admin" ? "profiles" : "public_members";
+      // Preserve the legacy admin compatibility backfill without recurring full-profile reads.
+      const publicIds = new Set();
+      if (ownProfile.role === "admin") {
+        const publicSnap = await getDocs(collection(getDb(), "public_members"));
+        publicSnap.docs.forEach(d => publicIds.add(d.id));
+      }
+      if (stopped) return;
+
+      unsubscribe = onSnapshot(collection(getDb(), collectionName), snap => {
+        if (stopped) return;
+        if (ownProfile.role === "admin") {
+          const missing = snap.docs.filter(d => !publicIds.has(d.id));
+          if (missing.length) {
+            const batch = writeBatch(getDb());
+            missing.forEach(d => {
+              const p = d.data();
+              batch.set(doc(getDb(), "public_members", d.id), {
+                nickname: p.nickname || "",
+                character_class: p.character_class || "",
+                role: p.role || "member",
+                account_status: p.account_status || "active",
+                created_at: p.created_at || null
+              });
+              publicIds.add(d.id);
+            });
+            batch.commit().catch(error => {
+              if (!stopped) onError(error);
+            });
+          }
+        }
+        const rows = snap.docs.map(d => {
+          const p = d.data();
+          return {
+            id: d.id,
+            nickname: p.nickname || "",
+            character_class: p.character_class || "",
+            role: p.role || "member",
+            account_status: p.account_status || "active",
+            created_at: p.created_at || null
+          };
+        }).filter(member => ownProfile.role === "admin"
+          ? member.account_status !== "withdrawn"
+          : member.account_status === "active");
+        callback(rows);
+      }, error => {
+        if (!stopped) onError(error);
+      });
     } catch (error) {
       if (!stopped) onError(error);
     }
-  };
-  refresh();
-  timer = setInterval(refresh, 30000);
+  })();
+
   return () => {
     stopped = true;
-    if (timer) clearInterval(timer);
+    if (unsubscribe) unsubscribe();
   };
 }
 export function watchPresence(callback, onError = console.error) {
