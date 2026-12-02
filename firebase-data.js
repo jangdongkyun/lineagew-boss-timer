@@ -70,7 +70,7 @@ function cutHistoryRef(db) {
   return doc(collection(db, "cut_record_history"));
 }
 
-async function readBossCutDocs(tx, db, bossId, serverId) {
+async async function readBossCutDocs(tx, db, bossId, serverId) {
   // The Web SDK transaction API reads document references, not query snapshots.
   // Discover matching refs first, then re-read each document inside the transaction.
   const records = collection(db, "cut_records");
