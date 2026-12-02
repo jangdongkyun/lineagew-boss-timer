@@ -138,14 +138,11 @@ export async function updateCutTime({ recordId, serverId, cutAt }) {
   if (!uid) throw new Error("로그인이 필요합니다.");
   if (!id) throw new Error("수정할 컷 기록을 확인해 주세요.");
   const recordRef = doc(db, "cut_records", id), now = new Date().toISOString();
-  let scheduleBossId = "";
   await runTransaction(db, async tx => {
     const snap = await tx.get(recordRef);
     if (!snap.exists()) throw new Error("수정할 컷 기록이 없습니다.");
     const old = snap.data();
-    scheduleBossId = String(old.boss_id || "");
     if (Number(old.server_id) !== sid) throw new Error("선택한 서버의 기록이 아닙니다.");
-    const rows = await readBossCutDocs(tx, db, old.boss_id, sid);
     const updates = { cut_at: timestamp, updated_at: now, updated_by: uid, pending_delete_at: null };
     tx.update(recordRef, updates);
     writeCutHistory(tx, db, { server_id: sid, action: "UPDATE", record_id: id,
@@ -160,12 +157,10 @@ export async function cancelOwnCut({ recordId, serverId }) {
   if (!uid) throw new Error("로그인이 필요합니다.");
   if (!id) throw new Error("취소할 컷 기록을 확인해 주세요.");
   const recordRef = doc(db, "cut_records", id);
-  let scheduleBossId = "";
   await runTransaction(db, async tx => {
     const snap = await tx.get(recordRef);
     if (!snap.exists()) throw new Error("취소할 컷 기록이 없습니다.");
     const row = snap.data();
-    scheduleBossId = String(row.boss_id || "");
     if (Number(row.server_id) !== sid) {
       throw new Error("선택한 서버의 컷 기록만 취소할 수 있습니다.");
     }
