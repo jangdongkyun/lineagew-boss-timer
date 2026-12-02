@@ -79,14 +79,14 @@ for (const [label, pattern] of [
   if (!pattern.test(html)) throw new Error("Required screen workflow is not connected: " + label);
 }
 
-const addCutBlock = data.match(/export async function addCut[\\s\\S]*?(?=export async function updateCutTime)/)?.[0] || "";
-const updateCutBlock = data.match(/export async function updateCutTime[\\s\\S]*?(?=export async function cancelOwnCut)/)?.[0] || "";
-const rollbackBlock = data.match(/export async function rollbackCut[\\s\\S]*?(?=export function watchCuts)/)?.[0] || "";
+const addCutBlock = data.match(/export async function addCut[\s\S]*?(?=export async function updateCutTime)/)?.[0] || "";
+const updateCutBlock = data.match(/export async function updateCutTime[\s\S]*?(?=export async function cancelOwnCut)/)?.[0] || "";
+const rollbackBlock = data.match(/export async function rollbackCut[\s\S]*?(?=export function watchCuts)/)?.[0] || "";
 if (!addCutBlock || !updateCutBlock || !rollbackBlock) throw new Error("Cut data workflow blocks not found");
-if (/if\\s*\\(\\s*row\\.data\\.pending_delete_at\\s*\\)/.test(addCutBlock + updateCutBlock)) {
+if (/if\s*\(\s*row\.data\.pending_delete_at\s*\)/.test(addCutBlock + updateCutBlock)) {
   throw new Error("A new cut or time edit must not reactivate previously hidden historical records");
 }
-if (!/new Date\\(b\\.data\\.cut_at\\)\\s*-\\s*new Date\\(a\\.data\\.cut_at\\)/.test(addCutBlock + rollbackBlock)) {
+if (!/new Date\(b\.data\.cut_at\)\s*-\s*new Date\(a\.data\.cut_at\)/.test(addCutBlock + rollbackBlock)) {
   throw new Error("Cut history must be ordered by the actual cut timestamp");
 }
 console.log("Firebase runtime/API contract passed: auth, data exports, screen calls, and core cut workflows.");
