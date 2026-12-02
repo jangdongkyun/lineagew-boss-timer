@@ -92,6 +92,9 @@ async function readBossCutDocs(tx, db, bossId, serverId) {
 }
 
 function writeCutHistory(tx, db, payload) {
+  // 컷 히스토리 이벤트 로그는 1번 서버만 수집합니다.
+  // 2·3번 서버의 실제 컷 기록(cut_records)은 기존대로 저장·운영합니다.
+  if (Number(payload?.server_id) !== 1) return;
   const now = new Date().toISOString();
   tx.set(cutHistoryRef(db), { ...payload, changed_at: now, created_at: now });
 }
@@ -234,7 +237,7 @@ export function watchProfile(uid, callback, onError = console.error) {
 
 
 export async function getServerHistory(serverId, maxRows = 300) {
-  if (![1, 2, 3].includes(Number(serverId))) throw new Error("잘못된 서버 번호입니다.");
+  if (Number(serverId) !== 1) throw new Error("컷 히스토리는 1번 서버만 수집·조회합니다.");
   const safeLimit = Math.max(1, Math.min(2000, Number(maxRows) || 300));
   const snap = await getDocs(query(
     collection(getDb(), "cut_record_history"),
@@ -646,7 +649,7 @@ export function watchAlertSettings(uid, callback, onError = console.error) {
 }
 
 export function watchServerHistory(serverId, callback, onError = console.error) {
-  if (![1, 2, 3].includes(Number(serverId))) throw new Error("잘못된 서버 번호입니다.");
+  if (Number(serverId) !== 1) throw new Error("컷 히스토리는 1번 서버만 수집·조회합니다.");
   // Keep the live history subscription bounded just like getServerHistory.
   const q = query(
     collection(getDb(), "cut_record_history"),
