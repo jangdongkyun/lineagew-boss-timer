@@ -660,8 +660,36 @@ export function watchMembers(callback, onError = console.error) {
       if (stopped) return;
 
       const collectionName = ownProfile.role === "admin" ? "profiles" : "public_members";
+      // Preserve the legacy admin compatibility backfill without recurring full-profile reads.
+      const publicIds = new Set();
+      if (ownProfile.role === "admin") {
+        const publicSnap = await getDocs(collection(getDb(), "public_members"));
+        publicSnap.docs.forEach(d => publicIds.add(d.id));
+      }
+      if (stopped) return;
+
       unsubscribe = onSnapshot(collection(getDb(), collectionName), snap => {
         if (stopped) return;
+        if (ownProfile.role === "admin") {
+          const missing = snap.docs.filter(d => !publicIds.has(d.id));
+          if (missing.length) {
+            const batch = writeBatch(getDb());
+            missing.forEach(d => {
+              const p = d.data();
+              batch.set(doc(getDb(), "public_members", d.id), {
+                nickname: p.nickname || "",
+                character_class: p.character_class || "",
+                role: p.role || "member",
+                account_status: p.account_status || "active",
+                created_at: p.created_at || null
+              });
+              publicIds.add(d.id);
+            });
+            batch.commit().catch(error => {
+              if (!stopped) onError(error);
+            });
+          }
+        }
         const rows = snap.docs.map(d => {
           const p = d.data();
           return {
