@@ -44,7 +44,7 @@ for (const name of dataImports) {
   if (!apiKeys.has(name)) throw new Error("Imported data API is not exposed: " + name);
 }
 
-const used = new Set([...html.matchAll(/(?:api|window\.botamFirebaseAPI)\.([A-Za-z_$][\w$]*)/g)].map(match => match[1]));
+const used = new Set([...html.matchAll(/(?:api|window\.botamFirebaseAPI)\??\.([A-Za-z_$][\w$]*)/g)].map(match => match[1]));
 const optionalApi = new Set(["watchMemberAccessRequests"]);
 const missingFromBridge = [...used].filter(name => !apiKeys.has(name) && !optionalApi.has(name));
 if (missingFromBridge.length) {
