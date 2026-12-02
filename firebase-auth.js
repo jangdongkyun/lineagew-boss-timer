@@ -7,7 +7,7 @@ import {
   onAuthStateChanged,
   updatePassword
 } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
-import { getProfile } from "./firebase-data.js";
+import { getProfile } from "./firebase-data.js?v=20261202-loginfix1";
 import { doc, writeBatch, updateDoc, setDoc } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 
 function getAuth() {
