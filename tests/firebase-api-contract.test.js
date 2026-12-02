@@ -6,8 +6,8 @@ const html = read("index.html");
 const bridge = read("firebase-main-bridge.js");
 const data = read("firebase-data.js");
 const auth = read("firebase-auth.js");
-const inlineScripts = [...html.matchAll(/<script\\b([^>]*)>([\\s\\S]*?)<\\/script>/gi)]
-  .filter(match => !/\\bsrc\\s*=/.test(match[1]) && !/\\btype\\s*=\\s*["'](?:application\\/json|application\\/ld\\+json)["']/.test(match[1]));
+const inlineScripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)]
+  .filter(match => !/\bsrc\s*=/.test(match[1]) && !/\btype\s*=\s*["'](?:application\/json|application\/ld\+json)["']/.test(match[1]));
 inlineScripts.forEach((match, index) => {
   new vm.Script(match[2], { filename: "index.html:inline-script-" + (index + 1) });
 });
