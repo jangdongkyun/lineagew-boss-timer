@@ -62,8 +62,15 @@ async function getActiveProfile(user) {
       id: user.uid, nickname: activeProfile.nickname || "", character_class: activeProfile.character_class || null,
       role: activeProfile.role || "member", account_status: "active", created_at: activeProfile.created_at || null
     });
-    await batch.commit();
-    return activeProfile;
+    try {
+      await batch.commit();
+      return activeProfile;
+    } catch (error) {
+      // Login and the auth-state listener can reach this migration together.
+      const latest = await getProfile(user.uid);
+      if (latest.account_status === "active") return latest;
+      throw error;
+    }
   }
   if (profile.account_status !== "active") throw new Error("이용이 중지된 계정입니다.");
   return profile;
