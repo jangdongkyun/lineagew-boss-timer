@@ -1,38 +1,74 @@
 import fs from "node:fs";
 
-const html = fs.readFileSync("index.html", "utf8");
-const bridge = fs.readFileSync("firebase-main-bridge.js", "utf8");
+const read = path => fs.readFileSync(path, "utf8");
+const html = read("index.html");
+const bridge = read("firebase-main-bridge.js");
+const data = read("firebase-data.js");
+const auth = read("firebase-auth.js");
 
-const importMatch = bridge.match(/import\s*\{([^}]*)\}\s*from\s*["']\.\/firebase-data\.js["']/);
-const apiMatch = bridge.match(/const\s+api\s*=\s*\{([\s\S]*?)\n\};/);
-if (!importMatch || !apiMatch) throw new Error("Firebase data import/API block not found");
-
-const imported = new Set(importMatch[1].split(",").map(x => x.trim()).filter(Boolean));
-const messagingImport = bridge.match(/import\s*\{([^}]*)\}\s*from\s*["']\.\/firebase-messaging\.js["']/);
-if (messagingImport) {
-  for (const name of messagingImport[1].split(",").map(x => x.trim()).filter(Boolean)) imported.add(name);
+function importedNames(source, file) {
+  const escaped = file.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const match = source.match(new RegExp("import\\s*\\{([^}]*)\\}\\s*from\\s*[\\\"']\\./" + escaped + "(?:\\?[^\\\"']*)?[\\\"']"));
+  if (!match) throw new Error("Import block not found for " + file);
+  return match[1].split(",").map(value => value.trim()).filter(Boolean);
 }
-const exposed = new Set();
-for (const item of apiMatch[1].split(",")) {
-  const key = item.trim().match(/^([A-Za-z_$][\w$]*)/);
-  if (key) exposed.add(key[1]);
+function exportedNames(source) {
+  return new Set([...source.matchAll(/export\\s+(?:async\\s+)?(?:function|const|let|class)\\s+([A-Za-z_$][\\w$]*)/g)].map(match => match[1]));
+}
+function assertAllExist(names, exports, label) {
+  const missing = names.filter(name => !exports.has(name));
+  if (missing.length) throw new Error(label + " imports missing exports: " + missing.join(", "));
 }
 
-const used = new Set([...html.matchAll(/(?:api|window\.botamFirebaseAPI)\.([A-Za-z_$][\w$]*)/g)].map(m => m[1]));
-// This listener is intentionally optional until the staging branch adds an admin request watch.
+const dataImports = importedNames(bridge, "firebase-data.js");
+const authImports = importedNames(bridge, "firebase-auth.js");
+assertAllExist(dataImports, exportedNames(data), "Firebase data");
+assertAllExist(authImports, exportedNames(auth), "Firebase auth");
+
+const apiMatch = bridge.match(/const\\s+api\\s*=\\s*\\{([\\s\\S]*?)\\n\\};/);
+if (!apiMatch) throw new Error("Firebase API object not found");
+const apiKeys = new Set([...apiMatch[1].matchAll(/(?:^|[,\\n])\\s*([A-Za-z_$][\\w$]*)\\s*(?::|,|$)/g)].map(match => match[1]));
+const expectedAliases = new Map([
+  ["signIn", "firebaseSignIn"],
+  ["signUp", "firebaseSignUp"],
+  ["signOut", "firebaseSignOut"],
+  ["watchAuth", "watchFirebaseAuth"],
+  ["changePassword", "firebaseChangePassword"]
+]);
+for (const [apiName, importedName] of expectedAliases) {
+  if (!apiKeys.has(apiName) || !authImports.includes(importedName)) {
+    throw new Error("Firebase auth API mapping missing: " + apiName + " -> " + importedName);
+  }
+}
+for (const name of dataImports) {
+  if (!apiKeys.has(name)) throw new Error("Imported data API is not exposed: " + name);
+}
+
+const used = new Set([...html.matchAll(/(?:api|window\\.botamFirebaseAPI)\\.([A-Za-z_$][\\w$]*)/g)].map(match => match[1]));
 const optionalApi = new Set(["watchMemberAccessRequests"]);
-const missing = [...used].filter(name => !exposed.has(name) && !optionalApi.has(name));
-const unimported = [...exposed].filter(name => !["signIn","signUp","signOut","watchAuth","changePassword"].includes(name) && !imported.has(name));
-if (missing.length || unimported.length) {
-  throw new Error("Firebase API mismatch. Missing from bridge: " + missing.join(", ") + "; exposed but not imported: " + unimported.join(", "));
+const missingFromBridge = [...used].filter(name => !apiKeys.has(name) && !optionalApi.has(name));
+if (missingFromBridge.length) {
+  throw new Error("Firebase API methods used by index.html are missing from bridge: " + missingFromBridge.join(", "));
 }
-console.log("Firebase main-screen API contract passed: " + used.size + " screen API calls are exposed.");
 
-const runtimeFiles = ["firebase-config.js", "firebase-auth.js", "firebase-data.js", "firebase-main-bridge.js"];
-for (const file of runtimeFiles) {
-  const source = fs.readFileSync(file, "utf8");
+const entry = html.match(/import\\(\\s*["'](\\.\\/firebase-main-bridge\\.js(?:\\?[^"']*)?)["']\\s*\\)/);
+if (!entry || !fs.existsSync(entry[1].split("?")[0])) {
+  throw new Error("Firebase bridge entry file is missing or not referenced by index.html");
+}
+
+for (const file of ["firebase-config.js", "firebase-auth.js", "firebase-data.js", "firebase-main-bridge.js"]) {
+  const source = read(file);
   if (/firebase-functions|httpsCallable|getFunctions|supabase/i.test(source)) {
     throw new Error("Unsupported backend dependency remains in " + file);
   }
 }
-console.log("Firebase Spark-only runtime contract passed.");
+for (const [label, pattern] of [
+  ["normal cut registration", /async function registerCut[\\s\\S]*?api\\.addCut/],
+  ["time edit", /async function editCut[\\s\\S]*?api\\.updateCutTime/],
+  ["rollback", /async function rollbackCut[\\s\\S]*?api\\.rollbackCut/],
+  ["admin reset", /async function resetAllBossTimes[\\s\\S]*?api\\.adminResetAllBossTimes/],
+  ["KOBOT cut registration", /async function kobotRegisterThroughManualForm[\\s\\S]*?registerCut\\(boss,cutAt\\)/]
+]) {
+  if (!pattern.test(html)) throw new Error("Required screen workflow is not connected: " + label);
+}
+console.log("Firebase runtime/API contract passed: auth, data exports, screen calls, and core cut workflows.");
