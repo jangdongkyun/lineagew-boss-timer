@@ -46,7 +46,7 @@ jobs:
         run: node tests/firebase-api-contract.test.js
       - name: Prevent legacy Supabase client calls
         run: |
-          if grep -nE '\.from[[:space:]]*\\(|\.rpc[[:space:]]*\\(|functions\.invoke|createClient[[:space:]]*\\(' index.html mini.html sw.js firebase-config.js firebase-data.js firebase-auth.js; then
+          if grep -nE '\\.from[[:space:]]*\\(|\\.rpc[[:space:]]*\\(|functions\\.invoke|createClient[[:space:]]*\\(' index.html sw.js firebase-config.js firebase-data.js firebase-auth.js firebase-main-bridge.js; then
             echo "Legacy Supabase client calls detected."
             exit 1
           fi
