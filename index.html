@@ -3133,25 +3133,34 @@ function formatDuration(ms){
 
 
 
+// 컷 기록을 보스마다 매초 다시 검색하지 않도록 한 번만 색인합니다.
+// 컷 기록이 없는 보스는 색인에 들어가지 않으며, 첫 등록이 실시간으로 들어오면 갱신됩니다.
+let latestCutIndex = null;
+function invalidateLatestCutIndex(){
+  latestCutIndex = null;
+}
+function buildLatestCutIndex(){
+  const resetByBoss = new Map((bosses || []).map(b=>[
+    String(b.id),
+    b?.timer_reset_at ? new Date(b.timer_reset_at).getTime() : 0
+  ]));
+  const index = new Map();
+  for(const c of (cuts || [])){
+    if(Number(c.server_id) !== 1 || c.pending_delete_at) continue;
+    const bossId = String(c.boss_id || "");
+    if(!bossId) continue;
+    const cutAt = new Date(c.cut_at).getTime();
+    if(!Number.isFinite(cutAt) || cutAt <= (resetByBoss.get(bossId) || 0)) continue;
+    const orderAt = new Date(c.updated_at || c.cut_at).getTime();
+    const previous = index.get(bossId);
+    const previousOrder = previous ? new Date(previous.updated_at || previous.cut_at).getTime() : -Infinity;
+    if(!previous || orderAt > previousOrder) index.set(bossId,c);
+  }
+  latestCutIndex = index;
+}
 function latestCut(bossId){
-  const boss = bosses.find(b => String(b.id) === String(bossId));
-  const resetAt = boss?.timer_reset_at
-    ? new Date(boss.timer_reset_at).getTime()
-    : 0;
-
-  return cuts
-    .filter(c =>
-      String(c.boss_id) === String(bossId) &&
-      Number(c.server_id) === 1 &&
-      new Date(c.cut_at).getTime() > resetAt &&
-      !c.pending_delete_at
-    )
-    // 컷 시각(cut_at)이 아니라 실제 등록/수정 순서(updated_at)를 기준으로
-    // 마지막에 입력한 회원의 기록을 현재 컷으로 사용합니다.
-    .sort((a,b)=>
-      new Date(b.updated_at || b.cut_at) -
-      new Date(a.updated_at || a.cut_at)
-    )[0] || null;
+  if(!latestCutIndex) buildLatestCutIndex();
+  return latestCutIndex.get(String(bossId)) || null;
 }
 
 /* 최근 컷 또는 최초 출현 시각을 기준으로 다음 주기를 계산 */
@@ -4010,6 +4019,7 @@ async function loadBosses(){
   const api=window.botamFirebaseAPI;
   if(!api?.getBosses) throw new Error("Firebase 보스 목록 기능이 아직 준비되지 않았습니다.");
   bosses=(await api.getBosses())||[];
+  invalidateLatestCutIndex();
 
   // 현재 적용된 전체 보스 배율을 읽습니다.
   const savedMultiplier = bosses.find(
@@ -4027,6 +4037,7 @@ async function loadCuts(){
   const api=window.botamFirebaseAPI;
   if(!api?.getCuts) throw new Error("Firebase 컷 기록 기능이 아직 준비되지 않았습니다.");
   cuts=(await api.getCuts(currentServerId,150))||[];
+  invalidateLatestCutIndex();
 }
 
 
@@ -6771,6 +6782,7 @@ function setupRealtime(){
   // 보스 목록·프로필·주간 시간표·관리자 승인 목록은 각각 필요한 시점에 1회 조회합니다.
   realtimeChannels.push(api.watchCuts(currentServerId,rows=>{
     cuts=rows||[];
+    invalidateLatestCutIndex();
     renderAll();
   },onError("컷 기록")));
 
@@ -7427,6 +7439,7 @@ async function kobotRefreshQueryCuts(){
   const api=window.botamFirebaseAPI;
   if(!api?.getCuts) throw new Error("Firebase 컷 기록 기능이 준비되지 않았습니다.");
   cuts=(await api.getCuts(currentServerId,500))||[];
+  invalidateLatestCutIndex();
 }
 async function kobotAnswerBossQuery(boss,compact){
   if(!boss){
