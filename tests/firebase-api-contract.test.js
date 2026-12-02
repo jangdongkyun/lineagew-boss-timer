@@ -63,10 +63,10 @@ for (const file of ["firebase-config.js", "firebase-auth.js", "firebase-data.js"
   }
 }
 for (const [label, pattern] of [
-  ["normal cut registration", /async function registerCut[\s\S]*?api\.addCut/],
-  ["time edit", /async function editCut[\s\S]*?api\.updateCutTime/],
-  ["rollback", /async function rollbackCut[\s\S]*?api\.rollbackCut/],
-  ["admin reset", /async function resetAllBossTimes[\s\S]*?api\.adminResetAllBossTimes/],
+  ["normal cut registration", /async function registerCut[\s\S]*?api\??\.addCut/],
+  ["time edit", /async function editCut[\s\S]*?api\??\.updateCutTime/],
+  ["rollback", /async function rollbackCut[\s\S]*?api\??\.rollbackCut/],
+  ["admin reset", /async function resetAllBossTimes[\s\S]*?api\??\.adminResetAllBossTimes/],
   ["KOBOT cut registration", /async function kobotRegisterThroughManualForm[\s\S]*?registerCut\(boss,cutAt\)/]
 ]) {
   if (!pattern.test(html)) throw new Error("Required screen workflow is not connected: " + label);
