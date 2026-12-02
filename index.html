@@ -1189,6 +1189,35 @@ body {
 #personalAlertModal [data-personal-push-test],
 #personalAlertTestBar [data-personal-push-test] { display:none !important; }
 
+
+/* 모바일 보스카드 추가 압축 및 남은 시간 표시 정렬 */
+@media(max-width:700px){
+  #bossList .boss-card,
+  #bossSearchModalCard .boss-card{padding:3px 5px!important;gap:3px!important}
+  #bossList .boss-name,#bossSearchModalCard .boss-name{font-size:14px!important;line-height:1.05!important}
+  #bossList .boss-alias,#bossSearchModalCard .boss-alias{font-size:8px!important;line-height:1.05!important;margin-top:0!important}
+  #bossList .boss-time-info,#bossSearchModalCard .boss-time-info{gap:2px!important}
+  #bossList .timer-label,#bossSearchModalCard .timer-label{font-size:10px!important;line-height:1.1!important;margin:0!important}
+  #bossList .timer-caption,#bossSearchModalCard .timer-caption{display:none!important}
+  #bossList .timer-row,#bossSearchModalCard .timer-row{width:46%!important;margin:0 auto!important;gap:0!important}
+  #bossList .timer-row .timer,#bossSearchModalCard .timer-row .timer{
+    display:block!important;width:100%!important;min-height:0!important;
+    padding:2px 1px!important;font-size:12px!important;line-height:1.05!important
+  }
+  #bossList .boss-actions,#bossSearchModalCard .boss-actions{grid-template-rows:28px!important;gap:3px!important}
+  #bossList .boss-actions [data-quick],#bossSearchModalCard .boss-actions [data-quick],
+  #bossList .boss-actions .cut-time button,#bossSearchModalCard .boss-actions .cut-time button,
+  #bossList .boss-actions [data-rollback],#bossSearchModalCard .boss-actions [data-rollback]{
+    min-height:27px!important;height:27px!important;padding:2px 2px!important
+  }
+  #bossList .boss-actions .cut-time input,#bossSearchModalCard .boss-actions .cut-time input{
+    min-height:27px!important;height:27px!important;padding:2px 3px!important
+  }
+}
+@media(max-width:380px){
+  #bossList .timer-label,#bossSearchModalCard .timer-label{font-size:9px!important}
+  #bossList .timer-row,#bossSearchModalCard .timer-row{width:46%!important}
+}
 </style>
 
 <style>
@@ -4235,8 +4264,7 @@ card.innerHTML = `
   <div class="boss-time-info">
     <div class="timer-label" data-label></div>
     <div class="timer-row">
-      <span class="timer-caption">예정 시각까지</span>
-      <button class="timer normal" data-timer></button>
+<button class="timer normal" data-timer></button>
     </div>
   </div>
 
