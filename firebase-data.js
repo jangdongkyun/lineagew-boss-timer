@@ -116,7 +116,8 @@ export async function addCut({ bossId, serverId, cutAt }) {
     const active = rows.filter(row => !row.data.pending_delete_at)
       .sort((a,b) => new Date(b.data.cut_at) - new Date(a.data.cut_at));
     const record = { boss_id: boss, server_id: sid, cut_at: timestamp, created_by: uid,
-      created_by_nickname: profile.nickname || "혈맹원", updated_at: now, updated_by: uid, pending_delete_at: null };
+      created_by_nickname: profile.nickname || "혈맹원", created_at: now, timer_priority_at: now,
+      updated_at: now, updated_by: uid, pending_delete_at: null };
     savedRecord = { id: recordRef.id, ...record };
     tx.set(recordRef, record);
     writeCutHistory(tx, db, { server_id: sid, action: "INSERT", record_id: recordRef.id,
@@ -143,7 +144,7 @@ export async function updateCutTime({ recordId, serverId, cutAt }) {
     if (!snap.exists()) throw new Error("수정할 컷 기록이 없습니다.");
     const old = snap.data();
     if (Number(old.server_id) !== sid) throw new Error("선택한 서버의 기록이 아닙니다.");
-    const updates = { cut_at: timestamp, updated_at: now, updated_by: uid, pending_delete_at: null };
+    const updates = { cut_at: timestamp, timer_priority_at: now, updated_at: now, updated_by: uid, pending_delete_at: null };
     tx.update(recordRef, updates);
     writeCutHistory(tx, db, { server_id: sid, action: "UPDATE", record_id: id,
       old_data: old, new_data: { ...old, ...updates }, changed_by: uid });
