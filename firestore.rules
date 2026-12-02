@@ -196,7 +196,7 @@ service cloud.firestore {
     }
 
     match /user_alert_settings/{userId} {
-      allow read: if activeMember() && (userId == request.auth.uid || admin());
+      allow read: if activeMember() && userId == request.auth.uid;
       allow create, update: if activeMember() && userId == request.auth.uid
         && request.resource.data.user_id == request.auth.uid
         && request.resource.data.keys().hasOnly([
@@ -224,15 +224,8 @@ service cloud.firestore {
     }
 
     match /presence/{userId} {
-      allow read: if activeMember();
-      allow create, update: if activeMember() && userId == request.auth.uid
-        && request.resource.data.keys().hasOnly(['user_id', 'nickname', 'server_id', 'last_seen'])
-        && request.resource.data.user_id == request.auth.uid
-        && request.resource.data.nickname is string
-        && request.resource.data.nickname.size() <= 24
-        && request.resource.data.server_id in [1, 2, 3]
-        && request.resource.data.last_seen is string;
-      allow delete: if false;
+      // 실시간 접속 상태 기능 제거: 클라이언트 접근 전면 차단
+      allow read, write: if false;
     }
 
     match /fixed_boss_schedule/{scheduleId} {
