@@ -3111,10 +3111,11 @@ function buildLatestCutIndex(){
     if(!bossId) continue;
     const cutAt = new Date(c.cut_at).getTime();
     if(!Number.isFinite(cutAt) || cutAt <= (resetByBoss.get(bossId) || 0)) continue;
-    const orderAt = new Date(c.updated_at || c.cut_at).getTime();
+    // 최신 컷은 기록을 수정/저장한 시각(updated_at)이 아니라 실제 컷 시각(cut_at)으로 결정합니다.
+    // 과거 시각(예: 17:25)을 나중에 등록해도 그 시각을 기준으로 리스폰을 계산합니다.
     const previous = index.get(bossId);
-    const previousOrder = previous ? new Date(previous.updated_at || previous.cut_at).getTime() : -Infinity;
-    if(!previous || orderAt > previousOrder) index.set(bossId,c);
+    const previousCutAt = previous ? new Date(previous.cut_at).getTime() : -Infinity;
+    if(!previous || cutAt > previousCutAt) index.set(bossId,c);
   }
   latestCutIndex = index;
 }
