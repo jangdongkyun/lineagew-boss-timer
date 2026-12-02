@@ -27,7 +27,7 @@ assertAllExist(authImports, exportedNames(auth), "Firebase auth");
 
 const apiMatch = bridge.match(/const\s+api\s*=\s*\{([\s\S]*?)\n\};/);
 if (!apiMatch) throw new Error("Firebase API object not found");
-const apiKeys = new Set([...apiMatch[1].matchAll(/(?:^|[,\n])\s*([A-Za-z_$][\w$]*)\s*(?::|,|$)/g)].map(match => match[1]));
+const apiKeys = new Set(apiMatch[1].split(",").map(item => item.trim().match(/^([A-Za-z_$][\w$]*)\s*(?::|$)/)?.[1]).filter(Boolean));
 const expectedAliases = new Map([
   ["signIn", "firebaseSignIn"],
   ["signUp", "firebaseSignUp"],
