@@ -595,20 +595,46 @@ export async function saveMyAlertSettings(uid, settings) {
 }
 export function watchMembers(callback, onError = console.error) {
   let stopped = false;
-  let timer = null;
-  const refresh = async () => {
+  let unsubscribe = null;
+  const uid = window.botamFirebase?.auth?.currentUser?.uid;
+  if (!uid) {
+    onError(new Error("로그인이 필요합니다."));
+    return () => { stopped = true; };
+  }
+
+  // 회원 목록은 변경 시에만 전달받습니다. 30초마다 전체 명단을 다시 읽지 않습니다.
+  (async () => {
     try {
-      const rows = await getMembers();
-      if (!stopped) callback(rows);
+      const ownProfile = await getProfile(uid);
+      if (stopped) return;
+      if (ownProfile.account_status !== "active") {
+        throw new Error("승인된 혈맹원 계정만 이용할 수 있습니다.");
+      }
+
+      if (ownProfile.role === "admin") {
+        // 관리자 첫 연결 때만 기존 공개 회원 목록 동기화를 수행합니다.
+        await getMembers();
+        if (stopped) return;
+        unsubscribe = onSnapshot(collection(getDb(), "profiles"), snap => {
+          callback(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+        }, onError);
+      } else {
+        const q = query(
+          collection(getDb(), "public_members"),
+          where("account_status", "==", "active")
+        );
+        unsubscribe = onSnapshot(q, snap => {
+          callback(snap.docs.map(d => publicMemberData(d.id, d.data())));
+        }, onError);
+      }
     } catch (error) {
       if (!stopped) onError(error);
     }
-  };
-  refresh();
-  timer = setInterval(refresh, 30000);
+  })();
+
   return () => {
     stopped = true;
-    if (timer) clearInterval(timer);
+    if (unsubscribe) unsubscribe();
   };
 }
 export function watchPresence(callback, onError = console.error) {
