@@ -110,12 +110,14 @@ export async function addCut({ bossId, serverId, cutAt }) {
   const bossSnap = await getDoc(bossRef);
   if (!bossSnap.exists() || bossSnap.data().is_active === false) throw new Error("활성 보스를 찾을 수 없습니다.");
   const now = new Date().toISOString(), pendingAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
+  let savedRecord = null;
   await runTransaction(db, async tx => {
     const rows = await readBossCutDocs(tx, db, boss, sid);
     const active = rows.filter(row => !row.data.pending_delete_at)
       .sort((a,b) => new Date(b.data.updated_at || b.data.cut_at) - new Date(a.data.updated_at || a.data.cut_at));
     const record = { boss_id: boss, server_id: sid, cut_at: timestamp, created_by: uid,
       created_by_nickname: profile.nickname || "혈맹원", updated_at: now, updated_by: uid, pending_delete_at: null };
+    savedRecord = { id: recordRef.id, ...record };
     tx.set(recordRef, record);
     writeCutHistory(tx, db, { server_id: sid, action: "INSERT", record_id: recordRef.id,
       new_data: { id: recordRef.id, ...record }, changed_by: uid });
@@ -132,7 +134,8 @@ export async function addCut({ bossId, serverId, cutAt }) {
         old_data: row.data, new_data: next, changed_by: uid });
     }
   });
-  return { ok: true, id: recordRef.id, record: { id: recordRef.id, ...record } };
+  if (!savedRecord) throw new Error("컷 저장 결과를 확인할 수 없습니다.");
+  return { ok: true, id: recordRef.id, record: savedRecord };
 }
 
 export async function updateCutTime({ recordId, serverId, cutAt }) {
