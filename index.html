@@ -418,37 +418,6 @@ h3{font-size:14px;margin:0 0 10px}
 }
 .quick-links{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 #adminSettingsBtn{display:none;position:relative;background:#6d5428;border-color:#b58b43;color:#ffe2a0}
-.admin-pending-badge{
-  position:absolute;top:-9px;right:-9px;z-index:2;
-  display:inline-flex;align-items:center;justify-content:center;
-  min-width:21px;height:21px;padding:0 5px;
-  border:2px solid #151b26;border-radius:999px;
-  background:#e32636;color:#fff;font-size:11px;font-weight:900;
-  line-height:1;font-variant-numeric:tabular-nums;
-  box-shadow:0 2px 8px rgba(0,0,0,.45);
-}
-.admin-pending-badge[hidden]{display:none!important}
-.admin-pending-summary{
-  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:10px 0 14px
-}
-.admin-pending-count{
-  display:flex;align-items:center;justify-content:space-between;gap:8px;
-  padding:9px 10px;border:1px solid rgba(145,124,83,.4);
-  border-radius:9px;background:rgba(10,19,32,.65);font-size:12px
-}
-.admin-pending-count b{color:#ff777f;font-size:17px;font-variant-numeric:tabular-nums}
-.admin-pending-total{
-  grid-column:1/-1;background:#302027;border-color:#a94450;font-weight:900
-}
-.admin-pending-total b{font-size:20px;color:#ff6b75}
-.admin-approval-item{
-  display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
-  padding:10px 0;border-bottom:1px solid var(--line)
-}
-.admin-approval-item:last-child{border-bottom:0}
-.admin-approval-actions{display:flex;gap:6px}
-.admin-approval-actions button{padding:7px 10px;font-size:12px}
-@media(max-width:420px){.admin-pending-summary{grid-template-columns:1fr}.admin-pending-total{grid-column:auto}}
 /* 개인 메뉴: 3열 × 2행, 버튼 크기와 간격 통일 */
 .personal-menu-grid{
   display:grid;
@@ -1386,7 +1355,7 @@ body {
           <span class="role-chip" id="roleText">혈맹원</span>
         </div>
       </div>
-      <button class="ghost" id="adminSettingsBtn"><span id="adminSettingsBtnLabel">⚙ 관리자 설정</span><span id="adminPendingBadge" class="admin-pending-badge" hidden>0</span></button>
+      <button class="ghost" id="adminSettingsBtn"><span id="adminSettingsBtnLabel">⚙ 관리자 설정</span></button>
     </div>
     <div class="personal-menu-grid">
       <button class="ghost" id="personalAlertBtn" type="button">🔔 개인설정</button>
@@ -1819,14 +1788,6 @@ body {
     <div id="adminBossList" style="margin-top:15px"></div>
   </div>
 
-
-  <div class="panel admin-only" id="adminPendingPanel">
-    <h2>📬 관리자 처리 대기</h2>
-    <div class="muted">승인 또는 확인이 필요한 요청을 실시간으로 집계합니다.</div>
-    <div id="adminPendingSummary" class="admin-pending-summary"></div>
-    <h3 style="margin-top:16px">신규 회원 가입 승인</h3>
-    <div id="adminMemberApprovalList" class="muted">승인 대기 회원을 확인하는 중...</div>
-  </div>
 
   <div class="panel admin-only" id="adminMemberPanel">
     <h2>관리자 권한 · 가입 회원 관리</h2>
@@ -4114,39 +4075,6 @@ function renderClanMembers(){
 }
 
   
-// 계정 복구 요청 목록 불러오기
-
-async function loadAdminPendingTasks(){
-  const pendingPanel=$("adminPendingPanel");
-  if(pendingPanel) pendingPanel.style.display=isAdmin()?"block":"none";
-  const badge=$("adminPendingBadge");
-  if(!isAdmin()){if(badge)badge.hidden=true;return;}
-  try{
-    const api=window.botamFirebaseAPI;
-    if(!api?.getMemberAccessRequests) throw new Error("Firebase 회원 승인 조회 기능이 준비되지 않았습니다.");
-    adminPendingState.memberRows=(await api.getMemberAccessRequests())||[];
-    const count=adminPendingState.memberRows.length;
-    if(badge){badge.textContent=count>99?"99+":String(count);badge.hidden=count===0;badge.setAttribute("aria-label","신규 가입 승인 대기 "+count+"건");}
-    const summary=$("adminPendingSummary");
-    if(summary)summary.innerHTML=`<div class="admin-pending-count"><span>신규 가입 승인</span><b>${count}</b></div><div class="admin-pending-count admin-pending-total"><span>전체 미처리</span><b>${count}건</b></div>`;
-    const list=$("adminMemberApprovalList");if(!list)return;
-    const rows=adminPendingState.memberRows;
-    list.innerHTML=rows.length?rows.map(row=>{
-      const member=(members||[]).find(item=>String(item.id)===String(row.user_id));
-      const created=row.created_at?new Date(row.created_at).toLocaleString("ko-KR"):"접수 시각 정보 없음";
-      return `<div class="admin-approval-item"><div><b>${escapeHtml(member?.nickname||"닉네임 확인 필요")}</b><div class="muted">가입 신청 · ${escapeHtml(created)}</div></div><div class="admin-approval-actions"><button type="button" class="good" data-member-access-action="approved" data-user-id="${escapeHtml(row.user_id)}">승인</button><button type="button" class="danger" data-member-access-action="rejected" data-user-id="${escapeHtml(row.user_id)}">거절</button></div></div>`;
-    }).join(""):'<div class="muted">신규 회원 가입 승인 대기 회원이 없습니다.</div>';
-    list.querySelectorAll("[data-member-access-action]").forEach(button=>button.addEventListener("click",async()=>{
-      const userId=button.dataset.userId,status=button.dataset.memberAccessAction,label=status==="approved"?"승인":"거절";
-      const member=(members||[]).find(item=>String(item.id)===String(userId));
-      if(!confirm((member?.nickname||"해당 회원")+"님의 가입 신청을 "+label+"할까요?"))return;
-      const buttons=list.querySelectorAll("[data-member-access-action]");buttons.forEach(item=>item.disabled=true);
-      try{if(!api?.adminSetMemberAccessStatus)throw new Error("Firebase 관리자 기능이 준비되지 않았습니다.");await api.adminSetMemberAccessStatus(userId,status);await loadAdminPendingTasks();alert("신규 회원 가입 신청을 "+label+"했습니다.");}
-      catch(error){console.error("신규 회원 가입 "+label+" 실패:",error);alert(label+" 실패: "+(error.message||error));buttons.forEach(item=>item.disabled=false);}
-    }));
-  }catch(error){console.error("관리자 미처리 업무 조회 실패:",error);const summary=$("adminPendingSummary");if(summary)summary.textContent="가입 승인 대기 목록을 불러오지 못했습니다."}
-}
-
 async function loadAll(initialProfile=null){
   // 로그인 과정에서 이미 읽은 프로필을 재사용해 중복 Firestore 조회를 막습니다.
   if(initialProfile) profile=initialProfile;
@@ -6415,7 +6343,7 @@ function renderAdminMembers(){
     .sort((a,b)=>(a.nickname || "").localeCompare(b.nickname || "","ko"));
   list.innerHTML = sorted.length ? sorted.map(m=>{
     const status = m.account_status || "active";
-    const statusLabel = status==="banned" ? "영구 추방" : status==="withdrawn" ? "탈퇴" : status==="pending" ? "승인 대기" : "정상";
+    const statusLabel = status==="banned" ? "영구 추방" : status==="withdrawn" ? "탈퇴" : "정상";
     const statusClass = status==="banned" ? "banned" : status==="withdrawn" ? "withdrawn" : "";
     const created = m.created_at ? new Date(m.created_at).toLocaleDateString("ko-KR") : "정보 없음";
     let actions = "";
@@ -6445,7 +6373,7 @@ function renderAdminMembers(){
         await api.adminSetMemberAccessStatus(memberId,"approved");
         await loadMembers();
         renderAdminMembers();
-        await loadAdminPendingTasks();
+        
         alert("회원 승인 상태를 복구했습니다. 해당 회원은 다시 로그인할 수 있습니다.");
       }catch(error){
         alert("승인 상태 복구 실패: "+(error.message||error));
@@ -8073,7 +8001,7 @@ if(box.style.display === "none"){
     $("signupBtn").textContent="회원가입";
     $("signupCancelBtn").style.display="none";
     $("signupNick").value="";
-    message("회원가입 신청이 완료되었습니다. 관리자 승인 후 로그인할 수 있습니다.");
+    message("회원가입이 완료되었습니다. 이제 바로 로그인할 수 있습니다.");
   }catch(error){
     console.error("[보탐봇] 회원가입 실패:",error);
     message("회원가입 실패: "+(error.message||error));
