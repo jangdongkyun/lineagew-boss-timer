@@ -3512,7 +3512,7 @@ function showSearchCutConfirmation(boss,recordId){
       const api=window.botamFirebaseAPI;
       if(!api?.cancelOwnCut) throw new Error("Firebase 컷 취소 기능이 준비되지 않았습니다.");
       await api.cancelOwnCut({recordId,serverId:currentServerId});
-      await loadCuts();
+      // 컷 변경은 단일 watchCuts 구독이 반영하므로 별도 전체 재조회는 하지 않습니다.
       renderAll();
       overlay.remove();
       closeBossSearchModal();
@@ -3597,9 +3597,7 @@ async function registerCut(boss,cutAt,options={}){
   const inserted=await api.addCut({bossId:boss.id,serverId:currentServerId,cutAt});
   if(!inserted?.id) throw new Error("등록된 컷 기록 번호를 확인하지 못했습니다.");
 
-  // 컷 기록은 실시간 구독으로 반영되므로 회원 명단을 다시 읽지 않습니다.
-  await loadCuts();
-  renderAll();
+  // 컷 기록은 단일 watchCuts 구독이 반영하므로 전체 기록을 다시 읽지 않습니다.
   return inserted.id;
 }
 
@@ -3862,7 +3860,7 @@ button.textContent =
       selectedRecordId:selected.id
     });
 
-    await loadCuts();
+    // 변경 결과는 watchCuts 구독으로 반영합니다.
     renderAll();
     alert(
       `${boss.name} 복구 완료!\n\n` +
@@ -3937,7 +3935,7 @@ async function editCut(recordId){
       cutAt:date.toISOString()
     });
 
-    await loadCuts();
+    // 변경 결과는 watchCuts 구독으로 반영합니다.
     renderAll();
 
   }catch(e){
@@ -6643,7 +6641,8 @@ async function resetAllBossTimes(){
     if(!api?.adminResetAllBossTimes) throw new Error("Firebase 관리자 기능이 아직 준비되지 않았습니다.");
     const data=await api.adminResetAllBossTimes();
 
-    await Promise.all([loadBosses(),loadCuts()]);
+    // 보스 설정만 다시 읽고 컷 기록은 기존 실시간 구독에 맡깁니다.
+    await loadBosses();
     alerted.clear();
     try{const alertKey=voiceAlertStorageKey();if(alertKey)localStorage.removeItem(alertKey);}catch(_){}
     renderAll();
@@ -7368,7 +7367,7 @@ async function kobotRollbackLastCut(boss){
       selectedRecordId: latest.id
     });
 
-    await loadCuts();
+    // 변경 결과는 watchCuts 구독으로 반영합니다.
     renderAll();
 
     const previousTime = new Date(previous.cut_at).toLocaleString("ko-KR");
