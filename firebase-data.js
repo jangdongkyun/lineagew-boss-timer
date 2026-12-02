@@ -645,6 +645,7 @@ export async function saveMyAlertSettings(uid, settings) {
     updated_at: new Date().toISOString()
   });
 }
+// Subscribe to role-scoped member data; avoid periodic full-roster reads.
 export function watchMembers(callback, onError = console.error) {
   let stopped = false;
   let unsubscribe = null;
