@@ -3106,7 +3106,7 @@ function buildLatestCutIndex(){
   ]));
   const index = new Map();
   for(const c of (cuts || [])){
-    if(Number(c.server_id) !== 1 || c.pending_delete_at) continue;
+    if(c.pending_delete_at) continue;
     const bossId = String(c.boss_id || "");
     if(!bossId) continue;
     const cutAt = new Date(c.cut_at).getTime();
