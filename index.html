@@ -7472,7 +7472,7 @@ async function kobotAnswerBossQuery(boss,compact){
   const record=latestCut(boss.id);
   if(kobotIsPersonQuery(compact)){
     if(!record){
-      kobotSpeakAnswer(boss.name+"은 현재 "+currentServerId+"번 서버에 등록된 컷 기록이 없습니다.");
+      kobotSpeakAnswer(boss.name+"은 메인 서버에 등록된 컷 기록이 없습니다.");
       return;
     }
     let enteredAt=null;
@@ -7517,7 +7517,7 @@ async function kobotAnswerNextBoss(){
     .filter(x=>Number.isFinite(x.time)).sort((a,b)=>a.time-b.time);
   if(!list.length){kobotSpeakAnswer("출현 예정 시간을 계산할 수 있는 보스가 없습니다.");return;}
   const first=list[0],remain=first.time-Date.now();
-  kobotSpeakAnswer("현재 "+currentServerId+"번 서버에서 다음 보스는 "+first.boss.name+"입니다. "+
+  kobotSpeakAnswer("메인 서버에서 다음 보스는 "+first.boss.name+"입니다. "+
     (remain<=0 ? "현재 출현 시간입니다." : kobotFormatDateTime(first.time)+" 출현 예정이며 "+formatDuration(remain)+" 남았습니다."));
 }
 function kobotAnswerLocalStats(compact){
