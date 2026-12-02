@@ -1,7 +1,7 @@
 // Firebase Firestore data layer for the staging migration.
 // Firebase Firestore data layer for the Spark-compatible migration staging branch.
 import {
-  collection, doc, getDoc, getDocs, query, where, orderBy, limit, onSnapshot, setDoc, updateDoc, writeBatch, runTransaction
+  collection, doc, getDoc, getDocs, query, where, orderBy, limit, startAfter, onSnapshot, setDoc, updateDoc, writeBatch, runTransaction
 } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 
 function getDb() {
@@ -53,14 +53,34 @@ export async function getBosses() {
 export async function getCuts(serverId, maxRows = 150) {
   if (![1, 2, 3].includes(Number(serverId))) throw new Error("잘못된 서버 번호입니다.");
   const safeLimit = Math.max(1, Math.min(500, Number(maxRows) || 150));
-  const q = query(
-    collection(getDb(), "cut_records"),
-    where("server_id", "==", Number(serverId))
-  );
-  const snap = await getDocs(q);
-  return sortCutsByRegistration(
-    snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(row => !row.pending_delete_at)
-  ).slice(0, safeLimit);
+  const records = collection(getDb(), "cut_records");
+  const pageSize = Math.min(200, safeLimit);
+  const activeRows = [];
+  let cursor = null;
+
+  // Read newest records first and page only when pending-delete rows occupy a page.
+  // The server_id + updated_at DESC composite index already exists in firestore.indexes.json.
+  while (activeRows.length < safeLimit) {
+    const constraints = [
+      where("server_id", "==", Number(serverId)),
+      orderBy("updated_at", "desc"),
+      limit(pageSize)
+    ];
+    if (cursor) constraints.push(startAfter(cursor));
+    const snap = await getDocs(query(records, ...constraints));
+    if (snap.empty) break;
+
+    for (const item of snap.docs) {
+      const row = { id: item.id, ...item.data() };
+      if (!row.pending_delete_at) activeRows.push(row);
+      if (activeRows.length >= safeLimit) break;
+    }
+
+    cursor = snap.docs[snap.docs.length - 1];
+    if (snap.size < pageSize) break;
+  }
+
+  return sortCutsByRegistration(activeRows).slice(0, safeLimit);
 }
 
 function cutTimestamp(value) {
@@ -216,7 +236,9 @@ export function watchCuts(serverId, callback, onError = console.error) {
   if (![1, 2, 3].includes(Number(serverId))) throw new Error("잘못된 서버 번호입니다.");
   const q = query(
     collection(getDb(), "cut_records"),
-    where("server_id", "==", Number(serverId))
+    where("server_id", "==", Number(serverId)),
+    orderBy("updated_at", "desc"),
+    limit(500)
   );
   return onSnapshot(q, snap => {
     const rows = sortCutsByRegistration(
@@ -543,28 +565,9 @@ export async function getMembers() {
   if (ownProfile.account_status !== "active") throw new Error("승인된 혈맹원 계정만 이용할 수 있습니다.");
   const db = getDb();
   if (ownProfile.role === "admin") {
-    const [snap, publicSnap] = await Promise.all([
-      getDocs(collection(db, "profiles")),
-      getDocs(collection(db, "public_members"))
-    ]);
-    // Backfill only missing safe roster rows for existing members. Do not
-    // rewrite every public row during the 30-second roster refresh.
-    const publicIds = new Set(publicSnap.docs.map(d => d.id));
-    const missing = snap.docs.filter(d => !publicIds.has(d.id));
-    if (missing.length) {
-      const batch = writeBatch(db);
-      missing.forEach(d => {
-        const p = d.data();
-        batch.set(doc(db, "public_members", d.id), {
-          nickname: p.nickname || "",
-          character_class: p.character_class || "",
-          role: p.role || "member",
-          account_status: p.account_status || "active",
-          created_at: p.created_at || null
-        });
-      });
-      await batch.commit();
-    }
+    // Admin roster is sourced from profiles. Public roster documents are maintained
+    // by signup, approval and profile-update flows; do not scan that collection here.
+    const snap = await getDocs(collection(db, "profiles"));
     return snap.docs.map(d => {
       const p = d.data();
       return { id: d.id, nickname: p.nickname || "", character_class: p.character_class || "",
@@ -647,20 +650,46 @@ export async function saveMyAlertSettings(uid, settings) {
 }
 export function watchMembers(callback, onError = console.error) {
   let stopped = false;
-  let timer = null;
-  const refresh = async () => {
+  let unsubscribe = null;
+
+  (async () => {
     try {
-      const rows = await getMembers();
-      if (!stopped) callback(rows);
+      const uid = window.botamFirebase?.auth?.currentUser?.uid;
+      if (!uid) throw new Error("로그인이 필요합니다.");
+      const ownProfile = await getProfile(uid);
+      if (ownProfile.account_status !== "active") {
+        throw new Error("승인된 혈맹원 계정만 이용할 수 있습니다.");
+      }
+      if (stopped) return;
+
+      const collectionName = ownProfile.role === "admin" ? "profiles" : "public_members";
+      unsubscribe = onSnapshot(collection(getDb(), collectionName), snap => {
+        if (stopped) return;
+        const rows = snap.docs.map(d => {
+          const p = d.data();
+          return {
+            id: d.id,
+            nickname: p.nickname || "",
+            character_class: p.character_class || "",
+            role: p.role || "member",
+            account_status: p.account_status || "active",
+            created_at: p.created_at || null
+          };
+        }).filter(member => ownProfile.role === "admin"
+          ? member.account_status !== "withdrawn"
+          : member.account_status === "active");
+        callback(rows);
+      }, error => {
+        if (!stopped) onError(error);
+      });
     } catch (error) {
       if (!stopped) onError(error);
     }
-  };
-  refresh();
-  timer = setInterval(refresh, 30000);
+  })();
+
   return () => {
     stopped = true;
-    if (timer) clearInterval(timer);
+    if (unsubscribe) unsubscribe();
   };
 }
 export function watchPresence(callback, onError = console.error) {
