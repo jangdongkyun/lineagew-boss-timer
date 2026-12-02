@@ -4128,6 +4128,7 @@ function renderClanMembers(){
           }
           <span>${escapeHtml(member.nickname || "혈맹원")}</span>
         </div>
+      </div>
     `;
   }).join("");
 }
@@ -4245,7 +4246,7 @@ async function loadAll(initialProfile=null){
   });
 
 
-// 접속자 및 회원 목록은 실시간 구독의 첫 스냅샷으로 채웁니다.
+// 보스 목록과 현재 서버 컷 기록만 최초 조회합니다.
 await Promise.all([
   loadBosses(),
   loadCuts()
