@@ -6681,7 +6681,7 @@ function setupRealtime(){
 
   // 실시간 구독은 컷 기록 하나만 유지합니다.
   // 카운트다운/예정 알림은 이미 내려받은 컷 시각을 기준으로 브라우저에서 계산합니다.
-  // 보스 목록·프로필·주간 시간표·관리자 승인 목록은 각각 필요한 시점에 1회 조회합니다.
+  // 보스 목록·프로필·주간 시간표는 각각 필요한 시점에 1회 조회합니다.
   realtimeChannels.push(api.watchCuts(currentServerId,rows=>{
     cuts=rows||[];
     invalidateLatestCutIndex();
