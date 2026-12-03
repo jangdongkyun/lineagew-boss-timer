@@ -6,15 +6,15 @@ import {
 import {
   getProfile, getMainScreenData, getBosses, getCuts, addCut, updateCutTime, cancelOwnCut, rollbackCut,
   getServerHistory, getCutEntryHistory, getFixedBossSchedule, getWeeklyLootSchedule,
-  getAlertSettings, getMembers, getPresence, getParticipationSummary,
+  getAlertSettings, getMembers, getParticipationSummary,
   getMemberAccessRequests, getAccountRecoveryRequests,
   adminSetBossRespawnMultiplier, adminSetSelectedBossMultipliers,
   adminSaveBossBaseTimes, adminResetAllBossTimes, adminSetMemberStatus, adminSaveBoss, adminSetBossActive,
   adminSaveWeeklyLootSchedule, adminSaveFixedBossSchedule, adminSetMemberAccessStatus,
   saveMyProfile, saveMyAlertSettings, watchCuts, watchProfile, watchMembers,
-  watchPresence, watchBosses, watchFixedBossSchedule, watchWeeklyLootSchedule,
-  watchAlertSettings, watchServerHistory, saveMyPresence,
-  watchParticipationSummary
+  watchBosses, watchFixedBossSchedule, watchWeeklyLootSchedule,
+  watchAlertSettings, watchServerHistory,
+
 } from "./firebase-data.js";
 
 await window.botamFirebaseReady;
@@ -27,16 +27,16 @@ const api = {
   changePassword: firebaseChangePassword,
   getProfile, getMainScreenData, getBosses, getCuts, addCut, updateCutTime, cancelOwnCut, rollbackCut,
   getServerHistory, getCutEntryHistory, getFixedBossSchedule, getWeeklyLootSchedule,
-  getAlertSettings, getMembers, getPresence, getParticipationSummary,
+  getAlertSettings, getMembers, getParticipationSummary,
   getMemberAccessRequests, getAccountRecoveryRequests,
   adminSetBossRespawnMultiplier, adminSetSelectedBossMultipliers,
   adminSaveBossBaseTimes, adminResetAllBossTimes, adminSetMemberStatus,
   adminSaveWeeklyLootSchedule, adminSaveFixedBossSchedule, adminSetMemberAccessStatus,
   adminSaveBoss, adminSetBossActive,
   saveMyProfile, saveMyAlertSettings, watchCuts, watchProfile, watchMembers,
-  watchPresence, watchBosses, watchFixedBossSchedule, watchWeeklyLootSchedule,
-  watchAlertSettings, watchServerHistory, saveMyPresence,
-  watchParticipationSummary
+  watchBosses, watchFixedBossSchedule, watchWeeklyLootSchedule,
+  watchAlertSettings, watchServerHistory,
+
 };
 window.botamFirebaseAPI = api;
 window.dispatchEvent(new CustomEvent("botam-firebase-api-ready", { detail: api }));
