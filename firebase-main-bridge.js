@@ -5,7 +5,7 @@ import {
 } from "./firebase-auth.js";
 import {
   getProfile, getMainScreenData, getBosses, getCuts, addCut, updateCutTime, cancelOwnCut, rollbackCut,
-  getServerHistory, getCutEntryHistory, getFixedBossSchedule, getWeeklyLootSchedule,
+  getServerHistory, getServerHistoryPage, getCutEntryHistory, getFixedBossSchedule, getWeeklyLootSchedule,
   getAlertSettings, getMembers, getParticipationSummary,
   getMemberAccessRequests, getAccountRecoveryRequests,
   adminSetBossRespawnMultiplier, adminSetSelectedBossMultipliers,
@@ -26,7 +26,7 @@ const api = {
   watchAuth: watchFirebaseAuth,
   changePassword: firebaseChangePassword,
   getProfile, getMainScreenData, getBosses, getCuts, addCut, updateCutTime, cancelOwnCut, rollbackCut,
-  getServerHistory, getCutEntryHistory, getFixedBossSchedule, getWeeklyLootSchedule,
+  getServerHistory, getServerHistoryPage, getCutEntryHistory, getFixedBossSchedule, getWeeklyLootSchedule,
   getAlertSettings, getMembers, getParticipationSummary,
   getMemberAccessRequests, getAccountRecoveryRequests,
   adminSetBossRespawnMultiplier, adminSetSelectedBossMultipliers,
