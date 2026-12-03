@@ -254,6 +254,19 @@ export async function getServerHistory(serverId, maxRows = 300) {
   return snap.docs.map(d => ({ id: d.id, ...d.data() }));
 }
 
+// Fetch only the event history for one cut record (used by KOBOT's "who entered it?" query).
+export async function getCutEntryHistory(recordId, maxRows = 50) {
+  const id = String(recordId || "");
+  if (!id) return [];
+  const safeLimit = Math.max(1, Math.min(100, Number(maxRows) || 50));
+  const snap = await getDocs(query(
+    collection(getDb(), "cut_record_history"),
+    where("record_id", "==", id),
+    limit(safeLimit)
+  ));
+  return snap.docs.map(d => ({ id: d.id, ...d.data() }));
+}
+
 export async function getFixedBossSchedule() {
   const snap = await getDocs(collection(getDb(), "fixed_boss_schedule"));
   return snap.docs.map(d => ({ id: d.id, ...d.data() }));
