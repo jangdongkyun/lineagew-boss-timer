@@ -108,12 +108,19 @@ export async function addCut({ bossId, serverId, cutAt }) {
   const record = { boss_id: boss, server_id: sid, cut_at: timestamp, cut_input_at: now, created_by: uid,
     created_by_nickname: profile.nickname || "혈맹원", updated_at: now, updated_by: uid, pending_delete_at: null };
 
-  // 신규 컷 저장은 과거 기록 정리와 분리해 독립적으로 완료합니다.
-  await runTransaction(db, async tx => {
-    tx.set(recordRef, record);
-    writeCutHistory(tx, db, { server_id: sid, action: "INSERT", record_id: recordRef.id,
-      new_data: { id: recordRef.id, ...record }, changed_by: uid });
-  });
+  // 신규 컷 본문을 먼저 저장합니다. 이력 기록의 권한/규칙 오류가
+  // 핵심 컷 등록까지 롤백시키지 않도록 저장 경로를 분리합니다.
+  await setDoc(recordRef, record);
+
+  // 이력은 별도 저장합니다. 이력 저장이 실패해도 이미 저장된 컷은 유지합니다.
+  try {
+    await runTransaction(db, async tx => {
+      writeCutHistory(tx, db, { server_id: sid, action: "INSERT", record_id: recordRef.id,
+        new_data: { id: recordRef.id, ...record }, changed_by: uid });
+    });
+  } catch (historyError) {
+    console.warn("컷은 저장됐지만 컷 이력 기록은 실패했습니다.", historyError);
+  }
 
   // 과거 기록 정리는 별도 작업으로 처리합니다. 실패해도 신규 컷 저장은 유지합니다.
   try {
