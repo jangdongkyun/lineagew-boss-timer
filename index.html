@@ -6443,7 +6443,7 @@ async function setMemberStatus(memberId,status){
   if(!isAdmin()) return alert("관리자만 사용할 수 있습니다.");
   const target = members.find(m=>String(m.id)===String(memberId));
   if(!target) return alert("회원을 찾을 수 없습니다.");
-  const label = status==="banned" ? "영구 추방" : status==="active" ? "추방 해제" : "탈퇴 처리";
+  const label = status==="banned" ? "이용 정지" : status==="active" ? "회원 복구" : "탈퇴 처리";
   if(!confirm(`${target.nickname || "해당 회원"} 회원을 ${label}할까요?`)) return;
   try{
     const api=window.botamFirebaseAPI;
@@ -6464,7 +6464,7 @@ function renderAdminMembers(){
   const list = $("adminMemberList");
   const search = String($("adminMemberSearch")?.value || "").trim().toLocaleLowerCase();
   const filter = $("adminMemberStatusFilter")?.value || "all";
-  const allRows = (members || []).filter(m => m.role !== "admin" || String(m.id) === String(user?.id));
+  const allRows = (members || []);
   const filtered = allRows.filter(m => {
     const status = m.account_status || "active";
     if(filter !== "all" && status !== filter) return false;
