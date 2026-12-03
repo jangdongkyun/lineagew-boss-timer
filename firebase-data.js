@@ -47,11 +47,16 @@ export async function getBosses() {
 
 export async function getCuts(serverId = 1, maxRows = 500) {
   const safeLimit = Math.max(1, Math.min(2000, Number(maxRows) || 500));
-  // Include every legacy partition in the single shared boss list.
-  const snap = await getDocs(collection(getDb(), "cut_records"));
+  // 컷 등록 시각 기준으로 필요한 최신 문서만 읽습니다.
+  // 보스별 원본은 최대 3개 보관하므로 현재 운영 데이터는 충분히 포함됩니다.
+  const snap = await getDocs(query(
+    collection(getDb(), "cut_records"),
+    orderBy("cut_input_at", "desc"),
+    limit(safeLimit)
+  ));
   return sortCutsByRegistration(
     snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(row => !row.pending_delete_at)
-  ).slice(0, safeLimit);
+  );
 }
 
 function cutTimestamp(value) {
