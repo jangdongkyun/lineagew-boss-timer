@@ -1299,7 +1299,6 @@ input,select{border-radius:8px;padding:9px 10px}
 
 /* 보스 일정에 맞춘 기기 알림: 별도 예약/서버 푸시 설정은 사용하지 않습니다. */
 #adminPushSettings,
-#pushMasterBtn,
 #personalAlertModal #personalPushAllOptions,
 #personalAlertModal #personalFixedPushOptions,
 #personalAlertModal #personalWeeklyPushDetails,
@@ -1486,6 +1485,7 @@ input,select{border-radius:8px;padding:9px 10px}
       <button class="ghost" id="nickToggle" type="button">닉네임 설정</button>
       <button class="ghost" id="clanMembersBtn" type="button">혈맹원 조회</button>
       <button class="alert-master-btn is-on" id="voiceMasterBtn" type="button" aria-pressed="true">음성 ON</button>
+      <button class="alert-master-btn is-off" id="pushMasterBtn" type="button" aria-pressed="false">푸시 OFF</button>
       <button class="danger" id="logoutBtn" type="button">로그아웃</button>
     </div>
 
@@ -2121,15 +2121,70 @@ function updatePersonalAlertTestButtons(){
     btn.style.opacity=voiceAllowed?'1':'0.45';
   });
 }
+function applyPushMasterState(){
+  const enabled = myAlertSettings?.push_enabled === true;
+  const btn = $("pushMasterBtn");
+  if(btn){
+    btn.textContent = enabled ? "푸시 ON" : "푸시 OFF";
+    btn.classList.toggle("is-on",enabled);
+    btn.classList.toggle("is-off",!enabled);
+    btn.setAttribute("aria-pressed",String(enabled));
+    btn.title = enabled ? "이 기기 알림 켜짐" : "이 기기 알림 꺼짐";
+  }
+  const setting = $("personalPushEnabled");
+  if(setting) setting.checked = enabled;
+  updatePersonalPushVisibility();
+}
 function applyVoiceMasterState(){
   soundOn = !!(voiceMasterOn && myAlertSettings?.voice_enabled);
   const btn = $("voiceMasterBtn");
-  if(!btn) return;
-  btn.textContent = voiceMasterOn ? "음성 ON" : "음성 OFF";
-  btn.classList.toggle("is-on",voiceMasterOn);
-  btn.classList.toggle("is-off",!voiceMasterOn);
-  btn.setAttribute("aria-pressed",String(voiceMasterOn));
+  if(btn){
+    btn.textContent = voiceMasterOn ? "음성 ON" : "음성 OFF";
+    btn.classList.toggle("is-on",voiceMasterOn);
+    btn.classList.toggle("is-off",!voiceMasterOn);
+    btn.setAttribute("aria-pressed",String(voiceMasterOn));
+  }
   updatePersonalAlertTestButtons();
+  applyPushMasterState();
+}
+async function togglePushMaster(){
+  if(!user || !myAlertSettings) return;
+  const previous = myAlertSettings.push_enabled === true;
+  const next = !previous;
+  const btn = $("pushMasterBtn");
+  if(next){
+    if(!("Notification" in window)){
+      alert("이 브라우저는 기기 알림을 지원하지 않습니다.");
+      return;
+    }
+    try{
+      const permission = Notification.permission === "granted" ? "granted" : await Notification.requestPermission();
+      if(permission !== "granted"){
+        alert("브라우저 알림 권한이 허용되지 않아 푸시를 켤 수 없습니다.");
+        return;
+      }
+    }catch(error){
+      console.warn("기기 알림 권한 요청 실패:",error);
+      alert("알림 권한 요청에 실패했습니다. 브라우저 설정을 확인해 주세요.");
+      return;
+    }
+  }
+  if(btn) btn.disabled = true;
+  const updated = {...myAlertSettings,push_enabled:next,updated_at:new Date().toISOString()};
+  try{
+    const api=window.botamFirebaseAPI;
+    if(!api?.saveMyAlertSettings) throw new Error("Firebase 알림 설정 저장 기능이 아직 준비되지 않았습니다.");
+    await api.saveMyAlertSettings(user.id,updated);
+    myAlertSettings=updated;
+    applyPushMasterState();
+    const status=$("personalPushPermissionMessage");
+    if(status) status.textContent=next ? "이 기기에서 Chrome 알림을 사용할 수 있습니다." : "Chrome 기기 알림이 꺼져 있습니다.";
+  }catch(error){
+    console.error("메인 푸시 설정 저장 실패:",error);
+    alert("푸시 설정 저장 실패: "+error.message);
+  }finally{
+    if(btn) btn.disabled = false;
+  }
 }
 function toggleVoiceMaster(){
   if(!user) return;
@@ -8093,6 +8148,7 @@ $("signupCancelBtn").addEventListener("click",()=>{
 
 
 $("voiceMasterBtn")?.addEventListener("click",toggleVoiceMaster);
+$("pushMasterBtn")?.addEventListener("click",togglePushMaster);
 
 $("personalAlertBtn").addEventListener("click",async()=>{
   // 클릭 이벤트 안에서 모달 생성/표시를 동기적으로 먼저 처리합니다.
