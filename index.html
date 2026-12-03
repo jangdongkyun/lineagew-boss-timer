@@ -4174,7 +4174,7 @@ async function loadBosses(){
 async function loadCuts(){
   const api=window.botamFirebaseAPI;
   if(!api?.getCuts) throw new Error("Firebase 컷 기록 기능이 아직 준비되지 않았습니다.");
-  cuts=(await api.getCuts(1,500))||[];
+  cuts=(await api.getCuts(1,150))||[];
 }
 
 
@@ -6108,20 +6108,31 @@ function ensureCutHistoryUI(){
 
   
   
-async function loadHistoryCuts(){
+let historyPageCursor = null;
+let historyHasMore = false;
+let historyEvents = [];
+
+async function loadHistoryCuts(reset = true){
   const requestToken = ++historyLoadToken;
   const content = $("cutHistoryContent");
-  if(content) content.innerHTML = '<div style="padding:25px;text-align:center;color:#aaa">전체 컷 기록을 불러오는 중입니다.</div>';
+  if(reset){
+    historyPageCursor = null;
+    historyHasMore = false;
+    historyEvents = [];
+    if(content) content.innerHTML = '<div style="padding:25px;text-align:center;color:#aaa">최근 컷 기록을 불러오는 중입니다.</div>';
+  }
 
   const api=window.botamFirebaseAPI;
-  if(!api?.getServerHistory) throw new Error("Firebase 컷 기록 기능이 준비되지 않았습니다.");
-  const data=await api.getServerHistory(1,2000);
+  if(!api?.getServerHistoryPage) throw new Error("Firebase 페이지 단위 컷 이력 기능이 아직 준비되지 않았습니다.");
+  const page=await api.getServerHistoryPage(1,100,historyPageCursor);
   if(requestToken !== historyLoadToken) return;
+  historyEvents.push(...(page.rows||[]));
+  historyPageCursor=page.nextCursor||null;
+  historyHasMore=page.hasMore===true;
 
-  // cut_record_history is an event log. Rebuild the latest state for each
-  // record instead of treating the event itself as a cut record.
+  // 최신순 이벤트를 누적해 각 컷의 최종 상태를 복원합니다.
   const latestByRecord = new Map();
-  for(const event of (data||[])){
+  for(const event of historyEvents){
     const recordId=String(event.record_id || event.new_data?.id || event.old_data?.id || "");
     if(!recordId || latestByRecord.has(recordId)) continue;
     if(event.action === "DELETE"){
@@ -6129,14 +6140,11 @@ async function loadHistoryCuts(){
       continue;
     }
     const snapshot=event.new_data || event.old_data;
-    if(snapshot && snapshot.cut_at){
-      latestByRecord.set(recordId,{...snapshot,id:recordId});
-    }
+    if(snapshot && snapshot.cut_at) latestByRecord.set(recordId,{...snapshot,id:recordId});
   }
 
-  // Retain compatibility with any legacy rows that were stored as direct cuts.
   const rebuilt=[...latestByRecord.values()].filter(Boolean);
-  const directRows=(data||[]).filter(row=>row.cut_at && !row.action);
+  const directRows=historyEvents.filter(row=>row.cut_at && !row.action);
   const combined=[...rebuilt,...directRows];
   const uniqueRows=[...new Map(combined.map(row=>[String(row.id || row.record_id),row])).values()];
   const historySince=Date.now()-30*24*60*60*1000;
@@ -6152,7 +6160,7 @@ async function openCutHistory(){
   $("cutHistoryModal").style.display = "block";
 
   try{
-    await loadHistoryCuts();
+    await loadHistoryCuts(true);
     renderHistory();
   }catch(error){
     console.error("컷 히스토리 조회 실패:",error);
@@ -6416,6 +6424,28 @@ function renderHistory(){
       editCut(cutId);
     });
   });
+
+  if(historyHasMore){
+    content.insertAdjacentHTML("beforeend", `
+      <div style="padding:14px;text-align:center">
+        <button id="loadMoreCutHistoryBtn" class="ghost" style="min-width:160px;padding:10px 18px">
+          이전 기록 더보기 (100개씩)
+        </button>
+      </div>
+    `);
+    $("loadMoreCutHistoryBtn")?.addEventListener("click",async()=>{
+      const button=$("loadMoreCutHistoryBtn");
+      if(button) button.disabled=true;
+      try{
+        await loadHistoryCuts(false);
+        renderHistory();
+      }catch(error){
+        console.error("추가 컷 이력 조회 실패:",error);
+        alert("추가 이력을 불러오지 못했습니다: "+(error.message||String(error)));
+        renderHistory();
+      }
+    });
+  }
 }
 
 
@@ -7496,7 +7526,7 @@ function kobotIsPersonQuery(compact){
 async function kobotRefreshQueryCuts(){
   const api=window.botamFirebaseAPI;
   if(!api?.getCuts) throw new Error("Firebase 컷 기록 기능이 준비되지 않았습니다.");
-  cuts=(await api.getCuts(SINGLE_SERVER_ID,500))||[];
+  cuts=(await api.getCuts(SINGLE_SERVER_ID,150))||[];
 }
 async function kobotAnswerBossQuery(boss,compact){
   if(!boss){
