@@ -2092,7 +2092,7 @@ const firebaseApiReady = import("./firebase-main-bridge.js")
 
 let user = null;
 let profile = null;
-const currentServerId = 1;
+const SINGLE_SERVER_ID = 1;
 let adminToolsExpanded = false;
 let bosses = [];
 let cuts = [];
@@ -3615,7 +3615,7 @@ function showSearchCutConfirmation(boss,recordId){
       // 방금 등록한 본인의 컷 기록을 취소합니다.
       const api=window.botamFirebaseAPI;
       if(!api?.cancelOwnCut) throw new Error("Firebase 컷 취소 기능이 준비되지 않았습니다.");
-      await api.cancelOwnCut({recordId,serverId:currentServerId});
+      await api.cancelOwnCut({recordId,serverId:SINGLE_SERVER_ID});
       await loadCuts();
       await loadMembers();
       renderAll();
@@ -3960,7 +3960,7 @@ button.textContent =
     if(!api?.rollbackCut) throw new Error("Firebase 컷 복구 기능이 아직 준비되지 않았습니다.");
     await api.rollbackCut({
       bossId:boss.id,
-      serverId:currentServerId,
+      serverId:SINGLE_SERVER_ID,
       selectedRecordId:selected.id
     });
 
@@ -4035,7 +4035,7 @@ async function editCut(recordId){
     if(!api?.updateCutTime) throw new Error("Firebase 컷 수정 기능이 아직 준비되지 않았습니다.");
     await api.updateCutTime({
       recordId,
-      serverId:currentServerId,
+      serverId:SINGLE_SERVER_ID,
       cutAt:date.toISOString()
     });
 
@@ -4299,7 +4299,7 @@ async function updatePresence(){
     if(!api?.saveMyPresence) throw new Error("Firebase 접속 상태 저장 기능이 아직 준비되지 않았습니다.");
     await api.saveMyPresence(user.id,{
       nickname:profile?.nickname || "",
-      server_id:currentServerId
+      server_id:SINGLE_SERVER_ID
     });
     lastPresenceUpdate=Date.now();
   }catch(e){
@@ -6938,7 +6938,7 @@ function setupRealtime(){
   if(!api) throw new Error("Firebase 실시간 연결 기능이 아직 준비되지 않았습니다.");
   const onError=(label)=>(error)=>console.error(label+" 실시간 동기화 실패:",error);
 
-  realtimeChannels.push(api.watchCuts(currentServerId,rows=>{
+  realtimeChannels.push(api.watchCuts(SINGLE_SERVER_ID,rows=>{
     cuts=rows||[];
     renderAll();
   },onError("컷 기록")));
@@ -7575,7 +7575,7 @@ async function kobotRollbackLastCut(boss){
     if(!api?.rollbackCut) throw new Error("Firebase 컷 복구 기능이 준비되지 않았습니다.");
     await api.rollbackCut({
       bossId: boss.id,
-      serverId: currentServerId,
+      serverId: SINGLE_SERVER_ID,
       selectedRecordId: latest.id
     });
 
@@ -7638,7 +7638,7 @@ function kobotIsPersonQuery(compact){
 async function kobotRefreshQueryCuts(){
   const api=window.botamFirebaseAPI;
   if(!api?.getCuts) throw new Error("Firebase 컷 기록 기능이 준비되지 않았습니다.");
-  cuts=(await api.getCuts(currentServerId,500))||[];
+  cuts=(await api.getCuts(SINGLE_SERVER_ID,500))||[];
 }
 async function kobotAnswerBossQuery(boss,compact){
   if(!boss){
@@ -7655,7 +7655,7 @@ async function kobotAnswerBossQuery(boss,compact){
     let enteredAt=null;
     try{
       const api=window.botamFirebaseAPI;
-      const data=api?.getServerHistory ? await api.getServerHistory(currentServerId,500) : [];
+      const data=api?.getServerHistory ? await api.getServerHistory(SINGLE_SERVER_ID,500) : [];
       if(Array.isArray(data)){
         const event=data.find(row=>
           String(row.new_data?.id)===String(record.id) &&
