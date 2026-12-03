@@ -115,13 +115,13 @@ export async function addCut({ bossId, serverId, cutAt }) {
       new_data: { id: recordRef.id, ...record }, changed_by: uid });
     for (const row of rows) if (row.data.pending_delete_at) {
       const next = { ...row.data, pending_delete_at: null, updated_at: now, updated_by: uid };
-      tx.update(row.ref, { server_id: 1, pending_delete_at: null, updated_at: now, updated_by: uid });
+      tx.update(row.ref, { pending_delete_at: null, updated_at: now, updated_by: uid });
       writeCutHistory(tx, db, { server_id: sid, action: "UPDATE", record_id: row.id,
         old_data: row.data, new_data: next, changed_by: uid });
     }
     for (const row of active.slice(2)) {
       const next = { ...row.data, pending_delete_at: pendingAt, updated_at: now, updated_by: uid };
-      tx.update(row.ref, { server_id: 1, pending_delete_at: pendingAt, updated_at: now, updated_by: uid });
+      tx.update(row.ref, { pending_delete_at: pendingAt, updated_at: now, updated_by: uid });
       writeCutHistory(tx, db, { server_id: sid, action: "UPDATE", record_id: row.id,
         old_data: row.data, new_data: next, changed_by: uid });
     }
@@ -142,13 +142,13 @@ export async function updateCutTime({ recordId, serverId, cutAt }) {
     const old = snap.data();
     scheduleBossId = String(old.boss_id || "");
     const rows = await readBossCutDocs(tx, db, old.boss_id);
-    const updates = { server_id: 1, cut_at: timestamp, updated_at: now, updated_by: uid, pending_delete_at: null };
+    const updates = { cut_at: timestamp, updated_at: now, updated_by: uid, pending_delete_at: null };
     tx.update(recordRef, updates);
     writeCutHistory(tx, db, { server_id: sid, action: "UPDATE", record_id: id,
       old_data: old, new_data: { ...old, ...updates }, changed_by: uid });
     for (const row of rows) if (row.id !== id && row.data.pending_delete_at) {
       const next = { ...row.data, pending_delete_at: null, updated_at: now, updated_by: uid };
-      tx.update(row.ref, { server_id: 1, pending_delete_at: null, updated_at: now, updated_by: uid });
+      tx.update(row.ref, { pending_delete_at: null, updated_at: now, updated_by: uid });
       writeCutHistory(tx, db, { server_id: sid, action: "UPDATE", record_id: row.id,
         old_data: row.data, new_data: next, changed_by: uid });
     }
