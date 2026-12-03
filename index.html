@@ -5354,6 +5354,7 @@ async function openPersonalAlertSettings(){
   // 설정 조회가 실패해도 개인설정 화면 자체는 열리도록 합니다.
   // 저장된 값이 없거나 일시적으로 조회에 실패한 경우 기본값으로 화면을 구성합니다.
   const s = myAlertSettings || {};
+  const bossSettings = s.boss_settings || {};
   // 조회/초기 생성 실패 안내는 팝업 대신 설정창 안에 표시합니다.
   let loadNotice = $("personalAlertLoadNotice");
   if (window.personalAlertLoadWarning) {
