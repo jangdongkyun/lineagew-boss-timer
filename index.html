@@ -2098,7 +2098,6 @@ let bosses = [];
 let cuts = [];
 let currentRespawnMultiplier = 1;
 let selectedRespawnBossIds = new Set();
-let presenceRows = [];
 let members = [];
 let adminPendingState = {memberRows:[]};
 let soundOn = false;
@@ -4133,13 +4132,6 @@ async function loadCuts(){
 }
 
 
-async function loadPresence(){
-  const api=window.botamFirebaseAPI;
-  if(!api?.getPresence) throw new Error("Firebase 접속 상태 기능이 아직 준비되지 않았습니다.");
-  presenceRows = (await api.getPresence()) || [];
-}
-
-  
 
 async function loadMembers(){
   const api=window.botamFirebaseAPI;
@@ -4166,20 +4158,6 @@ const classMarkPaths = {
   "무희": "assets/classes/무희.png"
 };
 
-// 혈맹원별 최종 접속 시각 표시
-function formatClanLastSeen(userId){
-  const row = presenceRows.find(p=>String(p.user_id)===String(userId));
-  if(!row?.last_seen) return "기록 없음";
-
-  const date = new Date(row.last_seen);
-  if(Number.isNaN(date.getTime())) return "기록 없음";
-
-  return new Intl.DateTimeFormat("ko-KR",{
-    year:"2-digit",month:"2-digit",day:"2-digit",
-    hour:"2-digit",minute:"2-digit",hour12:false
-  }).format(date);
-}
-
 // 혈맹원 전체 목록 표시
 function renderClanMembers(){
   const list = $("clanMembersList");
@@ -4192,7 +4170,6 @@ function renderClanMembers(){
   list.innerHTML = members.map(member=>{
     const characterClass = member.character_class || "";
     const markPath = classMarkPaths[characterClass];
-    const lastSeen = formatClanLastSeen(member.id);
 
     return `
       <div class="row" style="
@@ -4217,18 +4194,6 @@ function renderClanMembers(){
               : ""
           }
           <span>${escapeHtml(member.nickname || "혈맹원")}</span>
-        </div>
-        <div style="
-          flex:0 0 auto;
-          min-width:104px;
-          text-align:right;
-          color:#d8bd83;
-          font-size:11px;
-          line-height:1.4;
-          white-space:nowrap;
-        ">
-          <span style="color:#9f9276">최종접속</span><br>
-          <b>${escapeHtml(lastSeen)}</b>
         </div>
       </div>
     `;
@@ -4293,21 +4258,6 @@ await Promise.all([
   }
 }
   
-async function updatePresence(){
-  if(!user) return;
-  try{
-    const api=window.botamFirebaseAPI;
-    if(!api?.saveMyPresence) throw new Error("Firebase 접속 상태 저장 기능이 아직 준비되지 않았습니다.");
-    await api.saveMyPresence(user.id,{
-      nickname:profile?.nickname || "",
-      server_id:SINGLE_SERVER_ID
-    });
-    lastPresenceUpdate=Date.now();
-  }catch(e){
-    console.warn("접속 상태 갱신:",e.message);
-  }
-}
-
 // 보스카드 더보기 설정: 처음 5마리, 버튼을 누를 때마다 5마리 추가
 const BOSS_CARD_BATCH_SIZE = 5;
 let bossCardVisibleCount = (()=>{
@@ -6594,7 +6544,6 @@ async function renderParticipationHistory(){
 
 
 // 접속 상태 데이터는 내부 관리 기능을 위해 유지하지만 화면에는 표시하지 않습니다.
-function renderOnline(){}
 async function setMemberStatus(memberId,status){
   if(!isAdmin()) return alert("관리자만 사용할 수 있습니다.");
   const target = members.find(m=>String(m.id)===String(memberId));
@@ -6609,7 +6558,6 @@ async function setMemberStatus(memberId,status){
     if(!api?.adminSetMemberStatus) throw new Error("Firebase 관리자 기능이 아직 준비되지 않았습니다.");
     const result = await api.adminSetMemberStatus(memberId,status);
     await loadMembers();
-    renderOnline();
     renderAdminMembers();
     if(status==="withdrawn"){
       alert(`Firestore 회원 기록 삭제 완료: ${Number(result?.deleted_documents || 0)}개 문서. 마지막으로 Firebase Console > Authentication > Users에서 해당 이메일 계정을 삭제해야 동일 이메일 재가입이 가능합니다.`);
@@ -6945,7 +6893,7 @@ $("clanMembersBtn").addEventListener("click",async()=>{
     box.style.display = "flex";
     $("clanMembersList").textContent = "혈맹원 목록을 불러오는 중...";
 
-    await Promise.all([loadMembers(),loadPresence()]);
+    await loadMembers();
     renderClanMembers();
 
   }catch(error){
@@ -7001,11 +6949,6 @@ function setupRealtime(){
     renderAll();
     if(isAdmin()) renderAdminMembers();
   },onError("회원 목록")));
-
-  realtimeChannels.push(api.watchPresence(rows=>{
-    presenceRows=rows||[];
-    renderOnline();
-  },onError("접속 상태")));
 
   realtimeChannels.push(api.watchBosses(rows=>{
     bosses=rows||[];
@@ -8196,7 +8139,6 @@ await loadAll(initialProfile);
     }
     // 알림 설정과 접속 상태 저장은 보스 화면을 띄운 뒤 백그라운드에서 처리합니다.
     loadMyAlertSettings().catch(error=>console.warn("개인 알림 설정 초기 조회 실패:",error));
-    updatePresence().catch(error=>console.warn("접속 상태 초기 저장 실패:",error));
     kobotSetStatus("코봇 시작 버튼을 누르면 사용할 수 있어요.");
     kobotSetMessage("컷 입력을 사용하려면 코봇 시작을 누르고 보스 이름과 컷 시간을 바로 말씀해 주세요.");
   }catch(e){
@@ -8214,7 +8156,6 @@ async function leaveApp(){
   profile = null;
   bosses = [];
   cuts = [];
-  presenceRows = [];
   members = [];
   offlineExpanded = false;
   onlineExpanded = false;
@@ -8435,17 +8376,6 @@ setInterval(()=>{
     updateTimers();
   }
 },1000);
-
-/* 접속 상태는 1분마다 갱신 */
-setInterval(async()=>{
-  if(!user || BOTAM_FIRESTORE_SYNC_PAUSED) return;
-  if(Date.now()-lastPresenceUpdate>=60000){
-    await updatePresence();
-  }
-},60000);
-
-/* 접속자와 회원 목록은 watchPresence/watchMembers의 변경분 구독으로 갱신합니다.
-   전체 컬렉션을 1~5분마다 다시 읽는 중복 안전 조회는 사용하지 않습니다. */
 
 /* Firebase 인증 상태는 아래 watchAuth에서 복구합니다. */
 
