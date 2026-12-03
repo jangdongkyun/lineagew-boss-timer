@@ -5776,6 +5776,60 @@ body {
     grid-template-columns:minmax(0,.9fr) minmax(0,.95fr) minmax(0,.65fr) minmax(0,.65fr) !important;
   }
 }
+
+/* 설치형 앱 창 크기 변경 대응: 보스 이름이 세로로 찌그러지지 않도록 보정 */
+@media (max-width: 900px) {
+  #bossList .boss-card,
+  #bossSearchModalCard .boss-card {
+    grid-template-columns: minmax(105px, 1fr) minmax(82px, .72fr) !important;
+    min-width: 0 !important;
+    column-gap: 7px !important;
+    row-gap: 5px !important;
+  }
+  #bossList .boss-main,
+  #bossSearchModalCard .boss-main,
+  #bossList .boss-name,
+  #bossSearchModalCard .boss-name {
+    min-width: 0 !important;
+    max-width: 100%;
+  }
+  #bossList .boss-name,
+  #bossSearchModalCard .boss-name {
+    display: block;
+    white-space: normal !important;
+    word-break: keep-all !important;
+    overflow-wrap: break-word !important;
+    line-height: 1.2 !important;
+    font-size: clamp(13px, 2.2vw, 17px) !important;
+  }
+  #bossList .boss-actions,
+  #bossSearchModalCard .boss-actions {
+    grid-column: 1 / -1 !important;
+    min-width: 0 !important;
+  }
+}
+/* 검색 확인창 가로 폭을 메인 콘텐츠(.wrap, 최대 1150px)와 동일하게 */
+.boss-search-modal {
+  box-sizing: border-box;
+  padding: 18px;
+}
+.boss-search-modal-box {
+  box-sizing: border-box;
+  width: min(1150px, 100%) !important;
+  max-width: 100% !important;
+  min-width: 0;
+}
+@media (max-width: 900px) {
+  .boss-search-modal {
+    padding: 5px !important;
+  }
+  .boss-search-modal-box {
+    width: 100% !important;
+    max-width: 100% !important;
+    padding: 11px !important;
+  }
+}
+
 </style>
   ${bosses.length ? "" : '<p class="muted">등록된 필드보스가 없거나 목록을 불러오지 못했습니다.</p>'}
   <div class="personal-boss-grid">
