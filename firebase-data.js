@@ -457,7 +457,7 @@ export async function getMembers() {
   }
   if (pendingWrites) await batch.commit();
   return rows.map(row => ({
-    id: row.id, nickname: row.nickname || "", character_class: row.character_class || "",
+    id: row.id, email: row.email || "", nickname: row.nickname || "", character_class: row.character_class || "",
     role: row.role || "member", account_status: row.account_status || "active",
     created_at: row.created_at || null
   }));
