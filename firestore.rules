@@ -184,13 +184,14 @@ service cloud.firestore {
       allow create, update: if activeMember() && userId == request.auth.uid
         && request.resource.data.user_id == request.auth.uid
         && request.resource.data.keys().hasOnly([
-          'user_id', 'voice_enabled', 'voice_alert_5m', 'voice_alert_3m',
+          'user_id', 'voice_enabled', 'push_enabled', 'voice_alert_5m', 'voice_alert_3m',
           'voice_alert_1m', 'voice_alert_30s', 'voice_alert_10s', 'voice_alert_spawn',
           'boss_settings',
           'voice_quiet_hours_enabled', 'voice_quiet_hours_start', 'voice_quiet_hours_end',
           'timezone', 'voice_name', 'updated_at'
         ])
         && (!('voice_enabled' in request.resource.data) || request.resource.data.voice_enabled is bool)
+        && (!('push_enabled' in request.resource.data) || request.resource.data.push_enabled is bool)
         && (!('voice_quiet_hours_enabled' in request.resource.data) || request.resource.data.voice_quiet_hours_enabled is bool)
         && (!('boss_settings' in request.resource.data) || request.resource.data.boss_settings is map)
         && (!('timezone' in request.resource.data) || request.resource.data.timezone == 'Asia/Seoul')
