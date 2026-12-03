@@ -3604,7 +3604,6 @@ function showSearchCutConfirmation(boss,recordId){
       if(!api?.cancelOwnCut) throw new Error("Firebase 컷 취소 기능이 준비되지 않았습니다.");
       await api.cancelOwnCut({recordId,serverId:SINGLE_SERVER_ID});
       await loadCuts();
-      await loadMembers();
       renderAll();
       overlay.remove();
       closeBossSearchModal();
@@ -3676,7 +3675,7 @@ $("bossSearchModal")?.addEventListener("click",event=>{
 
 async function finalizeCutRegistration(boss){
   // Firebase registerCut 함수가 공통 보스 기록 정리와 삭제 대기 처리를 원자적으로 수행합니다.
-  await Promise.all([loadCuts(),loadMembers()]);
+  await loadCuts();
   renderAll();
 }
 
@@ -3688,7 +3687,7 @@ async function registerCut(boss,cutAt,options={}){
   if(!api?.addCut) throw new Error("Firebase 컷 등록 기능이 아직 준비되지 않았습니다.");
   const inserted=await api.addCut({bossId:boss.id,serverId:1,cutAt});
   if(!inserted?.id) throw new Error("Firebase에서 저장된 컷 기록 번호를 확인하지 못했습니다.");
-  await Promise.all([loadCuts(),loadMembers()]);
+  await loadCuts();
   renderAll();
   return inserted.id;
 }
