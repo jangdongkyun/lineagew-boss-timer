@@ -114,12 +114,6 @@ export async function addCut({ bossId, serverId, cutAt }) {
     tx.set(recordRef, record);
     writeCutHistory(tx, db, { server_id: sid, action: "INSERT", record_id: recordRef.id,
       new_data: { id: recordRef.id, ...record }, changed_by: uid });
-    for (const row of rows) if (row.data.pending_delete_at) {
-      const next = { ...row.data, pending_delete_at: null, updated_at: now, updated_by: uid };
-      tx.update(row.ref, { pending_delete_at: null, updated_at: now, updated_by: uid });
-      writeCutHistory(tx, db, { server_id: sid, action: "UPDATE", record_id: row.id,
-        old_data: row.data, new_data: next, changed_by: uid });
-    }
     for (const row of active.slice(2)) {
       const next = { ...row.data, pending_delete_at: pendingAt, updated_at: now, updated_by: uid };
       tx.update(row.ref, { pending_delete_at: pendingAt, updated_at: now, updated_by: uid });
