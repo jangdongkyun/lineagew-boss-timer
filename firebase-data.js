@@ -635,7 +635,8 @@ export async function saveMyProfile(uid, changes) {
 export async function saveMyAlertSettings(uid, settings) {
   if (!uid || uid !== window.botamFirebase?.auth?.currentUser?.uid) throw new Error("본인 알림 설정만 수정할 수 있습니다.");
   const allowedKeys = [
-    "voice_enabled", "voice_alert_5m", "voice_alert_3m", "voice_alert_1m",
+    "voice_enabled", "push_enabled",
+    "voice_alert_5m", "voice_alert_3m", "voice_alert_1m",
     "voice_alert_30s", "voice_alert_10s", "voice_alert_spawn",
     "boss_settings",
     "voice_quiet_hours_enabled", "voice_quiet_hours_start", "voice_quiet_hours_end",
