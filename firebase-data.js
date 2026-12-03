@@ -590,11 +590,7 @@ export async function saveMyProfile(uid, changes) {
   const allowed = {};
   if (Object.hasOwn(changes, "nickname")) allowed.nickname = String(changes.nickname).trim();
   if (Object.hasOwn(changes, "character_class")) allowed.character_class = changes.character_class || null;
-  if (Object.hasOwn(changes, "last_server_id")) {
-    const serverId=Number(changes.last_server_id);
-    if (![1,2,3].includes(serverId)) throw new Error("잘못된 서버 번호입니다.");
-    allowed.last_server_id=serverId;
-  }
+  // 서버 선택 기능은 제거되었습니다. 기존 프로필의 서버 번호는 변경하지 않습니다.
   if (Object.hasOwn(changes, "updated_at")) allowed.updated_at = changes.updated_at;
   const db = getDb();
   const current = await getProfile(uid);
