@@ -1297,17 +1297,21 @@ input,select{border-radius:8px;padding:9px 10px}
 }
 
 
-/* 푸시 기능 영구 비활성화: 화면·테스트·등록 UI를 앱에서 제거합니다. */
+/* 보스 일정에 맞춘 기기 알림: 별도 예약/서버 푸시 설정은 사용하지 않습니다. */
 #adminPushSettings,
 #pushMasterBtn,
-#personalAlertModal .muted:has(+ label #personalPushEnabled),
-#personalAlertModal label:has(#personalPushEnabled),
 #personalAlertModal #personalPushAllOptions,
-#personalAlertModal [id^="personalPush"],
+#personalAlertModal #personalFixedPushOptions,
+#personalAlertModal #personalWeeklyPushDetails,
+#personalAlertModal [id^="personalPushDay"],
+#personalAlertModal [id^="personalPushWeekly"],
 #personalAlertModal [id^="personalFixedPush"],
 #personalAlertModal [id^="personalWeeklyPush"],
 #personalAlertModal [data-personal-push-test],
-#personalAlertTestBar [data-personal-push-test] { display:none !important; }
+#personalAlertTestBar [data-personal-push-test],
+#personalAlertModal #personalVoiceTimingCard { display:none !important; }
+#personalAlertModal label:has(#personalPushEnabled) { display:flex !important; }
+#personalAlertModal .muted:has(+ label #personalPushEnabled) { display:block !important; }
 
 
 
@@ -2307,9 +2311,10 @@ async function loadMyAlertSettings() {
     myAlertSettings = {
       user_id: user.id,
       voice_enabled: true,
-      voice_alert_5m: true, voice_alert_3m: false,
-      voice_alert_1m: true, voice_alert_30s: false,
-      voice_alert_10s: true, voice_alert_spawn: true,
+      push_enabled: false,
+      voice_alert_5m: false, voice_alert_3m: true,
+      voice_alert_1m: false, voice_alert_30s: false,
+      voice_alert_10s: false, voice_alert_spawn: true,
       boss_settings: {},
       voice_quiet_hours_enabled: false,
       voice_quiet_hours_start: "22:00:00",
@@ -2326,11 +2331,12 @@ async function loadMyAlertSettings() {
       user_id: user.id,
 
       voice_enabled: true,
-      voice_alert_5m: true,
-      voice_alert_3m: false,
-      voice_alert_1m: true,
+      push_enabled: false,
+      voice_alert_5m: false,
+      voice_alert_3m: true,
+      voice_alert_1m: false,
       voice_alert_30s: false,
-      voice_alert_10s: true,
+      voice_alert_10s: false,
       voice_alert_spawn: true,
       boss_settings: {},
 
@@ -2369,7 +2375,7 @@ async function loadMyAlertSettings() {
   }
 
   // 기존 설정이 있으면 그대로 사용
-  myAlertSettings = data;
+  myAlertSettings = { ...data, push_enabled: data.push_enabled === true };
   applyVoiceMasterState();
 
 }
@@ -4550,111 +4556,106 @@ function isVoiceQuietHours(settings) {
   return current >= startMinutes || current < endMinutes;
 }
 
+function shouldPlayScheduledVoice(settings){
+  return !!(user && voiceMasterOn && soundOn && settings?.voice_enabled &&
+    !isVoiceQuietHours(settings) && ("speechSynthesis" in window));
+}
+function shouldShowScheduledDeviceAlert(settings){
+  return !!(user && settings?.push_enabled === true &&
+    ("Notification" in window) && Notification.permission === "granted" &&
+    ("serviceWorker" in navigator));
+}
+async function showScheduledDeviceAlert(title, body, key){
+  try{
+    const registration = await navigator.serviceWorker.ready;
+    await registration.showNotification(title, {
+      body,
+      tag: "botam-alert-" + key,
+      renotify: false,
+      requireInteraction: false,
+      data: { url: "./" }
+    });
+  }catch(error){
+    console.warn("Chrome 기기 알림 표시 실패:", error);
+  }
+}
+function dispatchScheduledBossAlert(key, voiceText, priority, notificationBody, settings){
+  if(hasVoiceAlerted(key)) return;
+  const playVoice = shouldPlayScheduledVoice(settings);
+  const showDeviceAlert = shouldShowScheduledDeviceAlert(settings);
+  if(!playVoice && !showDeviceAlert) return;
+  markVoiceAlerted(key);
+  if(playVoice) speak(voiceText, priority);
+  if(showDeviceAlert) showScheduledDeviceAlert("보탐봇 보스 알림", notificationBody, key);
+}
+
 function checkVoice(boss, at, ms) {
-  if (!user || !voiceMasterOn || !soundOn || !("speechSynthesis" in window)) return;
-
+  if (!user) return;
   const settings = myAlertSettings;
-  if (!settings || !settings.voice_enabled) return;
-
-  // 선택한 보스만 알림
+  if (!settings) return;
   const bossSettings = settings.boss_settings || {};
   if (bossSettings.__field_voice_enabled === false) return;
   if (isAdmin() && bossSettings.__admin_field_voice_enabled === false) return;
   if (bossSettings[boss.id] === false) return;
 
-  // 음성 방해금지 시간 확인
-  if (isVoiceQuietHours(settings)) return;
-
-  const thresholds = [
-    { ms: 300000, text: "5분 전", enabled: settings.voice_alert_5m !== false },
-    { ms: 180000, text: "3분 전", enabled: settings.voice_alert_3m === true },
-    { ms: 60000, text: "1분 전", enabled: settings.voice_alert_1m },
-  ];
-
-  thresholds.forEach(t => {
-    if (!t.enabled) return;
-
-    const key = `${user.id}-${boss.id}-${at}-${t.ms}`;
-
-    if (ms > 0 && ms <= t.ms && ms > t.ms - 10000 && !hasVoiceAlerted(key)) {
-      markVoiceAlerted(key);
-      speak(`${boss.name}, ${t.text}입니다.`,2);
-    }
-  });
-
+  // 모든 보스 종류의 알림 시각은 3분 전과 출현 시각으로 고정합니다.
+  const threeMinuteKey = `${user.id}-${boss.id}-${at}-180000`;
+  if (ms > 0 && ms <= 180000 && ms > 170000) {
+    dispatchScheduledBossAlert(threeMinuteKey,
+      `${boss.name}, 3분 전입니다.`, 2,
+      `필드 보스 ${boss.name}, 3분 전입니다.`, settings);
+  }
   const spawnKey = `${user.id}-${boss.id}-${at}-spawn`;
-
-  if (
-    settings.voice_alert_spawn &&
-    ms <= 0 &&
-    ms >= -5000 &&
-    !hasVoiceAlerted(spawnKey)
-  ) {
-    markVoiceAlerted(spawnKey);
-    speak(`${boss.name}, 출현 시간입니다.`,2);
+  if (ms <= 0 && ms >= -5000) {
+    dispatchScheduledBossAlert(spawnKey,
+      `${boss.name}, 출현 시간입니다.`, 2,
+      `필드 보스 ${boss.name}, 출현 시간입니다.`, settings);
   }
 }
 
-
-
-
-
-
 function checkWeeklyLootVoice(nowMs=Date.now()){
-  if(!user||!voiceMasterOn||!soundOn||!("speechSynthesis" in window)) return;
+  if(!user) return;
   const settings=myAlertSettings;
-  if(!settings||!settings.voice_enabled) return;
+  if(!settings) return;
   const bs=settings.boss_settings||{};
   if(bs.__weekly_voice_enabled===false) return;
   if(isAdmin()&&bs.__admin_weekly_voice_enabled===false) return;
-  if(isVoiceQuietHours(settings)) return;
-  const now=new Date(nowMs);
-  const today=now.getDay();
-  const yesterday=(today+6)%7;
+  const now=new Date(nowMs),today=now.getDay(),yesterday=(today+6)%7;
   weeklyLootRows.filter(r=>{
     const day=Number(r.day_of_week);
-    const isToday=day===today;
-    const isYesterdayMidnight=day===yesterday&&String(r.spawn_time||"").slice(0,5)==="24:00";
-    return isToday||isYesterdayMidnight;
+    return day===today || (day===yesterday&&String(r.spawn_time||"").slice(0,5)==="24:00");
   }).forEach(r=>{
     if(bs["weekly:"+r.id]===false) return;
     const p=String(r.spawn_time||"").slice(0,5).split(":").map(Number);
     if(p.length!==2||!Number.isInteger(p[0])||!Number.isInteger(p[1])||p[0]<0||p[0]>24||p[1]<0||p[1]>59||(p[0]===24&&p[1]!==0)) return;
     const previousDay=Number(r.day_of_week)===yesterday;
     const baseDate=new Date(now.getFullYear(),now.getMonth(),now.getDate()+(previousDay?-1:0));
-    // 00:00은 해당 요일의 마지막 초(23:59:59), 24:00은 다음 날 00:00입니다.
     const isEndOfDay=p[0]===0&&p[1]===0;
     const at=new Date(baseDate.getFullYear(),baseDate.getMonth(),baseDate.getDate(),isEndOfDay?23:p[0],isEndOfDay?59:p[1],isEndOfDay?59:0,0).getTime();
     const ms=at-nowMs;
-    const points=[
-      {ms:300000,text:"5분 전",enabled:bs.__weekly_voice_5m!==undefined?bs.__weekly_voice_5m!==false:settings.voice_alert_5m!==false},
-      {ms:180000,text:"3분 전",enabled:bs.__weekly_voice_3m!==undefined?bs.__weekly_voice_3m===true:settings.voice_alert_3m===true},
-      {ms:60000,text:"1분 전",enabled:bs.__weekly_voice_1m!==undefined?bs.__weekly_voice_1m!==false:settings.voice_alert_1m},
-    ];
-    points.forEach(t=>{
-      if(!t.enabled||ms<=0||ms>t.ms||ms<=t.ms-10000) return;
-      const key=user.id+"-weekly-"+r.id+"-"+at+"-"+t.ms;
-      if(hasVoiceAlerted(key)) return;
-      markVoiceAlerted(key); speak("주간 룻권 보스 "+r.boss_name+", "+t.text+"입니다.",3);
-    });
-    const weeklySpawnEnabled=bs.__weekly_voice_spawn!==undefined?bs.__weekly_voice_spawn!==false:settings.voice_alert_spawn;
-    if(weeklySpawnEnabled&&ms<=0&&ms>=-5000){
+    if(ms>0&&ms<=180000&&ms>170000){
+      const key=user.id+"-weekly-"+r.id+"-"+at+"-180000";
+      dispatchScheduledBossAlert(key,"주간 룻권 보스 "+r.boss_name+", 3분 전입니다.",3,
+        "주간 룻권 보스 "+r.boss_name+", 3분 전입니다.",settings);
+    }
+    if(ms<=0&&ms>=-5000){
       const key=user.id+"-weekly-"+r.id+"-"+at+"-spawn";
-      if(!hasVoiceAlerted(key)){markVoiceAlerted(key);speak("주간 룻권 보스 "+r.boss_name+", 출현 시간입니다.",3);}
+      dispatchScheduledBossAlert(key,"주간 룻권 보스 "+r.boss_name+", 출현 시간입니다.",3,
+        "주간 룻권 보스 "+r.boss_name+", 출현 시간입니다.",settings);
     }
   });
 }
 
 function checkFixedBossVoice(nowMs=Date.now()){
-  if(!user||!voiceMasterOn||!soundOn||!("speechSynthesis" in window)) return;
+  if(!user) return;
   const settings=myAlertSettings,bs=settings?.boss_settings||{};
-  if(!settings?.voice_enabled||bs.__fixed_voice_enabled===false||isVoiceQuietHours(settings)) return;
+  if(!settings) return;
+  if(bs.__fixed_voice_enabled===false) return;
   const now=new Date(nowMs),todayIndex=(now.getDay()+6)%7;
   (fixedBossRows||[]).forEach((row,rowIndex)=>{
     const time=String(row.time||"").trim();
     const m=time.match(/^(\d{1,2}):(\d{2})$/);if(!m)return;
     const h=Number(m[1]),min=Number(m[2]);if(h>24||min>59||(h===24&&min!==0))return;
-    // 24:00은 입력된 요일의 다음 날 00:00으로 처리
     const scheduleDayIndex=h===24?(todayIndex+6)%7:todayIndex;
     const names=String(row.days?.[scheduleDayIndex]||"").split(/\r?\n/).map(v=>v.trim()).filter(Boolean);
     const legacyFixedKey="fixed:"+rowIndex+":"+scheduleDayIndex;
@@ -4664,27 +4665,22 @@ function checkFixedBossVoice(nowMs=Date.now()){
       return bs[key]!==false && (bs[key]!==undefined || bs[legacyFixedKey]!==false);
     });
     if(!selectedNames.length) return;
-    // 시간표 표시 규칙과 동일하게 00:00은 해당 요일의 23:59:59로 처리합니다.
-    // 24:00은 이전 요일에 등록된 일정의 다음 날 00:00입니다.
     const isEndOfDay=h===0&&min===0;
     const atDate=new Date(now.getFullYear(),now.getMonth(),now.getDate(),h===24?0:(isEndOfDay?23:h),isEndOfDay?59:min,isEndOfDay?59:0,0);
-    const at=atDate.getTime(),ms=at-nowMs;
-    [
-      {key:"5m",ms:300000,text:"5분 전",fallback:bs.__fixed_voice_5m!==undefined?bs.__fixed_voice_5m!==false:settings.voice_alert_5m!==false},
-      {key:"3m",ms:180000,text:"3분 전",fallback:bs.__fixed_voice_3m!==undefined?bs.__fixed_voice_3m===true:settings.voice_alert_3m===true},
-      {key:"1m",ms:60000,text:"1분 전",fallback:bs.__fixed_voice_1m!==undefined?bs.__fixed_voice_1m!==false:settings.voice_alert_1m!==false},
-    ].forEach(t=>{
-      if(!t.fallback||ms<=0||ms>t.ms||ms<=t.ms-10000)return;
-      const alertKey=user.id+"-"+rowIndex+"-"+scheduleDayIndex+"-"+at+"-"+t.key;
-      if(!hasVoiceAlerted(alertKey)){markVoiceAlerted(alertKey);speak("고정보스 "+selectedNames.join(", ")+", "+t.text+"입니다.",1);}
-    });
-    const spawnEnabled=bs.__fixed_voice_spawn!==undefined?bs.__fixed_voice_spawn!==false:settings.voice_alert_spawn!==false;
-    if(spawnEnabled&&ms<=0&&ms>=-5000){
-      const alertKey=user.id+"-"+rowIndex+"-"+scheduleDayIndex+"-"+at+"-spawn";
-      if(!hasVoiceAlerted(alertKey)){markVoiceAlerted(alertKey);speak("고정보스 "+selectedNames.join(", ")+", 출현 시간입니다.",1);}
+    const at=atDate.getTime(),ms=at-nowMs,alertName="고정보스 "+selectedNames.join(", ");
+    if(ms>0&&ms<=180000&&ms>170000){
+      const key=user.id+"-"+rowIndex+"-"+scheduleDayIndex+"-"+at+"-3m";
+      dispatchScheduledBossAlert(key,alertName+", 3분 전입니다.",1,
+        alertName+", 3분 전입니다.",settings);
+    }
+    if(ms<=0&&ms>=-5000){
+      const key=user.id+"-"+rowIndex+"-"+scheduleDayIndex+"-"+at+"-spawn";
+      dispatchScheduledBossAlert(key,alertName+", 출현 시간입니다.",1,
+        alertName+", 출현 시간입니다.",settings);
     }
   });
 }
+
 // Chrome의 자동 재생 정책에 대비해 첫 사용자 동작에서 음성 엔진을 무음으로 활성화합니다.
 let bossSpeechUnlocked = false;
 let bossSpeechUnlocking = false;
@@ -5062,7 +5058,8 @@ function ensurePersonalAlertUI(){
 
       <hr>
       <div class="muted" style="margin:12px 0">앱 푸시는 기기별로 등록됩니다. 푸시 ON을 누르면 이 기기의 알림 권한을 요청합니다.</div>
-      <label><input type="checkbox" id="personalPushEnabled"> 휴대폰 앱 푸시 알림 사용</label>
+      <label><input type="checkbox" id="personalPushEnabled"> Chrome 기기 알림 사용</label>
+      <div id="personalPushPermissionMessage" class="muted" style="font-size:12px;margin:7px 0 12px">보탐봇이 실행 중일 때 음성 알림 시각에 함께 표시됩니다.</div>
       <div id="personalPushAllOptions" style="display:none">
       <div id="personalPushOptions" style="margin-top:10px">
         <p>필드보스 알림 시점</p>
@@ -5179,8 +5176,7 @@ function ensurePersonalAlertUI(){
       });
       container.appendChild(card);
     };
-    addCategoryTimingCard(vx,"voice","fixed","고정보스 음성 알림 시점");
-    addCategoryTimingCard(vw,"voice","weekly","주간 룻권 음성 알림 시점");
+    // 알림 시점은 모든 보스 종류에서 3분 전과 출현 시각으로 통일합니다.
     vf.appendChild($("personalVoiceOptions"));
     vf.appendChild(voiceTimingCard);
     const voiceCards=Array.from($("personalVoiceCategoryOptions").children).filter(n=>n.tagName==="DIV");
@@ -5363,10 +5359,15 @@ async function openPersonalAlertSettings(){
     loadNotice.remove();
   }
   $("personalVoiceEnabled").checked = !!s.voice_enabled;
-  $("myVoice5m").checked = s.voice_alert_5m !== false;
-  $("myVoice3m").checked = !!s.voice_alert_3m;
-  $("myVoice1m").checked = !!s.voice_alert_1m;
-  $("myVoiceSpawn").checked = !!s.voice_alert_spawn;
+  $("personalPushEnabled").checked = s.push_enabled === true;
+  $("personalPushPermissionMessage").textContent =
+    !("Notification" in window) ? "이 브라우저는 기기 알림을 지원하지 않습니다." :
+    Notification.permission === "granted" ? "이 기기에서 Chrome 알림을 사용할 수 있습니다." :
+    "푸시 ON을 선택하면 이 기기의 알림 권한을 요청합니다.";
+  $("myVoice5m").checked = false;
+  $("myVoice3m").checked = true;
+  $("myVoice1m").checked = false;
+  $("myVoiceSpawn").checked = true;
 
   $("personalVoiceQuiet").checked =
     !!s.voice_quiet_hours_enabled;
@@ -5798,9 +5799,34 @@ function updatePersonalPushVisibility(){
   if(buttons) buttons.style.display=enabled?"grid":"none";
 }
 // 설정 팝업은 나중에 동적으로 생성되므로 document 위임 이벤트로 즉시 반응시킵니다.
-document.addEventListener("change",event=>{
-  if(event.target?.id === "personalPushEnabled") updatePersonalPushVisibility();
-  if(event.target?.id === "personalFixedPushEnabled") $("personalFixedPushOptions").style.display="block";
+document.addEventListener("change",async event=>{
+  const target=event.target;
+  if(target?.id!=="personalPushEnabled") return;
+  const status=$("personalPushPermissionMessage");
+  if(target.checked){
+    if(!("Notification" in window)){
+      target.checked=false;
+      if(status) status.textContent="이 브라우저는 기기 알림을 지원하지 않습니다.";
+      return;
+    }
+    try{
+      const permission=Notification.permission==="granted" ? "granted" : await Notification.requestPermission();
+      if(permission!=="granted"){
+        target.checked=false;
+        if(status) status.textContent="브라우저 알림 권한이 허용되지 않아 알림을 켤 수 없습니다.";
+        return;
+      }
+      if(status) status.textContent="이 기기에서 Chrome 알림을 사용할 수 있습니다.";
+    }catch(error){
+      target.checked=false;
+      if(status) status.textContent="알림 권한 요청에 실패했습니다. 브라우저 설정을 확인해 주세요.";
+      console.warn("Chrome 알림 권한 요청 실패:",error);
+      return;
+    }
+  }else if(status){
+    status.textContent="Chrome 기기 알림이 꺼져 있습니다.";
+  }
+  updatePersonalPushVisibility();
 });
 document.addEventListener("change",event=>{
   if(event.target?.id==="personalWeeklyPushEnabled"){
@@ -5945,12 +5971,13 @@ async function savePersonalAlertSettings(){
     ...myAlertSettings,
 
     voice_enabled: $("personalVoiceEnabled").checked,
-    voice_alert_5m: $("myVoice5m").checked,
-    voice_alert_3m: $("myVoice3m").checked,
-    voice_alert_1m: $("myVoice1m").checked,
+    push_enabled: $("personalPushEnabled").checked,
+    voice_alert_5m: false,
+    voice_alert_3m: true,
+    voice_alert_1m: false,
     voice_alert_30s: false,
     voice_alert_10s: false,
-    voice_alert_spawn: $("myVoiceSpawn").checked,
+    voice_alert_spawn: true,
 
     voice_name: $("personalVoiceSelect")?.value || myAlertSettings?.voice_name || "",
     boss_settings: bossSettings,
