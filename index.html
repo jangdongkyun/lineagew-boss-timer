@@ -6480,8 +6480,8 @@ function renderAdminMembers(){
     const created = m.created_at ? new Date(m.created_at).toLocaleDateString("ko-KR") : "정보 없음";
     const email = m.email ? escapeHtml(m.email) : "이메일 정보 없음";
     let actions = "";
-    if(String(m.id) === String(user?.id)){
-      actions = '<span class="muted">현재 관리자 계정</span>';
+    if(m.role === "admin"){
+      actions = '<span class="muted">관리자 계정 보호</span>';
     }else if(status==="active"){
       actions = `<button class="danger" data-member-status="banned" data-member-id="${escapeHtml(m.id)}">이용 정지</button><button class="ghost" data-member-status="withdrawn" data-member-id="${escapeHtml(m.id)}">탈퇴 처리</button>`;
     }else if(status==="banned"){
