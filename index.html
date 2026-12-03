@@ -6821,9 +6821,8 @@ function setupRealtime(){
   if(isAdmin() && api.watchMemberAccessRequests){
     realtimeChannels.push(api.watchMemberAccessRequests(async()=>{
       try{
+        // The profiles listener refreshes the roster and admin member UI after approval changes.
         await loadAdminPendingTasks();
-        await loadMembers();
-        renderAdminMembers();
       }catch(error){console.error("신규 회원 승인 실시간 갱신 실패:",error);}
     },onError("회원 승인 요청")));
   }
