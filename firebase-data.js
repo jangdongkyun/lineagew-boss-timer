@@ -105,22 +105,32 @@ export async function addCut({ bossId, serverId, cutAt }) {
   const bossSnap = await getDoc(bossRef);
   if (!bossSnap.exists() || bossSnap.data().is_active === false) throw new Error("활성 보스를 찾을 수 없습니다.");
   const now = new Date().toISOString(), pendingAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
+  const record = { boss_id: boss, server_id: sid, cut_at: timestamp, cut_input_at: now, created_by: uid,
+    created_by_nickname: profile.nickname || "혈맹원", updated_at: now, updated_by: uid, pending_delete_at: null };
+
+  // 신규 컷 저장은 과거 기록 정리와 분리해 독립적으로 완료합니다.
   await runTransaction(db, async tx => {
-    const rows = await readBossCutDocs(tx, db, boss);
-    const active = rows.filter(row => !row.data.pending_delete_at)
-      .sort((a,b) => new Date(b.data.cut_input_at || b.data.updated_at || b.data.cut_at || 0) - new Date(a.data.cut_input_at || a.data.updated_at || a.data.cut_at || 0));
-    const record = { boss_id: boss, server_id: sid, cut_at: timestamp, cut_input_at: now, created_by: uid,
-      created_by_nickname: profile.nickname || "혈맹원", updated_at: now, updated_by: uid, pending_delete_at: null };
     tx.set(recordRef, record);
     writeCutHistory(tx, db, { server_id: sid, action: "INSERT", record_id: recordRef.id,
       new_data: { id: recordRef.id, ...record }, changed_by: uid });
-    for (const row of active.slice(2)) {
-      const next = { ...row.data, pending_delete_at: pendingAt, updated_at: now, updated_by: uid };
-      tx.update(row.ref, { pending_delete_at: pendingAt, updated_at: now, updated_by: uid });
-      writeCutHistory(tx, db, { server_id: sid, action: "UPDATE", record_id: row.id,
-        old_data: row.data, new_data: next, changed_by: uid });
-    }
   });
+
+  // 과거 기록 정리는 별도 작업으로 처리합니다. 실패해도 신규 컷 저장은 유지합니다.
+  try {
+    await runTransaction(db, async tx => {
+      const rows = await readBossCutDocs(tx, db, boss);
+      const active = rows.filter(row => !row.data.pending_delete_at)
+        .sort((a,b) => new Date(b.data.cut_input_at || b.data.updated_at || b.data.cut_at || 0) - new Date(a.data.cut_input_at || a.data.updated_at || a.data.cut_at || 0));
+      for (const row of active.slice(2)) {
+        const next = { ...row.data, pending_delete_at: pendingAt, updated_at: now, updated_by: uid };
+        tx.update(row.ref, { pending_delete_at: pendingAt, updated_at: now, updated_by: uid });
+        writeCutHistory(tx, db, { server_id: sid, action: "UPDATE", record_id: row.id,
+          old_data: row.data, new_data: next, changed_by: uid });
+      }
+    });
+  } catch (cleanupError) {
+    console.warn("과거 컷 기록 정리는 보류했지만 신규 컷 저장은 완료되었습니다.", cleanupError);
+  }
   return { ok: true, id: recordRef.id };
 }
 
