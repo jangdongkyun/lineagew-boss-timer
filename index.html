@@ -1457,14 +1457,7 @@ input,select{border-radius:8px;padding:9px 10px}
     <div class="sub">해적 렌팀 스케쥴러</div>
   </div>
 
-  <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;justify-content:flex-end">
-    <div id="serverSelector" style="display:none;gap:6px;align-items:center;flex-wrap:wrap">
-      <span class="muted">서버</span>
-      <button type="button" class="server-btn active" data-server="1">1번</button>
-      <button type="button" class="server-btn" data-server="2">2번</button>
-      <button type="button" class="server-btn" data-server="3">3번</button>
-    </div>
-  </div>
+
 </header>
 
 <div id="auth" class="panel authbox">
@@ -2122,7 +2115,7 @@ const firebaseApiReady = import("./firebase-main-bridge.js")
 
 let user = null;
 let profile = null;
-let currentServerId = 1;
+const currentServerId = 1;
 let adminToolsExpanded = false;
 let bosses = [];
 let cuts = [];
@@ -2217,7 +2210,7 @@ function kobotLoadReplyMode(){
 }
 let kobotReplyHistory = [];
 let cutHistoryMode = "boss";
-let historyServerId = 1;
+const historyServerId = 1;
 let historyCuts = [];
 let historyLoadToken = 0;
 
@@ -3274,7 +3267,6 @@ function latestCut(bossId){
   return cuts
     .filter(c =>
       String(c.boss_id) === String(bossId) &&
-      Number(c.server_id) === Number(currentServerId) &&
       new Date(c.cut_at).getTime() > resetAt &&
       !c.pending_delete_at
     )
@@ -3730,24 +3722,11 @@ async function registerCut(boss,cutAt,options={}){
   if(!profile) throw new Error("회원 정보를 불러오는 중입니다.");
 
   const api=window.botamFirebaseAPI;
-  if(!api?.addCut || !api?.getProfile) throw new Error("Firebase 컷 등록 기능이 아직 준비되지 않았습니다.");
-  const serverId=Number(currentServerId);
-  if(![1,2,3].includes(serverId)) throw new Error("현재 선택된 서버 번호가 올바르지 않습니다.");
-
-  // 화면에 남아 있는 서버값이 아닌 Firebase의 최신 프로필을 기준으로 교차 검증합니다.
-  const latestProfile=await api.getProfile(user.id);
-  const profileServerId=Number(latestProfile?.last_server_id);
-  if(latestProfile?.account_status!=="active") throw new Error("승인된 혈맹원만 컷을 등록할 수 있습니다.");
-  if(profileServerId!==serverId){
-    throw new Error("서버 선택 정보가 일치하지 않습니다. 현재 화면은 "+serverId+"번 서버지만 회원 정보는 "+(profileServerId||"미확인")+"번 서버입니다. 서버를 다시 선택한 뒤 컷을 등록해 주세요.");
-  }
-
-  const inserted=await api.addCut({bossId:boss.id,serverId,cutAt});
+  if(!api?.addCut) throw new Error("Firebase 컷 등록 기능이 아직 준비되지 않았습니다.");
+  const inserted=await api.addCut({bossId:boss.id,serverId:1,cutAt});
   if(!inserted?.id) throw new Error("Firebase에서 저장된 컷 기록 번호를 확인하지 못했습니다.");
-
-  // 저장 도중 서버를 전환해도 다른 서버의 컷 목록으로 덮어쓰지 않습니다.
-  await Promise.all([loadCuts(serverId),loadMembers()]);
-  if(Number(currentServerId)===serverId) renderAll();
+  await Promise.all([loadCuts(),loadMembers()]);
+  renderAll();
   return inserted.id;
 }
 
@@ -3868,7 +3847,6 @@ async function rollbackCut(bossId){
   const bossCuts = cuts
 .filter(c =>
   String(c.boss_id) === String(bossId) &&
-  Number(c.server_id) === Number(currentServerId) &&
   new Date(c.cut_at).getTime() > resetAt &&
   !c.pending_delete_at
 )
@@ -4151,8 +4129,6 @@ async function loadProfile(){
     throw new Error("회원 프로필을 찾을 수 없습니다.");
   }
 
-  // 회원이 마지막으로 선택한 서버 불러오기
-  currentServerId = Number(profile.last_server_id) || 1;
 }
 
   
@@ -4173,14 +4149,10 @@ async function loadBosses(){
 }
 
 
-async function loadCuts(serverId=currentServerId){
-  const sid=Number(serverId);
-  if(![1,2,3].includes(sid)) throw new Error("선택한 서버 번호가 올바르지 않습니다.");
+async function loadCuts(){
   const api=window.botamFirebaseAPI;
   if(!api?.getCuts) throw new Error("Firebase 컷 기록 기능이 아직 준비되지 않았습니다.");
-  const rows=(await api.getCuts(sid,150))||[];
-  // 조회 도중 서버를 바꿨다면 이전 서버 데이터가 현재 화면을 덮지 않게 합니다.
-  if(Number(currentServerId)===sid) cuts=rows;
+  cuts=(await api.getCuts(1,500))||[];
 }
 
 
@@ -4320,93 +4292,10 @@ async function loadAdminPendingTasks(){
   }catch(error){console.error("관리자 미처리 업무 조회 실패:",error);const summary=$("adminPendingSummary");if(summary)summary.textContent="가입 승인 대기 목록을 불러오지 못했습니다."}
 }
 
-// 서버 선택 버튼 클릭 처리
-document.getElementById("serverSelector")
-  .addEventListener("click", async (e) => {
-    const btn = e.target.closest(".server-btn");
-    if(!btn || !user) return;
-
-    const nextServerId = Number(btn.dataset.server);
-
-    if(![1,2,3].includes(nextServerId)) return;
-    if(nextServerId === currentServerId) return;
-
-    const previousServerId = currentServerId;
-
-    try{
-      const api=window.botamFirebaseAPI;
-      if(!api?.saveMyProfile) throw new Error("Firebase 서버 설정 저장 기능이 아직 준비되지 않았습니다.");
-      await api.saveMyProfile(user.id,{
-        last_server_id:nextServerId,
-        updated_at:new Date().toISOString()
-      });
-
-      currentServerId = nextServerId;
-      profile.last_server_id = nextServerId;
-
-      document.querySelectorAll(".server-btn").forEach(button=>{
-        button.classList.toggle(
-          "active",
-          Number(button.dataset.server) === currentServerId
-        );
-      });
-
-      await updatePresence();
-
-      await Promise.all([
-        loadCuts(),
-        loadPresence(),
-        loadMembers()
-      ]);
-
-      setupRealtime();
-      renderAll();
-
-    }catch(error){
-      currentServerId = previousServerId;
-
-      if(profile){
-        profile.last_server_id = previousServerId;
-      }
-
-      document.querySelectorAll(".server-btn").forEach(button=>{
-        button.classList.toggle(
-          "active",
-          Number(button.dataset.server) === previousServerId
-        );
-      });
-
-      await Promise.all([
-        loadCuts(),
-        loadPresence(),
-        loadMembers()
-      ]);
-
-      setupRealtime();
-      renderAll();
-
-      alert("서버 변경 실패: " + error.message);
-    }
-  });
-  
 async function loadAll(initialProfile=null){
   // 로그인 과정에서 이미 읽은 프로필을 재사용해 중복 Firestore 조회를 막습니다.
   if(initialProfile) profile=initialProfile;
   else await loadProfile();
-
-  // 로그인한 회원에게 서버 선택 버튼 표시
-  const serverSelector = document.getElementById("serverSelector");
-  if(serverSelector){
-    serverSelector.style.display = "flex";
-  }
-
-  // 마지막으로 선택한 서버 버튼 활성화
-  document.querySelectorAll(".server-btn").forEach(button=>{
-    button.classList.toggle(
-      "active",
-      Number(button.dataset.server) === currentServerId
-    );
-  });
 
 
 // 접속자 및 회원 목록은 실시간 구독의 첫 스냅샷으로 채웁니다.
@@ -6191,15 +6080,6 @@ function ensureCutHistoryUI(){
         </button>
       </div>
 
-      <div style="margin-bottom:12px">
-        <label for="cutHistoryServerSelect" style="display:block;color:#c5b995;font-size:12px;margin-bottom:6px">조회할 서버 선택 (보스별 기록 · 최근 컷 순서 공통)</label>
-        <select id="cutHistoryServerSelect" style="width:100%;box-sizing:border-box;padding:12px;border-radius:8px;background:#26364d;color:#fff;border:1px solid #806b3e;font-size:15px">
-          <option value="1">1번 서버</option>
-          <option value="2">2번 서버</option>
-          <option value="3">3번 서버</option>
-        </select>
-      </div>
-
       <div style="
         display:grid;
         grid-template-columns:repeat(3,1fr);
@@ -6262,41 +6142,20 @@ function ensureCutHistoryUI(){
     renderHistory();
   });
 
-  $("cutHistoryServerSelect").addEventListener("change",async()=>{
-    const selected = Number($("cutHistoryServerSelect").value);
-    if(![1,2,3].includes(selected)) return;
-    historyServerId = selected;
-    if(cutHistoryMode === "participation"){
-      const participationSelect = $("participationServerSelect");
-      if(participationSelect){
-        participationSelect.value = String(selected);
-        renderParticipationHistory();
-      }
-      return;
-    }
-    try{
-      await loadHistoryCuts();
-      renderHistory();
-    }catch(error){
-      console.error("서버별 컷 히스토리 조회 실패:",error);
-      $("cutHistoryDescription").textContent = selected+"번 서버 기록을 불러오지 못했습니다.";
-      $("cutHistoryContent").innerHTML = '<div style="padding:25px;text-align:center;color:#ff9999">컷 기록 조회 실패: '+escapeHtml(error.message || String(error))+'</div>';
-    }
-  });
+
 }
 
   
   
 async function loadHistoryCuts(){
   const requestToken = ++historyLoadToken;
-  const serverId = historyServerId;
   const content = $("cutHistoryContent");
-  if(content) content.innerHTML = '<div style="padding:25px;text-align:center;color:#aaa">서버별 컷 기록을 불러오는 중입니다.</div>';
+  if(content) content.innerHTML = '<div style="padding:25px;text-align:center;color:#aaa">전체 컷 기록을 불러오는 중입니다.</div>';
 
   const api=window.botamFirebaseAPI;
-  if(!api?.getServerHistory) throw new Error("Firebase 서버별 컷 기록 기능이 준비되지 않았습니다.");
-  const data=await api.getServerHistory(serverId,500);
-  if(requestToken !== historyLoadToken || serverId !== historyServerId) return;
+  if(!api?.getServerHistory) throw new Error("Firebase 컷 기록 기능이 준비되지 않았습니다.");
+  const data=await api.getServerHistory(1,2000);
+  if(requestToken !== historyLoadToken) return;
 
   // cut_record_history is an event log. Rebuild the latest state for each
   // record instead of treating the event itself as a cut record.
@@ -6328,8 +6187,6 @@ async function openCutHistory(){
   ensureCutHistoryUI();
 
   cutHistoryMode = "boss";
-  historyServerId = Number(currentServerId) || 1;
-  $("cutHistoryServerSelect").value = String(historyServerId);
   openBackPopup("cutHistoryModal");
   $("cutHistoryModal").style.display = "block";
 
@@ -6337,7 +6194,7 @@ async function openCutHistory(){
     await loadHistoryCuts();
     renderHistory();
   }catch(error){
-    console.error("서버별 컷 히스토리 조회 실패:",error);
+    console.error("컷 히스토리 조회 실패:",error);
     $("cutHistoryDescription").textContent = "선택한 서버의 기록을 불러오지 못했습니다.";
     $("cutHistoryContent").innerHTML = '<div style="padding:25px;text-align:center;color:#ff9999">컷 기록 조회 실패: '+escapeHtml(error.message || String(error))+'</div>';
   }
@@ -6401,35 +6258,10 @@ function renderHistory(){
   // ---------------------------------
   if(cutHistoryMode === "participation"){
     description.textContent =
-      historyServerId+"번 서버 · 최근 30일 혈맹원 컷 참여 순위 및 개인별 상세 기록";
+      "최근 30일 혈맹원 컷 참여 순위 및 개인별 상세 기록";
 
     content.innerHTML = `
-         <div style="margin-bottom:15px">
-        <label style="
-          display:block;
-          color:#c5b995;
-          font-size:12px;
-          margin-bottom:6px;
-        ">참여도 조회 서버</label>
-
-        <select id="participationServerSelect"
-          style="
-            width:100%;
-            box-sizing:border-box;
-            padding:12px;
-            border-radius:8px;
-            background:#26364d;
-            color:#fff;
-            border:1px solid #806b3e;
-            font-size:15px;
-          ">
-          <option value="1">1번 서버</option>
-          <option value="2">2번 서버</option>
-          <option value="3">3번 서버</option>
-        </select>
-      </div>
-
-      <div style="margin-bottom:15px;padding:11px 12px;border-radius:8px;background:#26364d;color:#e8c879;font-size:13px">조회 기간: 오늘 기준 최근 30일</div>
+         <div style="margin-bottom:15px;padding:11px 12px;border-radius:8px;background:#26364d;color:#e8c879;font-size:13px">조회 기간: 오늘 기준 최근 30일</div>
 
       <div id="participationSummary"
         style="
@@ -6455,17 +6287,6 @@ function renderHistory(){
       </div>
     `;
 
-    const serverInput = $("participationServerSelect");
-
-    serverInput.value = String(historyServerId);
-    $("cutHistoryServerSelect").value = String(historyServerId);
-
-    serverInput.addEventListener("change",()=>{
-      historyServerId = Number(serverInput.value) || 1;
-      $("cutHistoryServerSelect").value = String(historyServerId);
-      renderParticipationHistory();
-    });
-
     renderParticipationHistory();
 
     return;
@@ -6489,7 +6310,7 @@ function renderHistory(){
   // ---------------------------------
   if(cutHistoryMode === "boss"){
     description.textContent =
-      historyServerId+"번 서버 · 보스 이름 ㄱㄴㄷ 순서 · 보스별 최근 컷 기록 3개";
+      보스 이름 ㄱㄴㄷ 순서 · 보스별 최근 컷 기록 3개";
 
     const sortedBosses = [...bosses].sort((a,b)=>
       a.name.localeCompare(b.name,"ko")
@@ -6556,7 +6377,7 @@ function renderHistory(){
                     <td style="padding:9px 5px">
                       <button class="ghost"
                         data-history-edit="${escapeHtml(c.id)}"
-                        ${historyServerId !== Number(currentServerId) ? "disabled title='현재 선택한 서버의 기록만 수정할 수 있습니다.'" : ""}
+                        
                         style="padding:5px 8px;font-size:11px">
                         수정
                       </button>
@@ -6582,7 +6403,7 @@ function renderHistory(){
   // ---------------------------------
   else{
     description.textContent =
-      historyServerId+"번 서버 · 전체 보스 컷 입력 기록 · 최근순 최대 26개";
+      전체 보스 컷 입력 기록 · 최근순 최대 26개";
 
     const recentCuts = newestFirst.slice(0,26);
 
@@ -6653,7 +6474,7 @@ function renderHistory(){
                 <td style="padding:11px 5px">
                   <button class="ghost"
                     data-history-edit="${escapeHtml(c.id)}"
-                    ${historyServerId !== Number(currentServerId) ? "disabled title='현재 선택한 서버의 기록만 수정할 수 있습니다.'" : ""}
+                    
                     style="padding:5px 8px;font-size:11px">
                     수정
                   </button>
@@ -6684,9 +6505,7 @@ async function renderParticipationHistory(){
   const detailBox=$("participationMemberDetail");
   if(!summaryBox||!rankingBox||!detailBox) return;
 
-  const serverSelect=$("participationServerSelect");
-  const serverId=Number(serverSelect?.value||currentServerId);
-  if(![1,2,3].includes(serverId)) return;
+  const serverId=1;
   const since=new Date(Date.now()-30*24*60*60*1000).toISOString();
 
   summaryBox.textContent="최근 30일 참여 통계를 불러오는 중입니다.";
@@ -6696,9 +6515,9 @@ async function renderParticipationHistory(){
     const api=window.botamFirebaseAPI;
     if(!api?.getMemberActivity) throw new Error("Firebase 참여 기록 조회 기능이 준비되지 않았습니다.");
     const data=(await api.getMemberActivity(5000))
-      .filter(row=>Number(row.server_id)===serverId && new Date(row.cut_at).getTime()>=new Date(since).getTime())
+      .filter(row=>new Date(row.cut_at).getTime()>=new Date(since).getTime())
       .sort((a,b)=>new Date(b.cut_at)-new Date(a.cut_at));
-    if(Number($("participationServerSelect")?.value||currentServerId)!==serverId) return;
+    
 
     const grouped=new Map();
     data.forEach(row=>{
@@ -6735,9 +6554,9 @@ async function renderParticipationHistory(){
           const api=window.botamFirebaseAPI;
           if(!api?.getMemberActivity) throw new Error("Firebase 참여 기록 조회 기능이 준비되지 않았습니다.");
           const records=(await api.getMemberActivity(5000))
-            .filter(row=>Number(row.server_id)===serverId && String(row.user_id)===String(userId) && new Date(row.cut_at).getTime()>=new Date(since).getTime())
+            .filter(row=>String(row.user_id)===String(userId) && new Date(row.cut_at).getTime()>=new Date(since).getTime())
             .sort((a,b)=>new Date(b.cut_at)-new Date(a.cut_at));
-          if(Number($("participationServerSelect")?.value||currentServerId)!==serverId) return;
+          
           const bossMap=new Map(bosses.map(b=>[String(b.id),b.name]));
           detailBox.innerHTML=`<div style="color:#e8c879;font-weight:900;margin-bottom:10px">${escapeHtml(member.nickname)} · 최근 30일 상세 기록 ${records.length}건</div>${records.length?records.map((record,index)=>{
             const bossName=record.boss_name||bossMap.get(String(record.boss_id))||"알 수 없는 보스";
@@ -7151,7 +6970,6 @@ function setupRealtime(){
   realtimeChannels.push(api.watchProfile(user.id,row=>{
     if(!row) return;
     profile=row;
-    currentServerId=[1,2,3].includes(Number(row.last_server_id))?Number(row.last_server_id):1;
     if((row.account_status||"active")!=="active"){
       api.signOut().finally(()=>leaveApp());
       alert("관리자에 의해 계정 이용이 중지되었습니다.");
@@ -7754,8 +7572,7 @@ async function kobotRollbackLastCut(boss){
     const bossRecords = (cuts || [])
       .filter(c =>
         String(c.boss_id) === String(boss.id) &&
-        Number(c.server_id) === Number(currentServerId) &&
-        new Date(c.cut_at).getTime() > resetAt
+          new Date(c.cut_at).getTime() > resetAt
       )
       // 컷 기록의 실제 입력 시각(cut_at) 기준으로 최신/이전 기록을 정렬합니다.
       // 취소 처리 중 updated_at이 바뀌어도 기록 순서가 뒤집히지 않게 합니다.
@@ -8388,7 +8205,7 @@ async function leaveApp(){
   onlineExpanded = false;
   $("app").style.display = "none";
   $("auth").style.display = "block";
-  $("serverSelector").style.display = "none";
+  
 }
 
 ["email","password"].forEach(id=>{
