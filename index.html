@@ -1873,14 +1873,24 @@ body {
 
 
   <div class="panel admin-only" id="adminMemberPanel">
-    <h2>관리자 권한 · 가입 회원 관리</h2>
+    <h2>가입회원 관리</h2>
     <div class="muted" style="margin-bottom:10px">
-      가입일과 계정 상태를 확인하고, 회원을 영구 추방하거나 추방 해제·탈퇴 처리할 수 있습니다.
+      회원 검색, 계정 상태 확인, 이용 정지·복구 및 미사용 계정 정리를 할 수 있습니다.
+      탈퇴 처리 시 로그인만 차단하고 보스 컷 기록과 참여 이력은 보존합니다.
     </div>
+    <div class="row" style="gap:8px;flex-wrap:wrap;margin:10px 0">
+      <input id="adminMemberSearch" type="search" placeholder="아이디·이메일·닉네임 검색"
+        aria-label="가입회원 검색" style="flex:1;min-width:180px">
+      <select id="adminMemberStatusFilter" aria-label="회원 상태 필터" style="min-width:115px">
+        <option value="all">전체 회원</option>
+        <option value="active">정상</option>
+        <option value="banned">이용 정지</option>
+        <option value="withdrawn">탈퇴·미사용</option>
+      </select>
+    </div>
+    <div id="adminMemberCount" class="muted" style="font-size:12px;margin-bottom:8px"></div>
     <div id="adminMemberList">회원 정보를 불러오는 중...</div>
-
-
-    </div>
+  </div>
 
   </div><!-- /adminTools -->
 </div>
@@ -4117,6 +4127,16 @@ async function loadMembers(){
   const api=window.botamFirebaseAPI;
   if(!api?.getMembers) throw new Error("Firebase 회원 목록 기능이 아직 준비되지 않았습니다.");
   members = (await api.getMembers()) || [];
+  const search = $("adminMemberSearch");
+  const status = $("adminMemberStatusFilter");
+  if(search && !search.dataset.bound){
+    search.addEventListener("input", renderAdminMembers);
+    search.dataset.bound = "1";
+  }
+  if(status && !status.dataset.bound){
+    status.addEventListener("change", renderAdminMembers);
+    status.dataset.bound = "1";
+  }
 }
 
 
@@ -6442,29 +6462,40 @@ function renderAdminMembers(){
   panel.style.display = isAdmin() ? "block" : "none";
   if(!isAdmin()) return;
   const list = $("adminMemberList");
-  // 탈퇴 처리된 계정은 관리자 회원 목록에서 숨기되, 프로필과 기록 데이터는 보존합니다.
-  const sorted = members.filter(m => (m.account_status || "active") !== "withdrawn")
-    .sort((a,b)=>(a.nickname || "").localeCompare(b.nickname || "","ko"));
-  list.innerHTML = sorted.length ? sorted.map(m=>{
+  const search = String($("adminMemberSearch")?.value || "").trim().toLocaleLowerCase();
+  const filter = $("adminMemberStatusFilter")?.value || "all";
+  const allRows = (members || []).filter(m => m.role !== "admin" || String(m.id) === String(user?.id));
+  const filtered = allRows.filter(m => {
     const status = m.account_status || "active";
-    const statusLabel = status==="banned" ? "영구 추방" : status==="withdrawn" ? "탈퇴" : "정상";
+    if(filter !== "all" && status !== filter) return false;
+    const haystack = [m.nickname, m.email, m.id].map(v=>String(v || "").toLocaleLowerCase()).join(" ");
+    return !search || haystack.includes(search);
+  }).sort((a,b)=>(a.nickname || "").localeCompare(b.nickname || "","ko"));
+  const count = $("adminMemberCount");
+  if(count) count.textContent = `전체 ${allRows.length}명 · 검색 결과 ${filtered.length}명`;
+  list.innerHTML = filtered.length ? filtered.map(m=>{
+    const status = m.account_status || "active";
+    const statusLabel = status==="banned" ? "이용 정지" : status==="withdrawn" ? "탈퇴·미사용" : "정상";
     const statusClass = status==="banned" ? "banned" : status==="withdrawn" ? "withdrawn" : "";
     const created = m.created_at ? new Date(m.created_at).toLocaleDateString("ko-KR") : "정보 없음";
+    const email = m.email ? escapeHtml(m.email) : "이메일 정보 없음";
     let actions = "";
-    if(status==="active"){
-      actions = `<button class="danger" data-member-status="banned" data-member-id="${escapeHtml(m.id)}">영구 추방</button><button class="ghost" data-member-status="withdrawn" data-member-id="${escapeHtml(m.id)}">탈퇴 처리</button>`;
+    if(String(m.id) === String(user?.id)){
+      actions = '<span class="muted">현재 관리자 계정</span>';
+    }else if(status==="active"){
+      actions = `<button class="danger" data-member-status="banned" data-member-id="${escapeHtml(m.id)}">이용 정지</button><button class="ghost" data-member-status="withdrawn" data-member-id="${escapeHtml(m.id)}">탈퇴 처리</button>`;
     }else if(status==="banned"){
-      actions = `<button class="good" data-member-status="active" data-member-id="${escapeHtml(m.id)}">추방 해제</button><button class="ghost" data-member-status="withdrawn" data-member-id="${escapeHtml(m.id)}">탈퇴 처리</button>`;
+      actions = `<button class="good" data-member-status="active" data-member-id="${escapeHtml(m.id)}">이용 복구</button><button class="ghost" data-member-status="withdrawn" data-member-id="${escapeHtml(m.id)}">탈퇴 처리</button>`;
     }else{
-      actions = `<span class="muted">탈퇴 처리된 계정</span>`;
+      actions = `<button class="good" data-member-status="active" data-member-id="${escapeHtml(m.id)}">회원 복구</button>`;
     }
-    return `<div class="member-admin-item"><div><b>${escapeHtml(m.nickname || "닉네임 없음")}</b> <span class="member-state ${statusClass}">${statusLabel}</span><div class="member-admin-meta">가입일: ${escapeHtml(created)} · ${m.role==="admin" ? "관리자" : "일반 회원"}</div></div><div class="member-admin-actions">${actions}</div></div>`;
-  }).join("") : '<div class="muted">가입 회원이 없습니다.</div>';
+    return `<div class="member-admin-item"><div style="min-width:0"><b>${escapeHtml(m.nickname || "닉네임 없음")}</b> <span class="member-state ${statusClass}">${statusLabel}</span><div class="member-admin-meta">아이디: ${escapeHtml(m.id)}<br>${email}<br>가입일: ${escapeHtml(created)} · ${m.role==="admin" ? "관리자" : "일반 회원"}</div></div><div class="member-admin-actions">${actions}</div></div>`;
+  }).join("") : '<div class="muted">조건에 맞는 회원이 없습니다.</div>';
   list.querySelectorAll("[data-member-status]").forEach(btn=>{
     btn.addEventListener("click",()=>setMemberStatus(btn.dataset.memberId,btn.dataset.memberStatus));
   });
-
 }
+
 
 function renderAdmin(){
 const adminSettingsBtn = $("adminSettingsBtn");
