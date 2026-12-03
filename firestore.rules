@@ -55,9 +55,8 @@ service cloud.firestore {
         && request.resource.data.updated_at is string;
       allow delete: if admin() && userId != request.auth.uid;
       allow update: if (activeMember() && userId == request.auth.uid
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nickname', 'character_class', 'last_server_id', 'updated_at'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nickname', 'character_class', 'updated_at'])
         && (!('nickname' in request.resource.data) || (request.resource.data.nickname is string && request.resource.data.nickname.size() >= 1 && request.resource.data.nickname.size() <= 24))
-        && (!('last_server_id' in request.resource.data) || request.resource.data.last_server_id in [1, 2, 3])
         && (!('character_class' in request.resource.data) || request.resource.data.character_class == null || (request.resource.data.character_class is string && request.resource.data.character_class.size() <= 40))
         && (!('updated_at' in request.resource.data) || request.resource.data.updated_at is string))
         || (admin() && userId != request.auth.uid
@@ -210,7 +209,7 @@ service cloud.firestore {
         && request.resource.data.user_id == request.auth.uid
         && request.resource.data.nickname is string
         && request.resource.data.nickname.size() <= 24
-        && request.resource.data.server_id in [1, 2, 3]
+        && request.resource.data.server_id == 1
         && request.resource.data.last_seen is string;
       allow delete: if admin();
     }
