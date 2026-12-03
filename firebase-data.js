@@ -1,7 +1,7 @@
 // Firebase Firestore data layer for the staging migration.
 // Firebase Firestore data layer for the Spark-compatible migration staging branch.
 import {
-  collection, doc, getDoc, getDocs, query, where, orderBy, limit, onSnapshot, setDoc, updateDoc, writeBatch, runTransaction
+  collection, doc, getDoc, getDocs, query, where, orderBy, limit, onSnapshot, setDoc, updateDoc, deleteDoc, writeBatch, runTransaction
 } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 
 function getDb() {
@@ -108,12 +108,37 @@ export async function addCut({ bossId, serverId, cutAt }) {
   const record = { boss_id: boss, server_id: sid, cut_at: timestamp, cut_input_at: now, created_by: uid,
     created_by_nickname: profile.nickname || "혈맹원", updated_at: now, updated_by: uid, pending_delete_at: null };
 
-  // 신규 컷 저장은 과거 기록 정리와 분리해 독립적으로 완료합니다.
-  await runTransaction(db, async tx => {
-    tx.set(recordRef, record);
-    writeCutHistory(tx, db, { server_id: sid, action: "INSERT", record_id: recordRef.id,
-      new_data: { id: recordRef.id, ...record }, changed_by: uid });
-  });
+  // 진단 단계: 컷 본문과 이력을 각각 저장해 권한 거부 지점을 구분합니다.
+  // 두 단계 모두 실패 시 원본 컷 문서를 되돌려 부분 저장을 방지합니다.
+  try {
+    await runTransaction(db, async tx => {
+      tx.set(recordRef, record);
+    });
+  } catch (error) {
+    console.error("[보탐봇 컷 진단] cut_records 생성 실패", {
+      code: error?.code || null, message: error?.message || String(error), uid, boss, server_id: sid
+    });
+    throw new Error("컷 기록 저장 권한 거부(cut_records): " + (error?.code || error?.message || "unknown"));
+  }
+
+  try {
+    await runTransaction(db, async tx => {
+      writeCutHistory(tx, db, { server_id: sid, action: "INSERT", record_id: recordRef.id,
+        new_data: { id: recordRef.id, ...record }, changed_by: uid });
+    });
+  } catch (error) {
+    console.error("[보탐봇 컷 진단] cut_record_history 생성 실패", {
+      code: error?.code || null, message: error?.message || String(error), uid, boss, server_id: sid
+    });
+    try {
+      await deleteDoc(recordRef);
+    } catch (rollbackError) {
+      console.error("[보탐봇 컷 진단] 이력 실패 후 컷 원본 롤백도 실패", rollbackError);
+      throw new Error("컷 기록은 저장됐지만 이력 권한 거부 및 원본 롤백 실패. 관리자 확인 필요.");
+    }
+    throw new Error("컷 이력 저장 권한 거부(cut_record_history). 컷 원본은 자동 취소됨: " +
+      (error?.code || error?.message || "unknown"));
+  }
 
   // 과거 기록 정리는 별도 작업으로 처리합니다. 실패해도 신규 컷 저장은 유지합니다.
   try {
