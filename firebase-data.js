@@ -10,10 +10,6 @@ function getDb() {
   return db;
 }
 
-function sortByDateDesc(rows, field) {
-  return rows.sort((a, b) => new Date(b[field] || 0) - new Date(a[field] || 0));
-}
-
 function sortCutsByRegistration(rows) {
   return rows.sort((a, b) =>
     new Date(b.cut_input_at || b.updated_at || b.cut_at || 0) -
