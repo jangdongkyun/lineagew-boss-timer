@@ -2214,7 +2214,6 @@ function markVoiceAlerted(key){
   try{localStorage.setItem(storageKey,JSON.stringify([...alerted].slice(-500)));}
   catch(error){console.warn("음성 알림 중복 방지 기록을 저장하지 못했습니다.",error);}
 }
-let lastPresenceUpdate = 0;
 
 const $ = id => document.getElementById(id);
 
@@ -6701,7 +6700,6 @@ function renderAll(){
 
   renderBosses();
   updateTimers();
-  renderOnline();
   renderAdmin();
 }
 
