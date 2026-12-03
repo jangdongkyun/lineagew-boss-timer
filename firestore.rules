@@ -87,7 +87,7 @@ service cloud.firestore {
         && request.resource.data.updated_by == request.auth.uid
         && request.resource.data.boss_id is string
         && request.resource.data.cut_at is string
-        && (!('cut_input_at' in request.resource.data) || request.resource.data.cut_input_at is string)
+        && request.resource.data.cut_input_at is string
         && request.resource.data.updated_at is string
         && request.resource.data.pending_delete_at == null
         && (!('created_by_nickname' in request.resource.data)
@@ -102,7 +102,7 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
           'cut_at', 'cut_input_at', 'updated_at', 'updated_by', 'pending_delete_at'
         ])
-        && request.resource.data.cut_input_at is string
+        && (!('cut_input_at' in request.resource.data) || request.resource.data.cut_input_at is string)
         && request.resource.data.updated_at is string
         && request.resource.data.updated_by == request.auth.uid
         && request.resource.data.cut_at is string
