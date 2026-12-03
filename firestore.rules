@@ -95,10 +95,12 @@ service cloud.firestore {
             && request.resource.data.created_by_nickname.size() <= 24));
       // 과거 서버 구분값이 남은 기록도 공통 기록으로 함께 관리합니다.
       allow update: if activeMember()
-        && resource.data.server_id == request.resource.data.server_id
-        && resource.data.server_id in [1, 2, 3]
-        && request.resource.data.boss_id == resource.data.boss_id
-        && request.resource.data.created_by == resource.data.created_by
+        // Preserve legacy server_id values exactly, including older string/missing values.
+        && request.resource.data.get('server_id', null) == resource.data.get('server_id', null)
+        && resource.data.get('server_id', 1) in [1, 2, 3, '1', '2', '3']
+        // Preserve boss and creator identity, including legacy documents missing creator fields.
+        && request.resource.data.get('boss_id', null) == resource.data.get('boss_id', null)
+        && request.resource.data.get('created_by', null) == resource.data.get('created_by', null)
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
           'cut_at', 'cut_input_at', 'updated_at', 'updated_by', 'pending_delete_at'
         ])
