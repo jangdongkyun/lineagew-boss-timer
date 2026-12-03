@@ -9763,6 +9763,8 @@ if ("serviceWorker" in navigator) {
 // =========================================
 // 게임 주간 기준은 수요일 시작: 수→목→금→토→일→월→화
 // day_of_week 값은 JavaScript 기준(일=0, 월=1, ... 토=6)을 그대로 유지합니다.
+const weeklyLootEl = id => document.getElementById(id);
+
 const weeklyLootDays = [
   {id:3,name:"수요일"},{id:4,name:"목요일"},{id:5,name:"금요일"},
   {id:6,name:"토요일"},{id:0,name:"일요일"},{id:1,name:"월요일"},{id:2,name:"화요일"}
@@ -9787,25 +9789,25 @@ async function weeklyLootLoad(){
 
 
 function weeklyLootRender(){
-  const grid = $("weeklyLootGrid");
+  const grid = weeklyLootEl("weeklyLootGrid");
   if(!grid) return;
 
   const admin = isAdmin();
 
-  if($("weeklyLootPermission")){
-    $("weeklyLootPermission").textContent = admin
+  if(weeklyLootEl("weeklyLootPermission")){
+    weeklyLootEl("weeklyLootPermission").textContent = admin
       ? (weeklyLootEditMode
           ? "관리자 수정 모드 · 보스 이름과 출현 시각을 입력한 뒤 저장하세요."
           : "")
       : "읽기 전용 · 관리자만 시간표를 수정할 수 있습니다.";
   }
 
-  if($("weeklyLootEditBtn"))
-    $("weeklyLootEditBtn").style.display = admin && !weeklyLootEditMode ? "" : "none";
-  if($("weeklyLootSaveBtn"))
-    $("weeklyLootSaveBtn").style.display = admin && weeklyLootEditMode ? "" : "none";
-  if($("weeklyLootCancelBtn"))
-    $("weeklyLootCancelBtn").style.display = admin && weeklyLootEditMode ? "" : "none";
+  if(weeklyLootEl("weeklyLootEditBtn"))
+    weeklyLootEl("weeklyLootEditBtn").style.display = admin && !weeklyLootEditMode ? "" : "none";
+  if(weeklyLootEl("weeklyLootSaveBtn"))
+    weeklyLootEl("weeklyLootSaveBtn").style.display = admin && weeklyLootEditMode ? "" : "none";
+  if(weeklyLootEl("weeklyLootCancelBtn"))
+    weeklyLootEl("weeklyLootCancelBtn").style.display = admin && weeklyLootEditMode ? "" : "none";
 
   const dayHtml = weeklyLootDays.map(day=>{
     const rows = weeklyLootRows
@@ -9882,7 +9884,7 @@ function weeklyLootAdd(dayId){
   weeklyLootRows.push({id:weeklyLootNewId(),day_of_week:Number(dayId),boss_name:"",spawn_time:"",sort_order:dayRows.length});
   weeklyLootRender();
 }
-$("weeklyLootGrid").addEventListener("click",event=>{
+weeklyLootEl("weeklyLootGrid").addEventListener("click",event=>{
   const target = event.target instanceof Element
     ? event.target
     : event.target?.parentElement;
@@ -9897,25 +9899,25 @@ $("weeklyLootGrid").addEventListener("click",event=>{
     weeklyLootRender();
   }
 });
-$("weeklyLootEditBtn").addEventListener("click",()=>{
+weeklyLootEl("weeklyLootEditBtn").addEventListener("click",()=>{
   if(!isAdmin()) return alert("관리자만 수정할 수 있습니다.");
   weeklyLootOriginalRows=JSON.parse(JSON.stringify(weeklyLootRows));
   weeklyLootEditMode=true;weeklyLootRender();
 });
-$("weeklyLootGrid").addEventListener("change",event=>{
+weeklyLootEl("weeklyLootGrid").addEventListener("change",event=>{
   const card=event.target.closest("[data-weekly-day]");
   if(card) weeklyLootSelectedDay=Number(card.dataset.weeklyDay);
 });
-$("weeklyLootCancelBtn").addEventListener("click",()=>{
+weeklyLootEl("weeklyLootCancelBtn").addEventListener("click",()=>{
   weeklyLootRows=JSON.parse(JSON.stringify(weeklyLootOriginalRows));
   weeklyLootEditMode=false;weeklyLootRender();
 });
-$("weeklyLootSaveBtn").addEventListener("click",async()=>{
+weeklyLootEl("weeklyLootSaveBtn").addEventListener("click",async()=>{
   if(!isAdmin()) return alert("관리자만 저장할 수 있습니다.");
   weeklyLootCollectInputs();
   const invalid=weeklyLootRows.find(r=>!r.boss_name || !/^(([01]\d|2[0-3]):[0-5]\d|24:00)$/.test(r.spawn_time||""));
   if(invalid) return alert("모든 항목에 보스 이름과 출현 시각을 입력해 주세요.");
-  const btn=$("weeklyLootSaveBtn");btn.disabled=true;btn.textContent="저장 중...";
+  const btn=weeklyLootEl("weeklyLootSaveBtn");btn.disabled=true;btn.textContent="저장 중...";
   try{
     const dayOrder={};
     const payload=weeklyLootRows.map(r=>{
@@ -9935,8 +9937,8 @@ $("weeklyLootSaveBtn").addEventListener("click",async()=>{
 
 // 주간 룻권 팝업을 열면 오늘 요일 카드가 화면 가운데 오도록 스크롤합니다.
 function weeklyLootScrollToToday(){
-  const modal=$("weeklyLootModal");
-  const todayCard=$("weeklyLootGrid")?.querySelector(
+  const modal=weeklyLootEl("weeklyLootModal");
+  const todayCard=weeklyLootEl("weeklyLootGrid")?.querySelector(
     `[data-weekly-day="${new Date().getDay()}"]`
   );
   if(!modal || !todayCard) return;
@@ -9959,15 +9961,15 @@ async function weeklyLootOpen(){
     await weeklyLootLoad();
     weeklyLootEditMode=false;weeklyLootRender();
     openBackPopup("weeklyLootModal");
-    $("weeklyLootModal").style.display="block";
+    weeklyLootEl("weeklyLootModal").style.display="block";
     // display와 레이아웃이 적용된 다음 오늘 요일(수→목→금→토→일→월→화)을 중앙으로 이동
     requestAnimationFrame(()=>requestAnimationFrame(weeklyLootScrollToToday));
   }catch(e){
     alert("주간 룻권 시간표를 불러오지 못했습니다.\nFirebase의 weekly_loot_schedule 데이터와 보안 규칙을 확인해 주세요.\n"+e.message);
   }
 }
-$("weeklyLootOpenBtn").addEventListener("click",weeklyLootOpen);
-$("weeklyLootCloseBtn").addEventListener("click",()=>closeBackPopup("weeklyLootModal"));
+weeklyLootEl("weeklyLootOpenBtn").addEventListener("click",weeklyLootOpen);
+weeklyLootEl("weeklyLootCloseBtn").addEventListener("click",()=>closeBackPopup("weeklyLootModal"));
 // 주간 룻권 화면의 알리미 설정 카드 및 전용 클릭 이벤트는 제거했습니다.
 
 // 주간 룻권 실시간 구독은 로그인 후 setupRealtime()에서 연결합니다.
