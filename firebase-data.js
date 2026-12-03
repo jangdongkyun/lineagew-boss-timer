@@ -23,17 +23,16 @@ function sortCutsByRegistration(rows) {
 
 export async function getMainScreenData(uid, serverId) {
   if (!uid) throw new Error("로그인이 필요합니다.");
-  const [profile, bosses, cuts, presence, members] = await Promise.all([
+  const [profile, bosses, cuts, members] = await Promise.all([
     getProfile(uid),
     getBosses(),
     getCuts(serverId, 150),
-    getPresence(),
     getMembers()
   ]);
   if (profile.account_status !== "active") {
     throw new Error("승인된 혈맹원 계정만 이용할 수 있습니다.");
   }
-  return { profile, bosses, cuts, presence, members, serverId: 1 };
+  return { profile, bosses, cuts, members, serverId: 1 };
 }
 
 export async function getProfile(uid) {
@@ -575,10 +574,6 @@ export async function getMembers() {
       created_at: p.created_at || null };
   }).filter(member => member.account_status === "active");
 }
-export async function getPresence() {
-  const snap = await getDocs(collection(getDb(), "presence"));
-  return snap.docs.map(d => ({ id: d.id, ...d.data() }));
-}
 export async function getParticipationSummary() {
   const snap = await getDocs(collection(getDb(), "monthly_participation_summary"));
   return snap.docs.map(d => ({ id: d.id, ...d.data() }));
@@ -709,11 +704,6 @@ export function watchMembers(callback, onError = console.error) {
     if (unsubscribe) unsubscribe();
   };
 }
-export function watchPresence(callback, onError = console.error) {
-  return onSnapshot(collection(getDb(), "presence"), snap => callback(snap.docs.map(d => ({ id: d.id, ...d.data() }))), onError);
-}
-
-
 export function watchBosses(callback, onError = console.error) {
   return onSnapshot(collection(getDb(), "bosses"), snap => {
     const rows = snap.docs
@@ -756,18 +746,6 @@ export function watchServerHistory(serverId, callback, onError = console.error) 
 }
 
 
-export async function saveMyPresence(uid, presence) {
-  if (!uid || uid !== window.botamFirebase?.auth?.currentUser?.uid) {
-    throw new Error("본인 접속 정보만 수정할 수 있습니다.");
-  }
-  const allowed = {
-    user_id: uid,
-    nickname: String(presence?.nickname || "").slice(0, 24),
-    server_id: 1,
-    last_seen: new Date().toISOString()
-  };
-  await setDoc(doc(getDb(), "presence", uid), allowed, { merge: true });
-}
 
 export function watchParticipationSummary(callback, onError = console.error) {
   return onSnapshot(collection(getDb(), "monthly_participation_summary"), snap => {
