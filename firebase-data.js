@@ -16,7 +16,8 @@ function sortByDateDesc(rows, field) {
 
 function sortCutsByRegistration(rows) {
   return rows.sort((a, b) =>
-    new Date(b.updated_at || b.cut_at || 0) - new Date(a.updated_at || a.cut_at || 0)
+    new Date(b.cut_input_at || b.updated_at || b.cut_at || 0) -
+    new Date(a.cut_input_at || a.updated_at || a.cut_at || 0)
   );
 }
 
@@ -107,8 +108,8 @@ export async function addCut({ bossId, serverId, cutAt }) {
   await runTransaction(db, async tx => {
     const rows = await readBossCutDocs(tx, db, boss);
     const active = rows.filter(row => !row.data.pending_delete_at)
-      .sort((a,b) => new Date(b.data.updated_at || b.data.cut_at) - new Date(a.data.updated_at || a.data.cut_at));
-    const record = { boss_id: boss, server_id: sid, cut_at: timestamp, created_by: uid,
+      .sort((a,b) => new Date(b.data.cut_input_at || b.data.updated_at || b.data.cut_at || 0) - new Date(a.data.cut_input_at || a.data.updated_at || a.data.cut_at || 0));
+    const record = { boss_id: boss, server_id: sid, cut_at: timestamp, cut_input_at: now, created_by: uid,
       created_by_nickname: profile.nickname || "혈맹원", updated_at: now, updated_by: uid, pending_delete_at: null };
     tx.set(recordRef, record);
     writeCutHistory(tx, db, { server_id: sid, action: "INSERT", record_id: recordRef.id,
@@ -142,7 +143,7 @@ export async function updateCutTime({ recordId, serverId, cutAt }) {
     const old = snap.data();
     scheduleBossId = String(old.boss_id || "");
     const rows = await readBossCutDocs(tx, db, old.boss_id);
-    const updates = { cut_at: timestamp, updated_at: now, updated_by: uid, pending_delete_at: null };
+    const updates = { cut_at: timestamp, cut_input_at: now, updated_at: now, updated_by: uid, pending_delete_at: null };
     tx.update(recordRef, updates);
     writeCutHistory(tx, db, { server_id: sid, action: "UPDATE", record_id: id,
       old_data: old, new_data: { ...old, ...updates }, changed_by: uid });
@@ -187,7 +188,7 @@ export async function rollbackCut({ bossId, serverId, selectedRecordId }) {
   const now = new Date().toISOString(), pendingAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
   await runTransaction(db, async tx => {
     const rows = (await readBossCutDocs(tx, db, boss)).filter(row => !row.data.pending_delete_at)
-      .sort((a,b) => new Date(b.data.updated_at || b.data.cut_at) - new Date(a.data.updated_at || a.data.cut_at));
+      .sort((a,b) => new Date(b.data.cut_input_at || b.data.updated_at || b.data.cut_at || 0) - new Date(a.data.cut_input_at || a.data.updated_at || a.data.cut_at || 0));
     const index = rows.findIndex(row => row.id === selected);
     if (index < 0 || rows.length < 2) throw new Error("복구할 컷 기록을 찾을 수 없습니다.");
     rows.forEach((row, i) => {
