@@ -131,7 +131,8 @@ service cloud.firestore {
         && request.resource.data.changed_at is string
         && request.resource.data.created_at is string;
       allow update: if false;
-      allow delete: if admin();
+      // All approved members may delete cut-history documents.
+      allow delete: if activeMember();
     }
 
     match /monthly_participation_summary/{summaryId} {
