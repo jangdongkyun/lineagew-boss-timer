@@ -5134,26 +5134,6 @@ function ensurePersonalAlertUI(){
     const vf=makePopup("personalVoiceFieldPopup","필드보스 음성 설정");
     const vx=makePopup("personalVoiceFixedPopup","고정보스 음성 설정");
     const vw=makePopup("personalVoiceWeeklyPopup","룻권보스 음성 설정");
-    const addCategoryTimingCard=(container,channel,category,title)=>{
-      const card=document.createElement("section");
-      card.style.cssText="padding:12px;margin:10px 0;background:#172438;border:1px solid #806b3e;border-radius:10px";
-      const heading=document.createElement("h3");
-      heading.textContent="알림 시점";
-      heading.style.cssText="margin:0 0 9px;color:#e8c879";
-      const grid=document.createElement("div");
-      grid.style.cssText="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px";
-      card.append(heading,grid);
-      [["5m","5분 전"],["3m","3분 전"],["1m","1분 전"],["spawn","출현"]].forEach(([key,label])=>{
-        const wrap=document.createElement("label");
-        wrap.style.cssText="display:flex;align-items:center;gap:6px;padding:8px;background:#202b3c;border:1px solid #46536a;border-radius:8px";
-        const input=document.createElement("input");
-        input.type="checkbox";
-        input.dataset.alertCategoryTiming=channel+":"+category+":"+key;
-        wrap.append(input,document.createTextNode(label));
-        grid.appendChild(wrap);
-      });
-      container.appendChild(card);
-    };
     // 알림 시점은 모든 보스 종류에서 3분 전과 출현 시각으로 통일합니다.
     vf.appendChild($("personalVoiceOptions"));
     const voiceCards=Array.from($("personalVoiceCategoryOptions").children).filter(n=>n.tagName==="DIV");
