@@ -4749,6 +4749,39 @@ function checkFixedBossVoice(nowMs=Date.now()){
     }
   });
 }
+// Chrome의 자동 재생 정책에 대비해 첫 사용자 동작에서 음성 엔진을 무음으로 활성화합니다.
+let bossSpeechUnlocked = false;
+let bossSpeechUnlocking = false;
+
+function unlockBossSpeech(){
+  if(bossSpeechUnlocked || bossSpeechUnlocking || !("speechSynthesis" in window) || typeof SpeechSynthesisUtterance === "undefined") return;
+  try{
+    const synth = window.speechSynthesis;
+    const unlockUtterance = new SpeechSynthesisUtterance(" ");
+    unlockUtterance.lang = "ko-KR";
+    unlockUtterance.volume = 0;
+    bossSpeechUnlocking = true;
+    unlockUtterance.onend = ()=>{
+      bossSpeechUnlocking = false;
+      bossSpeechUnlocked = true;
+      const pendingText = window.__bossPendingSpeechText || "";
+      window.__bossPendingSpeechText = "";
+      if(pendingText && voiceMasterOn && soundOn) playBossSpeech(pendingText);
+    };
+    unlockUtterance.onerror = ()=>{
+      bossSpeechUnlocking = false;
+    };
+    // 반드시 실제 사용자 입력 이벤트 안에서 호출해야 Chrome이 재생을 허용합니다.
+    synth.speak(unlockUtterance);
+  }catch(error){
+    bossSpeechUnlocking = false;
+    console.warn("음성 엔진 활성화 대기:", error);
+  }
+}
+
+document.addEventListener("pointerdown", unlockBossSpeech, {capture:true});
+document.addEventListener("keydown", unlockBossSpeech, {capture:true});
+
 function speak(text, priority=0){
   if(!voiceMasterOn || !soundOn) return;
   if(!("speechSynthesis" in window)){
@@ -4778,6 +4811,13 @@ function speak(text, priority=0){
 
 function playBossSpeech(text){
   if(!voiceMasterOn || !soundOn) return;
+  if(!bossSpeechUnlocked){
+    const pendingText = window.__bossPendingSpeechText || "";
+    window.__bossPendingSpeechText = pendingText
+      ? pendingText + " / " + text
+      : text;
+    return;
+  }
   try{
     const synth = window.speechSynthesis;
     const resumeKobot = kobotActive && !kobotPauseRecognition;
