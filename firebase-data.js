@@ -22,7 +22,6 @@ function sortCutsByRegistration(rows) {
 
 export async function getMainScreenData(uid, serverId) {
   if (!uid) throw new Error("로그인이 필요합니다.");
-  if (![1, 2, 3].includes(Number(serverId))) throw new Error("잘못된 서버 번호입니다.");
   const [profile, bosses, cuts, presence, members] = await Promise.all([
     getProfile(uid),
     getBosses(),
@@ -33,7 +32,7 @@ export async function getMainScreenData(uid, serverId) {
   if (profile.account_status !== "active") {
     throw new Error("승인된 혈맹원 계정만 이용할 수 있습니다.");
   }
-  return { profile, bosses, cuts, presence, members, serverId: Number(serverId) };
+  return { profile, bosses, cuts, presence, members, serverId: 1 };
 }
 
 export async function getProfile(uid) {
@@ -50,14 +49,10 @@ export async function getBosses() {
     .sort((a, b) => String(a.name || "").localeCompare(String(b.name || ""), "ko"));
 }
 
-export async function getCuts(serverId, maxRows = 150) {
-  if (![1, 2, 3].includes(Number(serverId))) throw new Error("잘못된 서버 번호입니다.");
-  const safeLimit = Math.max(1, Math.min(500, Number(maxRows) || 150));
-  const q = query(
-    collection(getDb(), "cut_records"),
-    where("server_id", "==", Number(serverId))
-  );
-  const snap = await getDocs(q);
+export async function getCuts(serverId = 1, maxRows = 500) {
+  const safeLimit = Math.max(1, Math.min(2000, Number(maxRows) || 500));
+  // Include every legacy partition in the single shared boss list.
+  const snap = await getDocs(collection(getDb(), "cut_records"));
   return sortCutsByRegistration(
     snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(row => !row.pending_delete_at)
   ).slice(0, safeLimit);
@@ -73,14 +68,13 @@ function cutHistoryRef(db) {
   return doc(collection(db, "cut_record_history"));
 }
 
-async function readBossCutDocs(tx, db, bossId, serverId) {
-  // The Web SDK transaction API reads document references, not query snapshots.
-  // Discover matching refs first, then re-read each document inside the transaction.
+async function readBossCutDocs(tx, db, bossId) {
+  // Merge the former server partitions into one timeline per boss.
   const records = collection(db, "cut_records");
-  const stringQuery = query(records, where("boss_id", "==", String(bossId)), where("server_id", "==", serverId));
+  const stringQuery = query(records, where("boss_id", "==", String(bossId)));
   const numericId = Number(bossId);
   const numericQuery = Number.isFinite(numericId)
-    ? query(records, where("boss_id", "==", numericId), where("server_id", "==", serverId))
+    ? query(records, where("boss_id", "==", numericId))
     : null;
   const [stringSnap, numericSnap] = await Promise.all([
     getDocs(stringQuery),
@@ -101,21 +95,17 @@ function writeCutHistory(tx, db, payload) {
 
 export async function addCut({ bossId, serverId, cutAt }) {
   const db = getDb(), uid = window.botamFirebase?.auth?.currentUser?.uid;
-  const sid = Number(serverId), boss = String(bossId || ""), timestamp = cutTimestamp(cutAt);
+  const sid = 1, boss = String(bossId || ""), timestamp = cutTimestamp(cutAt);
   if (!uid) throw new Error("로그인이 필요합니다.");
-  if (![1, 2, 3].includes(sid) || !boss) throw new Error("보스 또는 서버 번호가 올바르지 않습니다.");
+  if (!boss) throw new Error("보스 이름을 확인해 주세요.");
   const profile = await getProfile(uid);
   if (profile.account_status !== "active") throw new Error("승인된 혈맹원만 컷을 등록할 수 있습니다.");
-  const profileServerId = Number(profile.last_server_id);
-  if (profileServerId !== sid) {
-    throw new Error("서버 정보 불일치로 컷 등록을 중단했습니다. 선택 서버: " + sid + "번 / 회원 서버: " + (profileServerId || "미확인") + "번. 화면에서 서버를 다시 선택해 주세요.");
-  }
   const bossRef = doc(db, "bosses", boss), recordRef = doc(collection(db, "cut_records"));
   const bossSnap = await getDoc(bossRef);
   if (!bossSnap.exists() || bossSnap.data().is_active === false) throw new Error("활성 보스를 찾을 수 없습니다.");
   const now = new Date().toISOString(), pendingAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
   await runTransaction(db, async tx => {
-    const rows = await readBossCutDocs(tx, db, boss, sid);
+    const rows = await readBossCutDocs(tx, db, boss);
     const active = rows.filter(row => !row.data.pending_delete_at)
       .sort((a,b) => new Date(b.data.updated_at || b.data.cut_at) - new Date(a.data.updated_at || a.data.cut_at));
     const record = { boss_id: boss, server_id: sid, cut_at: timestamp, created_by: uid,
@@ -125,13 +115,13 @@ export async function addCut({ bossId, serverId, cutAt }) {
       new_data: { id: recordRef.id, ...record }, changed_by: uid });
     for (const row of rows) if (row.data.pending_delete_at) {
       const next = { ...row.data, pending_delete_at: null, updated_at: now, updated_by: uid };
-      tx.update(row.ref, { pending_delete_at: null, updated_at: now, updated_by: uid });
+      tx.update(row.ref, { server_id: 1, pending_delete_at: null, updated_at: now, updated_by: uid });
       writeCutHistory(tx, db, { server_id: sid, action: "UPDATE", record_id: row.id,
         old_data: row.data, new_data: next, changed_by: uid });
     }
     for (const row of active.slice(2)) {
       const next = { ...row.data, pending_delete_at: pendingAt, updated_at: now, updated_by: uid };
-      tx.update(row.ref, { pending_delete_at: pendingAt, updated_at: now, updated_by: uid });
+      tx.update(row.ref, { server_id: 1, pending_delete_at: pendingAt, updated_at: now, updated_by: uid });
       writeCutHistory(tx, db, { server_id: sid, action: "UPDATE", record_id: row.id,
         old_data: row.data, new_data: next, changed_by: uid });
     }
@@ -141,9 +131,9 @@ export async function addCut({ bossId, serverId, cutAt }) {
 
 export async function updateCutTime({ recordId, serverId, cutAt }) {
   const db = getDb(), uid = window.botamFirebase?.auth?.currentUser?.uid;
-  const sid = Number(serverId), id = String(recordId || ""), timestamp = cutTimestamp(cutAt);
+  const sid = 1, id = String(recordId || ""), timestamp = cutTimestamp(cutAt);
   if (!uid) throw new Error("로그인이 필요합니다.");
-  if (!id || ![1, 2, 3].includes(sid)) throw new Error("수정할 기록과 서버 번호를 확인해 주세요.");
+  if (!id) throw new Error("수정할 기록을 확인해 주세요.");
   const recordRef = doc(db, "cut_records", id), now = new Date().toISOString();
   let scheduleBossId = "";
   await runTransaction(db, async tx => {
@@ -151,15 +141,14 @@ export async function updateCutTime({ recordId, serverId, cutAt }) {
     if (!snap.exists()) throw new Error("수정할 컷 기록이 없습니다.");
     const old = snap.data();
     scheduleBossId = String(old.boss_id || "");
-    if (Number(old.server_id) !== sid) throw new Error("선택한 서버의 기록이 아닙니다.");
-    const rows = await readBossCutDocs(tx, db, old.boss_id, sid);
-    const updates = { cut_at: timestamp, updated_at: now, updated_by: uid, pending_delete_at: null };
+    const rows = await readBossCutDocs(tx, db, old.boss_id);
+    const updates = { server_id: 1, cut_at: timestamp, updated_at: now, updated_by: uid, pending_delete_at: null };
     tx.update(recordRef, updates);
     writeCutHistory(tx, db, { server_id: sid, action: "UPDATE", record_id: id,
       old_data: old, new_data: { ...old, ...updates }, changed_by: uid });
     for (const row of rows) if (row.id !== id && row.data.pending_delete_at) {
       const next = { ...row.data, pending_delete_at: null, updated_at: now, updated_by: uid };
-      tx.update(row.ref, { pending_delete_at: null, updated_at: now, updated_by: uid });
+      tx.update(row.ref, { server_id: 1, pending_delete_at: null, updated_at: now, updated_by: uid });
       writeCutHistory(tx, db, { server_id: sid, action: "UPDATE", record_id: row.id,
         old_data: row.data, new_data: next, changed_by: uid });
     }
@@ -169,9 +158,9 @@ export async function updateCutTime({ recordId, serverId, cutAt }) {
 
 export async function cancelOwnCut({ recordId, serverId }) {
   const db = getDb(), uid = window.botamFirebase?.auth?.currentUser?.uid;
-  const sid = Number(serverId), id = String(recordId || "");
+  const sid = 1, id = String(recordId || "");
   if (!uid) throw new Error("로그인이 필요합니다.");
-  if (!id || ![1, 2, 3].includes(sid)) throw new Error("취소할 기록과 서버 번호를 확인해 주세요.");
+  if (!id) throw new Error("취소할 기록을 확인해 주세요.");
   const recordRef = doc(db, "cut_records", id);
   let scheduleBossId = "";
   await runTransaction(db, async tx => {
@@ -179,13 +168,9 @@ export async function cancelOwnCut({ recordId, serverId }) {
     if (!snap.exists()) throw new Error("취소할 컷 기록이 없습니다.");
     const row = snap.data();
     scheduleBossId = String(row.boss_id || "");
-    if (Number(row.server_id) !== sid) {
-      throw new Error("선택한 서버의 컷 기록만 취소할 수 있습니다.");
-    }
     const profileSnap = await tx.get(doc(db, "profiles", uid));
-    if (!profileSnap.exists() || profileSnap.data().account_status !== "active"
-        || Number(profileSnap.data().last_server_id) !== sid) {
-      throw new Error("현재 선택한 서버의 승인된 혈맹원만 컷 기록을 취소할 수 있습니다.");
+    if (!profileSnap.exists() || profileSnap.data().account_status !== "active") {
+      throw new Error("승인된 혈맹원만 컷 기록을 취소할 수 있습니다.");
     }
     tx.delete(recordRef);
     writeCutHistory(tx, db, { server_id: sid, action: "DELETE", record_id: id,
@@ -196,12 +181,12 @@ export async function cancelOwnCut({ recordId, serverId }) {
 
 export async function rollbackCut({ bossId, serverId, selectedRecordId }) {
   const db = getDb(), uid = window.botamFirebase?.auth?.currentUser?.uid;
-  const sid = Number(serverId), boss = String(bossId || ""), selected = String(selectedRecordId || "");
+  const sid = 1, boss = String(bossId || ""), selected = String(selectedRecordId || "");
   if (!uid) throw new Error("로그인이 필요합니다.");
-  if (!boss || !selected || ![1, 2, 3].includes(sid)) throw new Error("복구할 기록과 서버 번호를 확인해 주세요.");
+  if (!boss || !selected) throw new Error("복구할 기록을 확인해 주세요.");
   const now = new Date().toISOString(), pendingAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
   await runTransaction(db, async tx => {
-    const rows = (await readBossCutDocs(tx, db, boss, sid)).filter(row => !row.data.pending_delete_at)
+    const rows = (await readBossCutDocs(tx, db, boss)).filter(row => !row.data.pending_delete_at)
       .sort((a,b) => new Date(b.data.updated_at || b.data.cut_at) - new Date(a.data.updated_at || a.data.cut_at));
     const index = rows.findIndex(row => row.id === selected);
     if (index < 0 || rows.length < 2) throw new Error("복구할 컷 기록을 찾을 수 없습니다.");
@@ -217,11 +202,7 @@ export async function rollbackCut({ bossId, serverId, selectedRecordId }) {
 }
 
 export function watchCuts(serverId, callback, onError = console.error) {
-  if (![1, 2, 3].includes(Number(serverId))) throw new Error("잘못된 서버 번호입니다.");
-  const q = query(
-    collection(getDb(), "cut_records"),
-    where("server_id", "==", Number(serverId))
-  );
+  const q = query(collection(getDb(), "cut_records"));
   return onSnapshot(q, snap => {
     const rows = sortCutsByRegistration(
       snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(row => !row.pending_delete_at)
@@ -238,11 +219,9 @@ export function watchProfile(uid, callback, onError = console.error) {
 
 
 export async function getServerHistory(serverId, maxRows = 300) {
-  if (![1, 2, 3].includes(Number(serverId))) throw new Error("잘못된 서버 번호입니다.");
-  const safeLimit = Math.max(1, Math.min(2000, Number(maxRows) || 300));
+  const safeLimit = Math.max(1, Math.min(5000, Number(maxRows) || 2000));
   const snap = await getDocs(query(
     collection(getDb(), "cut_record_history"),
-    where("server_id", "==", Number(serverId)),
     orderBy("created_at", "desc"),
     limit(safeLimit)
   ));
@@ -757,11 +736,9 @@ export function watchAlertSettings(uid, callback, onError = console.error) {
 }
 
 export function watchServerHistory(serverId, callback, onError = console.error) {
-  if (![1, 2, 3].includes(Number(serverId))) throw new Error("잘못된 서버 번호입니다.");
   // Keep the live history subscription bounded just like getServerHistory.
   const q = query(
     collection(getDb(), "cut_record_history"),
-    where("server_id", "==", Number(serverId)),
     orderBy("created_at", "desc"),
     limit(500)
   );
@@ -778,10 +755,9 @@ export async function saveMyPresence(uid, presence) {
   const allowed = {
     user_id: uid,
     nickname: String(presence?.nickname || "").slice(0, 24),
-    server_id: Number(presence?.server_id || 1),
+    server_id: 1,
     last_seen: new Date().toISOString()
   };
-  if (![1, 2, 3].includes(allowed.server_id)) throw new Error("잘못된 서버 번호입니다.");
   await setDoc(doc(getDb(), "presence", uid), allowed, { merge: true });
 }
 
