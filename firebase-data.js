@@ -10,10 +10,6 @@ function getDb() {
   return db;
 }
 
-function sortByDateDesc(rows, field) {
-  return rows.sort((a, b) => new Date(b[field] || 0) - new Date(a[field] || 0));
-}
-
 function sortCutsByRegistration(rows) {
   return rows.sort((a, b) =>
     new Date(b.cut_input_at || b.updated_at || b.cut_at || 0) -
@@ -121,21 +117,37 @@ export async function addCut({ bossId, serverId, cutAt }) {
     console.warn("컷은 저장됐지만 컷 이력 기록은 실패했습니다.", historyError);
   }
 
-  // 과거 기록 정리는 별도 작업으로 처리합니다. 실패해도 신규 컷 저장은 유지합니다.
+  // 보스별 컷 원본은 최근 3개까지만 보관합니다.
+  // 최근 2개는 활성 기록, 3번째는 복구용 이전 기록으로 남기고
+  // 그보다 오래된 문서는 실제 삭제하여 Firestore 저장량을 제한합니다.
   try {
     await runTransaction(db, async tx => {
-      const rows = await readBossCutDocs(tx, db, boss);
-      const active = rows.filter(row => !row.data.pending_delete_at)
-        .sort((a,b) => new Date(b.data.cut_input_at || b.data.updated_at || b.data.cut_at || 0) - new Date(a.data.cut_input_at || a.data.updated_at || a.data.cut_at || 0));
-      for (const row of active.slice(2)) {
-        const next = { ...row.data, pending_delete_at: pendingAt, updated_at: now, updated_by: uid };
-        tx.update(row.ref, { pending_delete_at: pendingAt, updated_at: now, updated_by: uid });
-        writeCutHistory(tx, db, { server_id: sid, action: "UPDATE", record_id: row.id,
-          old_data: row.data, new_data: next, changed_by: uid });
-      }
+      const rows = (await readBossCutDocs(tx, db, boss)).sort((a,b) =>
+        new Date(b.data.cut_input_at || b.data.updated_at || b.data.cut_at || 0) -
+        new Date(a.data.cut_input_at || a.data.updated_at || a.data.cut_at || 0)
+      );
+      rows.forEach((row, index) => {
+        if (index < 2) {
+          if (row.data.pending_delete_at) {
+            const next = { ...row.data, pending_delete_at: null, updated_at: now, updated_by: uid };
+            tx.update(row.ref, { pending_delete_at: null, updated_at: now, updated_by: uid });
+            writeCutHistory(tx, db, { server_id: sid, action: "UPDATE", record_id: row.id,
+              old_data: row.data, new_data: next, changed_by: uid });
+          }
+        } else if (index === 2) {
+          const next = { ...row.data, pending_delete_at: pendingAt, updated_at: now, updated_by: uid };
+          tx.update(row.ref, { pending_delete_at: pendingAt, updated_at: now, updated_by: uid });
+          writeCutHistory(tx, db, { server_id: sid, action: "UPDATE", record_id: row.id,
+            old_data: row.data, new_data: next, changed_by: uid });
+        } else {
+          tx.delete(row.ref);
+          writeCutHistory(tx, db, { server_id: sid, action: "DELETE", record_id: row.id,
+            old_data: row.data, changed_by: uid });
+        }
+      });
     });
   } catch (cleanupError) {
-    console.warn("과거 컷 기록 정리는 보류했지만 신규 컷 저장은 완료되었습니다.", cleanupError);
+    console.warn("보스별 이전 컷 기록 정리는 보류했지만 신규 컷 저장은 완료되었습니다.", cleanupError);
   }
   return { ok: true, id: recordRef.id };
 }
@@ -253,15 +265,6 @@ export async function getAlertSettings(uid) {
   if (!uid) throw new Error("로그인이 필요합니다.");
   const snap = await getDoc(doc(getDb(), "user_alert_settings", uid));
   return snap.exists() ? { id: snap.id, ...snap.data() } : null;
-}
-
-export async function getMemberActivity(maxRows = 500) {
-  const safeLimit = Math.max(1, Math.min(5000, Number(maxRows) || 500));
-  const snap = await getDocs(query(collection(getDb(), "member_activity_log"), orderBy("cut_at", "desc"), limit(safeLimit)));
-  return snap.docs.map(item => {
-    const row = item.data();
-    return { id: item.id, user_id: String(row.user_id || ""), nickname: String(row.nickname || "혈맹원").slice(0, 24), server_id: Number(row.server_id || 0), cut_at: row.cut_at || null };
-  }).filter(row => [1, 2, 3].includes(row.server_id) && row.user_id && row.cut_at);
 }
 
 async function requireAdminClient() {
@@ -746,21 +749,6 @@ export function watchServerHistory(serverId, callback, onError = console.error) 
 }
 
 
-
-export function watchParticipationSummary(callback, onError = console.error) {
-  return onSnapshot(collection(getDb(), "monthly_participation_summary"), snap => {
-    callback(snap.docs.map(d => ({ id: d.id, ...d.data() })));
-  }, onError);
-}
-
-export function watchMemberActivity(callback, onError = console.error) {
-  return onSnapshot(collection(getDb(), "member_activity_log"), snap => {
-    callback(sortByDateDesc(
-      snap.docs.map(d => ({ id: d.id, ...d.data() })),
-      "created_at"
-    ));
-  }, onError);
-}
 
 export const adminSaveBoss = async payload => {
   await requireAdminClient();
