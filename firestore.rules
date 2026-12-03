@@ -87,7 +87,7 @@ service cloud.firestore {
         && request.resource.data.updated_by == request.auth.uid
         && request.resource.data.boss_id is string
         && request.resource.data.cut_at is string
-        && request.resource.data.cut_input_at is string
+        && (!('cut_input_at' in request.resource.data) || request.resource.data.cut_input_at is string)
         && request.resource.data.updated_at is string
         && request.resource.data.pending_delete_at == null
         && (!('created_by_nickname' in request.resource.data)
