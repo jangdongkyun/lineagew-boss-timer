@@ -51,24 +51,7 @@ button{
 button:hover{filter:brightness(1.18)}
 
 
-.server-btn{
-  min-width:65px;
-  padding:9px 13px;
-  border:1px solid #536078;
-  border-radius:9px;
-  background:#1d2634;
-  color:#edf2fa;
-  font-weight:800;
-}
 
-.server-btn.active{
-  background:#a77b32;
-  border-color:#e6bd68;
-  color:#fff;
-  box-shadow:0 0 10px rgba(230,189,104,.3);
-}
-    
-  
 button:disabled{opacity:.5;cursor:not-allowed}
 input{
   width:100%;
@@ -992,12 +975,6 @@ body {
   }
   .logo { font-size: 16px; letter-spacing: 0; }
   .sub { font-size: 9px; }
-  #serverSelector { gap: 3px !important; }
-  .server-btn {
-    min-width: 0;
-    padding: 5px 7px;
-    font-size: 10px;
-  }
   .panel {
     padding: 7px;
     margin-bottom: 7px;
@@ -1770,7 +1747,7 @@ input,select{border-radius:8px;padding:9px 10px}
         <p style="margin:4px 0">컷 등록이 완료된 뒤 잘못 입력한 것을 알았다면 <b>“가스트 컷 취소”</b>처럼 보스 이름 뒤에 <b>“컷 취소”</b>라고 말하세요. 코봇이 해당 보스의 가장 최근 컷 기록을 취소하고, 그 직전 컷 기록 시간으로 타이머를 되돌립니다.</p>
         <p style="background:#242a33;border-radius:9px;padding:10px;margin:6px 0"><b>말하기 예시:</b><br>“가스트 컷 취소” · “가스트 컷을 취소해” · “가스트 컷 취소해줘”<br>“컷 취소 가스트” · “가스트 기록 되돌려줘” · “가스트 이전 기록으로”<br>“가스트 마지막 컷 취소” · “가스트 컷 복구해” · “가스트 컷 원복해”</p>
         <p style="margin:4px 0">말하는 순서나 존댓말이 달라도 컷/기록/시간을 취소·되돌리기·복구하라는 뜻이 함께 인식되면 처리합니다. “컷트”, “커트”처럼 비슷하게 인식된 표현도 일부 허용합니다. 단, 보스 이름을 찾지 못하거나 취소 의도가 불분명하면 기록을 변경하지 않습니다.</p>
-        <p style="margin:4px 0">현재 선택된 서버의 해당 보스 기록만 처리합니다. 되돌릴 이전 컷 기록이 없으면 변경하지 않고 실패 안내를 합니다. 이 명령은 입력 중인 내용을 지우는 “취소”와 달리, 이미 저장된 컷 기록을 이전 시간으로 복구하는 기능입니다. “가스트 취소”처럼 컷 취소인지 입력 취소인지 모호한 말은 안전을 위해 저장 기록을 되돌리지 않습니다.</p>
+        <p style="margin:4px 0">공통 보스 기록만 처리합니다. 되돌릴 이전 컷 기록이 없으면 변경하지 않고 실패 안내를 합니다. 이 명령은 입력 중인 내용을 지우는 “취소”와 달리, 이미 저장된 컷 기록을 이전 시간으로 복구하는 기능입니다. “가스트 취소”처럼 컷 취소인지 입력 취소인지 모호한 말은 안전을 위해 저장 기록을 되돌리지 않습니다.</p>
         <h3 style="color:#e8c879;margin:12px 0 5px">5. 대답 방식 바꾸기</h3>
         <ul style="padding-left:22px;margin:4px 0">
           <li><b>🔊 음성 대답 켜짐</b>: 코봇이 음성으로도 안내합니다.</li>
@@ -2210,7 +2187,6 @@ function kobotLoadReplyMode(){
 }
 let kobotReplyHistory = [];
 let cutHistoryMode = "boss";
-const historyServerId = 1;
 let historyCuts = [];
 let historyLoadToken = 0;
 
@@ -3636,7 +3612,7 @@ function showSearchCutConfirmation(boss,recordId){
   cancel.addEventListener("click",async()=>{
     yes.disabled=true;cancel.disabled=true;
     try{
-      // 방금 등록한 본인·현재 서버의 해당 컷 기록만 취소합니다.
+      // 방금 등록한 본인의 컷 기록을 취소합니다.
       const api=window.botamFirebaseAPI;
       if(!api?.cancelOwnCut) throw new Error("Firebase 컷 취소 기능이 준비되지 않았습니다.");
       await api.cancelOwnCut({recordId,serverId:currentServerId});
@@ -3712,7 +3688,7 @@ $("bossSearchModal")?.addEventListener("click",event=>{
 });
 
 async function finalizeCutRegistration(boss){
-  // Firebase registerCut 함수가 서버별 최근 기록 정리와 삭제 대기 처리를 원자적으로 수행합니다.
+  // Firebase registerCut 함수가 공통 보스 기록 정리와 삭제 대기 처리를 원자적으로 수행합니다.
   await Promise.all([loadCuts(),loadMembers()]);
   renderAll();
 }
@@ -6195,7 +6171,7 @@ async function openCutHistory(){
     renderHistory();
   }catch(error){
     console.error("컷 히스토리 조회 실패:",error);
-    $("cutHistoryDescription").textContent = "선택한 서버의 기록을 불러오지 못했습니다.";
+    $("cutHistoryDescription").textContent = "컷 기록을 불러오지 못했습니다.";
     $("cutHistoryContent").innerHTML = '<div style="padding:25px;text-align:center;color:#ff9999">컷 기록 조회 실패: '+escapeHtml(error.message || String(error))+'</div>';
   }
 }
@@ -7673,7 +7649,7 @@ async function kobotAnswerBossQuery(boss,compact){
   const record=latestCut(boss.id);
   if(kobotIsPersonQuery(compact)){
     if(!record){
-      kobotSpeakAnswer(boss.name+"은 현재 "+currentServerId+"번 서버에 등록된 컷 기록이 없습니다.");
+      kobotSpeakAnswer(boss.name+"은 아직 등록된 컷 기록이 없습니다.");
       return;
     }
     let enteredAt=null;
@@ -7718,23 +7694,21 @@ async function kobotAnswerNextBoss(){
     .filter(x=>Number.isFinite(x.time)).sort((a,b)=>a.time-b.time);
   if(!list.length){kobotSpeakAnswer("출현 예정 시간을 계산할 수 있는 보스가 없습니다.");return;}
   const first=list[0],remain=first.time-Date.now();
-  kobotSpeakAnswer("현재 "+currentServerId+"번 서버에서 다음 보스는 "+first.boss.name+"입니다. "+
+  kobotSpeakAnswer("다음 출현 보스는 "+first.boss.name+"입니다. "+
     (remain<=0 ? "현재 출현 시간입니다." : kobotFormatDateTime(first.time)+" 출현 예정이며 "+formatDuration(remain)+" 남았습니다."));
 }
 function kobotAnswerLocalStats(compact){
   const now=new Date(),start=new Date(now);start.setHours(0,0,0,0);
   const end=new Date(start);end.setDate(end.getDate()+1);
   if(/(내가|오늘).*(컷|기록|몇번|몇개|몇회)/.test(compact)){
-    const own=(cuts||[]).filter(c=>Number(c.server_id)===Number(currentServerId) &&
-      String(c.created_by)===String(user?.id) && !c.pending_delete_at &&
+    const own=(cuts||[]).filter(c=>String(c.created_by)===String(user?.id) && !c.pending_delete_at &&
       new Date(c.cut_at)>=start && new Date(c.cut_at)<end);
-    kobotSpeakAnswer("오늘 "+currentServerId+"번 서버에서 본인이 등록한 컷 기록은 "+own.length+"건입니다.");
+    kobotSpeakAnswer("오늘 본인이 등록한 컷 기록은 "+own.length+"건입니다.");
     return true;
   }
   if(/(참여율|참여현황|오늘누가활동|오늘컷참여)/.test(compact)){
     const tally=new Map();
-    (cuts||[]).filter(c=>Number(c.server_id)===Number(currentServerId) &&
-      !c.pending_delete_at && new Date(c.cut_at)>=start && new Date(c.cut_at)<end)
+    (cuts||[]).filter(c=>!c.pending_delete_at && new Date(c.cut_at)>=start && new Date(c.cut_at)<end)
       .forEach(c=>{const n=c.created_by_nickname||"닉네임 없음";tally.set(n,(tally.get(n)||0)+1);});
     const top=[...tally.entries()].sort((a,b)=>b[1]-a[1]).slice(0,3);
     kobotSpeakAnswer(top.length ? "오늘 컷 기록이 많은 회원은 "+top.map(x=>x[0]+"님 "+x[1]+"건").join(", ")+"입니다." : "오늘 등록된 컷 기록이 없습니다.");
@@ -7744,7 +7718,7 @@ function kobotAnswerLocalStats(compact){
 }
 async function kobotHandleReadCommand(compact,boss){
   if(/(몇번서버|현재서버|서버뭐)/.test(compact)){
-    kobotSpeakAnswer("현재 선택된 서버는 "+currentServerId+"번 서버입니다.");return true;
+    kobotSpeakAnswer("보탐봇은 하나의 서버를 통합 관리하고 있습니다.");return true;
   }
   if(/(별칭|별명)/.test(compact) && boss){
     const aliases=(Array.isArray(boss.aliases)?boss.aliases:[]).filter(Boolean);
@@ -7767,7 +7741,7 @@ async function kobotHandleReadCommand(compact,boss){
       .sort((a,b)=>a.time-b.time).slice(0,6);
     if(!list.length){kobotSpeakAnswer("출현 예정 시간을 계산할 수 있는 보스가 없습니다.");return true;}
     const summary=list.map(x=>x.boss.name+" "+(x.time<=Date.now()?"출현 시간":kobotFormatDateTime(x.time))).join(". ");
-    kobotSpeakAnswer("현재 "+currentServerId+"번 서버의 가까운 보스 현황입니다. "+summary);
+    kobotSpeakAnswer("가까운 보스 현황입니다. "+summary);
     return true;
   }
   if(/(도움말|사용법|명령어)/.test(compact)){
