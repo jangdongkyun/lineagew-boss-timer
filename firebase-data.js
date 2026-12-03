@@ -1,7 +1,7 @@
 // Firebase Firestore data layer for the staging migration.
 // Firebase Firestore data layer for the Spark-compatible migration staging branch.
 import {
-  collection, doc, getDoc, getDocs, query, where, orderBy, limit, onSnapshot, setDoc, updateDoc, writeBatch, runTransaction
+  collection, doc, getDoc, getDocs, query, where, orderBy, limit, startAfter, onSnapshot, setDoc, updateDoc, writeBatch, runTransaction
 } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 
 function getDb() {
@@ -252,6 +252,23 @@ export async function getServerHistory(serverId, maxRows = 300) {
     limit(safeLimit)
   ));
   return snap.docs.map(d => ({ id: d.id, ...d.data() }));
+}
+
+// 페이지 단위 이력 조회: 다음 페이지는 직전 페이지 마지막 문서 뒤에서 시작합니다.
+export async function getServerHistoryPage(serverId, pageSize = 100, cursor = null) {
+  const safeLimit = Math.max(1, Math.min(200, Number(pageSize) || 100));
+  const constraints = [
+    orderBy("created_at", "desc"),
+    ...(cursor ? [startAfter(cursor)] : []),
+    limit(safeLimit)
+  ];
+  const snap = await getDocs(query(collection(getDb(), "cut_record_history"), ...constraints));
+  const lastDoc = snap.docs.length ? snap.docs[snap.docs.length - 1] : null;
+  return {
+    rows: snap.docs.map(d => ({ id: d.id, ...d.data() })),
+    nextCursor: lastDoc,
+    hasMore: snap.docs.length === safeLimit
+  };
 }
 
 // Fetch only the event history for one cut record (used by KOBOT's "who entered it?" query).
