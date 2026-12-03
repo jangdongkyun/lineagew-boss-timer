@@ -77,16 +77,14 @@ async function readBossCutDocs(tx, db, bossId) {
   const numericQuery = Number.isFinite(numericId)
     ? query(records, where("boss_id", "==", numericId))
     : null;
+  // Read matching documents through the active transaction exactly once.
   const [stringSnap, numericSnap] = await Promise.all([
-    getDocs(stringQuery),
-    numericQuery ? getDocs(numericQuery) : Promise.resolve(null)
+    tx.get(stringQuery),
+    numericQuery ? tx.get(numericQuery) : Promise.resolve(null)
   ]);
-  const refs = [...stringSnap.docs, ...(numericSnap ? numericSnap.docs : [])]
-    .filter((item, index, all) => all.findIndex(other => other.id === item.id) === index)
-    .map(item => item.ref);
-  const snapshots = await Promise.all(refs.map(ref => tx.get(ref)));
-  return snapshots.filter(snap => snap.exists())
-    .map(snap => ({ ref: snap.ref, id: snap.id, data: snap.data() }));
+  const docs = [...stringSnap.docs, ...(numericSnap ? numericSnap.docs : [])]
+    .filter((item, index, all) => all.findIndex(other => other.id === item.id) === index);
+  return docs.map(item => ({ ref: item.ref, id: item.id, data: item.data() }));
 }
 
 function writeCutHistory(tx, db, payload) {
