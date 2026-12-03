@@ -4792,8 +4792,6 @@ function updatePersonalVoiceSections(){
   if(buttons) buttons.style.display=enabled?"grid":"none";
   const quietCard=$("personalVoiceQuietCard");
   if(quietCard) quietCard.style.display=enabled?"block":"none";
-  const timingCard=$("personalVoiceTimingCard");
-  if(timingCard) timingCard.style.display=enabled?"block":"none";
   $("personalVoiceOptions").style.display = "block";
   $("personalVoiceCategoryOptions").style.display = "none";
   // 필드보스 설정 팝업을 열면 보스 목록은 항상 보여 줍니다.
@@ -5008,11 +5006,7 @@ function ensurePersonalAlertUI(){
       <label><input type="checkbox" id="personalVoiceEnabled"> 음성 알림 사용</label>
 
       <div id="personalVoiceOptions">
-        <p>알림 시점</p>
-        <label><input type="checkbox" id="myVoice5m"> 5분 전</label><br>
-        <label><input type="checkbox" id="myVoice3m"> 3분 전</label><br>
-        <label><input type="checkbox" id="myVoice1m"> 1분 전</label><br>
-        <label><input type="checkbox" id="myVoiceSpawn"> 출현</label>
+
 
 
       </div>
@@ -5062,11 +5056,6 @@ function ensurePersonalAlertUI(){
       <div id="personalPushPermissionMessage" class="muted" style="font-size:12px;margin:7px 0 12px">보탐봇이 실행 중일 때 음성 알림 시각에 함께 표시됩니다.</div>
       <div id="personalPushAllOptions" style="display:none">
       <div id="personalPushOptions" style="margin-top:10px">
-        <p>필드보스 알림 시점</p>
-        <label><input type="checkbox" id="myPush5m"> 5분 전</label><br>
-        <label><input type="checkbox" id="myPush3m"> 3분 전</label><br>
-        <label><input type="checkbox" id="myPush1m"> 1분 전</label><br>
-        <label><input type="checkbox" id="myPushSpawn"> 출현</label>
         <p style="margin:8px 0 6px">푸시 받을 필드보스 선택</p>
         <div id="personalPushBossOptions" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px"></div>
       </div>
@@ -5139,17 +5128,7 @@ function ensurePersonalAlertUI(){
     if(voiceEnabledLabel) voiceEnabledLabel.insertAdjacentElement("afterend",voiceRow);
     else $("personalVoiceEnabled").insertAdjacentElement("afterend",voiceRow);
     voiceRow.style.cssText="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;width:100%;margin:10px 0 12px;";
-    const makeTimingCard=(id,title,ids)=>{
-      const card=document.createElement("section");card.id=id;
-      card.style.cssText="padding:12px;margin:10px 0;background:#172438;border:1px solid #806b3e;border-radius:10px";
-      const heading=document.createElement("h3");heading.textContent=title;heading.style.cssText="margin:0 0 9px;color:#e8c879";
-      const row=document.createElement("div");row.style.cssText="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px";
-      card.append(heading,row);
-      ids.forEach(id=>{const label=$(id)?.closest("label");if(label){label.style.cssText="margin:0;min-height:36px;padding:7px 8px";row.appendChild(label);}});
-      return card;
-    };
-    const voiceTimingCard=makeTimingCard("personalVoiceTimingCard","알림 시각 설정",["myVoice5m","myVoice3m","myVoice1m","myVoiceSpawn"]);
-    voiceRow.insertAdjacentElement("afterend",voiceTimingCard);
+
     $("personalVoiceOptions").querySelector("p")?.remove();
     const voiceQuietCard=$("personalVoiceQuiet").closest("div");
     if(voiceQuietCard) voiceQuietCard.id="personalVoiceQuietCard";
@@ -5178,7 +5157,6 @@ function ensurePersonalAlertUI(){
     };
     // 알림 시점은 모든 보스 종류에서 3분 전과 출현 시각으로 통일합니다.
     vf.appendChild($("personalVoiceOptions"));
-    vf.appendChild(voiceTimingCard);
     const voiceCards=Array.from($("personalVoiceCategoryOptions").children).filter(n=>n.tagName==="DIV");
     if(voiceCards[0])vf.appendChild(voiceCards[0]);
     if(voiceCards[2])vx.appendChild(voiceCards[2]);
@@ -5188,14 +5166,11 @@ function ensurePersonalAlertUI(){
     const pushRow=makeRow("personalPushCategoryButtons");
     addButtons(pushRow,[{id:"personalPushFieldPopup",label:"필드보스"},{id:"personalPushFixedPopup",label:"고정보스"},{id:"personalPushWeeklyPopup",label:"주간 룻권보스"}]);
     $("personalPushAllOptions").insertBefore(pushRow,$("personalPushAllOptions").firstChild);
-    const pushTimingCard=makeTimingCard("personalPushTimingCard","알림 시각 설정",["myPush5m","myPush3m","myPush1m","myPushSpawn"]);
-    pushRow.insertAdjacentElement("afterend",pushTimingCard);
     $("personalPushOptions").querySelector("p")?.remove();
     const pf=makePopup("personalPushFieldPopup","필드보스 푸시 설정");
     const px=makePopup("personalPushFixedPopup","고정보스 푸시 설정");
     const pw=makePopup("personalPushWeeklyPopup","주간 룻권보스 푸시 설정");
     pf.appendChild($("personalPushOptions"));
-    pf.appendChild(pushTimingCard);
     const pushBossHeading=document.createElement("p");
     pushBossHeading.textContent="푸시 알림을 받을 필드보스를 선택해 주세요.";
     pushBossHeading.style.cssText="margin:12px 0 8px;color:#d8c99f;font-size:13px";
@@ -5222,7 +5197,7 @@ function ensurePersonalAlertUI(){
     pushQuietCard.appendChild(pushQuietTitle);
     if(pushQuietLabel)pushQuietCard.appendChild(pushQuietLabel);
     if(pushQuietRow)pushQuietCard.appendChild(pushQuietRow);
-    pushTimingCard.insertAdjacentElement("afterend",pushQuietCard);
+    pushRow.insertAdjacentElement("afterend",pushQuietCard);
     const addVoiceTestControl=(container)=>{
       const wrap=document.createElement("div");
       wrap.style.cssText="margin-top:14px;padding-top:12px;border-top:1px solid #526078";
@@ -5364,11 +5339,6 @@ async function openPersonalAlertSettings(){
     !("Notification" in window) ? "이 브라우저는 기기 알림을 지원하지 않습니다." :
     Notification.permission === "granted" ? "이 기기에서 Chrome 알림을 사용할 수 있습니다." :
     "푸시 ON을 선택하면 이 기기의 알림 권한을 요청합니다.";
-  $("myVoice5m").checked = false;
-  $("myVoice3m").checked = true;
-  $("myVoice1m").checked = false;
-  $("myVoiceSpawn").checked = true;
-
   $("personalVoiceQuiet").checked =
     !!s.voice_quiet_hours_enabled;
 
@@ -5670,7 +5640,6 @@ body {
 
 
   const fixedItems=getFixedBossAlertItems();
-  const voiceTimingFallbacks={"5m":$("myVoice5m").checked,"1m":$("myVoice1m").checked,"spawn":$("myVoiceSpawn").checked};
   $("personalFixedVoiceBossOptions").innerHTML = fixedItems.length
     ? fixedItems.map(item=>{
         const checked=item.keys.every(entry=>(bossSettings[entry.key]!==undefined?bossSettings[entry.key]:bossSettings[entry.legacyKey])!==false);
@@ -9734,59 +9703,6 @@ document.addEventListener("click",event=>{
     const modal=document.getElementById("personalAlertModal");
     if(!modal || modal.dataset.unifiedDesign==="1") return;
     modal.dataset.unifiedDesign="1";
-
-    // 알림 시각 선택을 각 카테고리 팝업 안에서 푸시 카드와 동일하게 표시합니다.
-    // 저장은 기존 원본 체크박스를 사용하므로 기존 DB 설정과 호환됩니다.
-    const addTimingMirror=(sourceId,popupIds,prefix,title)=>{
-      const source=document.getElementById(sourceId);
-      if(!source) return;
-      source.style.display="none";
-      popupIds.forEach(popupId=>{
-        const popup=document.getElementById(popupId);
-        const content=popup?.querySelector("[data-alert-popup-content]");
-        if(!content || content.querySelector('[data-timing-mirror="'+prefix+'"]')) return;
-        const card=source.cloneNode(true);
-        card.removeAttribute("id");
-        card.dataset.timingMirror=prefix;
-        card.style.display="block";
-        const heading=card.querySelector("h3");
-        if(heading) heading.textContent=title;
-        card.querySelectorAll('input[type="checkbox"]').forEach(input=>{
-          const originalId=input.getAttribute("id");
-          const sourceInput=originalId?source.querySelector("#"+CSS.escape(originalId)):null;
-          if(sourceInput){
-            input.checked=sourceInput.checked;
-            input.dataset.timingMirrorFor=originalId;
-          }
-        });
-        card.querySelectorAll("[id]").forEach(el=>el.removeAttribute("id"));
-        content.insertBefore(card,content.firstChild);
-      });
-    };
-    addTimingMirror("personalVoiceTimingCard",["personalVoiceFieldPopup","personalVoiceFixedPopup","personalVoiceWeeklyPopup"],"voice","음성 알림 시각");
-    addTimingMirror("personalPushTimingCard",["personalPushFieldPopup","personalPushFixedPopup","personalPushWeeklyPopup"],"push","푸시 알림 시각");
-    modal.addEventListener("change",event=>{
-      const mirror=event.target.closest("[data-timing-mirror-for]");
-      if(!mirror) return;
-      const original=document.getElementById(mirror.dataset.timingMirrorFor);
-      if(original){
-        original.checked=mirror.checked;
-        original.dispatchEvent(new Event("change",{bubbles:true}));
-        modal.querySelectorAll('[data-timing-mirror-for="'+mirror.dataset.timingMirrorFor+'"]').forEach(other=>{
-          if(other!==mirror) other.checked=mirror.checked;
-        });
-      }
-    });
-    // 팝업을 열 때마다 원본 저장값과 각 카테고리의 표시값을 동기화합니다.
-    modal.addEventListener("click",event=>{
-      const opener=event.target.closest("[data-alert-popup-open]");
-      if(!opener) return;
-      const popup=document.getElementById(opener.dataset.alertPopupOpen);
-      popup?.querySelectorAll("[data-timing-mirror-for]").forEach(mirror=>{
-        const original=document.getElementById(mirror.dataset.timingMirrorFor);
-        if(original) mirror.checked=original.checked;
-      });
-    });
 
     const style=document.createElement("style");
     style.textContent=`
