@@ -4579,9 +4579,9 @@ async function showScheduledDeviceAlert(title, body, key){
     console.warn("Chrome 기기 알림 표시 실패:", error);
   }
 }
-function dispatchScheduledBossAlert(key, voiceText, priority, notificationBody, settings){
+function dispatchScheduledBossAlert(key, voiceText, priority, notificationBody, settings, voiceCategoryAllowed=true){
   if(hasVoiceAlerted(key)) return;
-  const playVoice = shouldPlayScheduledVoice(settings);
+  const playVoice = voiceCategoryAllowed && shouldPlayScheduledVoice(settings);
   const showDeviceAlert = shouldShowScheduledDeviceAlert(settings);
   if(!playVoice && !showDeviceAlert) return;
   markVoiceAlerted(key);
@@ -4594,8 +4594,8 @@ function checkVoice(boss, at, ms) {
   const settings = myAlertSettings;
   if (!settings) return;
   const bossSettings = settings.boss_settings || {};
-  if (bossSettings.__field_voice_enabled === false) return;
-  if (isAdmin() && bossSettings.__admin_field_voice_enabled === false) return;
+  const voiceCategoryAllowed = bossSettings.__field_voice_enabled !== false &&
+    !(isAdmin() && bossSettings.__admin_field_voice_enabled === false);
   if (bossSettings[boss.id] === false) return;
 
   // 모든 보스 종류의 알림 시각은 3분 전과 출현 시각으로 고정합니다.
@@ -4603,13 +4603,13 @@ function checkVoice(boss, at, ms) {
   if (ms > 0 && ms <= 180000 && ms > 170000) {
     dispatchScheduledBossAlert(threeMinuteKey,
       `${boss.name}, 3분 전입니다.`, 2,
-      `필드 보스 ${boss.name}, 3분 전입니다.`, settings);
+      `필드 보스 ${boss.name}, 3분 전입니다.`, settings, voiceCategoryAllowed);
   }
   const spawnKey = `${user.id}-${boss.id}-${at}-spawn`;
   if (ms <= 0 && ms >= -5000) {
     dispatchScheduledBossAlert(spawnKey,
       `${boss.name}, 출현 시간입니다.`, 2,
-      `필드 보스 ${boss.name}, 출현 시간입니다.`, settings);
+      `필드 보스 ${boss.name}, 출현 시간입니다.`, settings, voiceCategoryAllowed);
   }
 }
 
@@ -4618,8 +4618,8 @@ function checkWeeklyLootVoice(nowMs=Date.now()){
   const settings=myAlertSettings;
   if(!settings) return;
   const bs=settings.boss_settings||{};
-  if(bs.__weekly_voice_enabled===false) return;
-  if(isAdmin()&&bs.__admin_weekly_voice_enabled===false) return;
+  const voiceCategoryAllowed = bs.__weekly_voice_enabled !== false &&
+    !(isAdmin() && bs.__admin_weekly_voice_enabled === false);
   const now=new Date(nowMs),today=now.getDay(),yesterday=(today+6)%7;
   weeklyLootRows.filter(r=>{
     const day=Number(r.day_of_week);
@@ -4636,12 +4636,12 @@ function checkWeeklyLootVoice(nowMs=Date.now()){
     if(ms>0&&ms<=180000&&ms>170000){
       const key=user.id+"-weekly-"+r.id+"-"+at+"-180000";
       dispatchScheduledBossAlert(key,"주간 룻권 보스 "+r.boss_name+", 3분 전입니다.",3,
-        "주간 룻권 보스 "+r.boss_name+", 3분 전입니다.",settings);
+        "주간 룻권 보스 "+r.boss_name+", 3분 전입니다.",settings,voiceCategoryAllowed);
     }
     if(ms<=0&&ms>=-5000){
       const key=user.id+"-weekly-"+r.id+"-"+at+"-spawn";
       dispatchScheduledBossAlert(key,"주간 룻권 보스 "+r.boss_name+", 출현 시간입니다.",3,
-        "주간 룻권 보스 "+r.boss_name+", 출현 시간입니다.",settings);
+        "주간 룻권 보스 "+r.boss_name+", 출현 시간입니다.",settings,voiceCategoryAllowed);
     }
   });
 }
@@ -4650,7 +4650,7 @@ function checkFixedBossVoice(nowMs=Date.now()){
   if(!user) return;
   const settings=myAlertSettings,bs=settings?.boss_settings||{};
   if(!settings) return;
-  if(bs.__fixed_voice_enabled===false) return;
+  const voiceCategoryAllowed = bs.__fixed_voice_enabled !== false;
   const now=new Date(nowMs),todayIndex=(now.getDay()+6)%7;
   (fixedBossRows||[]).forEach((row,rowIndex)=>{
     const time=String(row.time||"").trim();
@@ -4671,12 +4671,12 @@ function checkFixedBossVoice(nowMs=Date.now()){
     if(ms>0&&ms<=180000&&ms>170000){
       const key=user.id+"-"+rowIndex+"-"+scheduleDayIndex+"-"+at+"-3m";
       dispatchScheduledBossAlert(key,alertName+", 3분 전입니다.",1,
-        alertName+", 3분 전입니다.",settings);
+        alertName+", 3분 전입니다.",settings,voiceCategoryAllowed);
     }
     if(ms<=0&&ms>=-5000){
       const key=user.id+"-"+rowIndex+"-"+scheduleDayIndex+"-"+at+"-spawn";
       dispatchScheduledBossAlert(key,alertName+", 출현 시간입니다.",1,
-        alertName+", 출현 시간입니다.",settings);
+        alertName+", 출현 시간입니다.",settings,voiceCategoryAllowed);
     }
   });
 }
@@ -5022,21 +5022,21 @@ function ensurePersonalAlertUI(){
           <h3 style="margin:0 0 10px;color:#e8c879">① 일반 필드보스 음성 알림</h3>
           <label><input type="checkbox" id="personalFieldVoiceEnabled"> 일반 필드보스 음성 알림 사용</label>
           <div id="personalBossOptions" style="display:none;margin-top:8px">
-            <p style="margin:0 0 8px;color:#d8c99f;font-size:13px">음성 알림을 받을 필드보스를 선택해 주세요.</p>
+            <p style="margin:0 0 8px;color:#d8c99f;font-size:13px">알림을 받을 필드보스를 선택해 주세요.</p>
           </div>
         </div>
         <div style="padding:12px;margin:10px 0;background:#172438;border:1px solid #806b3e;border-radius:10px">
           <h3 style="margin:0 0 10px;color:#e8c879">② 주간 룻권 보스 음성 알림</h3>
           <label><input type="checkbox" id="personalWeeklyVoiceEnabled"> 주간 룻권 보스 음성 알림 사용</label>
           <div id="personalWeeklyBossOptions" style="display:none;margin-top:12px">
-            <p style="margin:0 0 8px;color:#d8c99f;font-size:13px">음성 알림을 받을 주간 룻권 보스를 선택해 주세요.</p>
+            <p style="margin:0 0 8px;color:#d8c99f;font-size:13px">알림을 받을 주간 룻권 보스를 선택해 주세요.</p>
           </div>
         </div>
         <div style="padding:12px;margin:10px 0;background:#172438;border:1px solid #806b3e;border-radius:10px">
           <h3 style="margin:0 0 10px;color:#e8c879">③ 고정보스 음성 알림</h3>
           <label><input type="checkbox" id="personalFixedVoiceEnabled"> 고정보스 음성 알림 사용</label>
           <div id="personalFixedVoiceBossOptions" style="display:none;margin-top:12px">
-            <p style="margin:0 0 8px;color:#d8c99f;font-size:13px">요일·시간별 고정보스 중 음성 알림을 받을 항목을 선택해 주세요.</p>
+            <p style="margin:0 0 8px;color:#d8c99f;font-size:13px">요일·시간별 고정보스 중 알림을 받을 항목을 선택해 주세요.</p>
           </div>
         </div>
       </div>
