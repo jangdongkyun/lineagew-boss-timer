@@ -76,17 +76,18 @@ service cloud.firestore {
       allow create: if activeMember() && request.resource.data.server_id == 1
         && request.resource.data.keys().hasOnly([
           'boss_id', 'server_id', 'cut_at', 'created_by', 'created_by_nickname',
-          'updated_at', 'updated_by', 'pending_delete_at'
+          'updated_at', 'updated_by', 'pending_delete_at', 'cut_input_at'
         ])
         && request.resource.data.keys().hasAll([
           'boss_id', 'server_id', 'cut_at', 'created_by', 'updated_at',
-          'updated_by', 'pending_delete_at'
+          'updated_by', 'pending_delete_at', 'cut_input_at'
         ])
         && request.resource.data.server_id in [1, 2, 3]
         && request.resource.data.created_by == request.auth.uid
         && request.resource.data.updated_by == request.auth.uid
         && request.resource.data.boss_id is string
         && request.resource.data.cut_at is string
+        && request.resource.data.cut_input_at is string
         && request.resource.data.updated_at is string
         && request.resource.data.pending_delete_at == null
         && (!('created_by_nickname' in request.resource.data)
@@ -99,8 +100,9 @@ service cloud.firestore {
         && request.resource.data.boss_id == resource.data.boss_id
         && request.resource.data.created_by == resource.data.created_by
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-          'cut_at', 'updated_at', 'updated_by', 'pending_delete_at'
+          'cut_at', 'cut_input_at', 'updated_at', 'updated_by', 'pending_delete_at'
         ])
+        && request.resource.data.cut_input_at is string
         && request.resource.data.updated_at is string
         && request.resource.data.updated_by == request.auth.uid
         && request.resource.data.cut_at is string
