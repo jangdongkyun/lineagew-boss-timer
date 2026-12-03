@@ -1679,14 +1679,6 @@ input,select{border-radius:8px;padding:9px 10px}
 
 
 
-<div class="panel" id="participationSection">
-  <h2>🏆 혈맹원 참여도</h2>
-  <div class="muted" style="margin-bottom:10px">
-    최근 30일간 혈맹원의 보스 컷 참여 현황을 확인합니다.
-  </div>
-  <button class="primary" id="openParticipationBtn" type="button" style="width:100%">
-    🏆 혈맹원 참여도 보기
-  </button>
 </div>
 
   <div class="panel kobot-panel" id="kobotPanel">
@@ -6059,11 +6051,6 @@ function ensureCutHistoryUI(){
           class="ghost" type="button">
           최근 컷 순서
         </button>
-
-        <button id="historyParticipationMode"
-          class="ghost" type="button">
-          혈맹원 참여도
-        </button>
       </div>
 
       <div id="cutHistoryDescription"
@@ -6098,11 +6085,6 @@ function ensureCutHistoryUI(){
 
   $("historyRecentMode").addEventListener("click",()=>{
     cutHistoryMode = "recent";
-    renderHistory();
-  });
-
-  $("historyParticipationMode").addEventListener("click",()=>{
-    cutHistoryMode = "participation";
     renderHistory();
   });
 
@@ -6199,7 +6181,6 @@ function renderHistory(){
   const modes = [
     ["historyBossMode","boss"],
     ["historyRecentMode","recent"],
-    ["historyParticipationMode","participation"]
   ];
 
   modes.forEach(([id,mode])=>{
@@ -6216,45 +6197,6 @@ function renderHistory(){
   const newestFirst = [...historyCuts]
     .filter(c=>new Date(c.cut_at).getTime()>=historySinceMs)
     .sort((a,b)=>new Date(b.cut_at).getTime()-new Date(a.cut_at).getTime());
-
-  // ---------------------------------
-  // 1. 혈맹원 참여도
-  // ---------------------------------
-  if(cutHistoryMode === "participation"){
-    description.textContent =
-      "최근 30일 혈맹원 컷 참여 순위 및 개인별 상세 기록";
-
-    content.innerHTML = `
-         <div style="margin-bottom:15px;padding:11px 12px;border-radius:8px;background:#26364d;color:#e8c879;font-size:13px">조회 기간: 오늘 기준 최근 30일</div>
-
-      <div id="participationSummary"
-        style="
-          display:grid;
-          grid-template-columns:1fr 1fr;
-          gap:10px;
-          margin-bottom:16px;
-        ">
-      </div>
-
-      <div style="
-        color:#e8c879;
-        font-weight:900;
-        margin-bottom:10px;
-      ">
-        🥇 혈맹원 참여 순위
-      </div>
-
-      <div id="participationRanking"></div>
-
-      <div id="participationMemberDetail"
-        style="margin-top:18px">
-      </div>
-    `;
-
-    renderParticipationHistory();
-
-    return;
-  }
 
   // ---------------------------------
   // 2. 컷 기록이 없는 경우
@@ -6459,84 +6401,6 @@ function renderHistory(){
       editCut(cutId);
     });
   });
-}
-
-
-// 혈맹원 월별 참여도 조회 및 개인 상세 기록
-async function renderParticipationHistory(){
-  const summaryBox=$("participationSummary");
-  const rankingBox=$("participationRanking");
-  const detailBox=$("participationMemberDetail");
-  if(!summaryBox||!rankingBox||!detailBox) return;
-
-  const serverId=1;
-  const since=new Date(Date.now()-30*24*60*60*1000).toISOString();
-
-  summaryBox.textContent="최근 30일 참여 통계를 불러오는 중입니다.";
-  rankingBox.innerHTML="";
-  detailBox.innerHTML="";
-  try{
-    const api=window.botamFirebaseAPI;
-    if(!api?.getMemberActivity) throw new Error("Firebase 참여 기록 조회 기능이 준비되지 않았습니다.");
-    const data=(await api.getMemberActivity(5000))
-      .filter(row=>new Date(row.cut_at).getTime()>=new Date(since).getTime())
-      .sort((a,b)=>new Date(b.cut_at)-new Date(a.cut_at));
-    
-
-    const grouped=new Map();
-    data.forEach(row=>{
-      if(!row.user_id) return;
-      const key=String(row.user_id);
-      const current=grouped.get(key)||{user_id:row.user_id,nickname:row.nickname||"혈맹원",total_cuts:0};
-      current.total_cuts++;
-      if(row.nickname) current.nickname=row.nickname;
-      grouped.set(key,current);
-    });
-    const rows=[...grouped.values()].sort((a,b)=>b.total_cuts-a.total_cuts||String(a.nickname).localeCompare(String(b.nickname),"ko"));
-    const totalCuts=rows.reduce((sum,row)=>sum+row.total_cuts,0);
-    summaryBox.innerHTML=`
-      <div style="background:#26364d;border-radius:10px;padding:14px;text-align:center"><div style="color:#aaa;font-size:12px">참여 회원</div><div style="color:#f0d58d;font-size:23px;font-weight:900">${rows.length}명</div></div>
-      <div style="background:#26364d;border-radius:10px;padding:14px;text-align:center"><div style="color:#aaa;font-size:12px">총 컷 참여</div><div style="color:#f0d58d;font-size:23px;font-weight:900">${totalCuts.toLocaleString()}회</div></div>`;
-    if(!rows.length){
-      rankingBox.innerHTML=`<div style="padding:22px;text-align:center;color:#aaa">최근 30일 참여 기록이 없습니다.</div>`;
-      return;
-    }
-    rankingBox.innerHTML=rows.map((row,index)=>{
-      const medals=["🥇","🥈","🥉"];
-      const medal=medals[index]||`${index+1}위`;
-      return `<button type="button" data-participation-member="${escapeHtml(String(row.user_id))}" style="width:100%;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:13px;margin-bottom:7px;border-radius:9px;border:1px solid rgba(218,185,110,.3);background:#26364d;color:#fff;text-align:left;cursor:pointer"><span style="font-weight:900">${medal} ${escapeHtml(row.nickname)}</span><span style="color:#f0d58d;font-weight:900">${row.total_cuts.toLocaleString()}회 <span style="color:#aaa;font-size:11px">상세 보기 ›</span></span></button>`;
-    }).join("");
-    detailBox.innerHTML=`<div style="padding:12px;text-align:center;color:#aaa">회원을 선택하면 최근 30일 개인별 상세 컷 기록을 확인할 수 있습니다.</div>`;
-
-    rankingBox.querySelectorAll("[data-participation-member]").forEach(button=>{
-      button.addEventListener("click",async()=>{
-        const userId=button.dataset.participationMember;
-        const member=rows.find(row=>String(row.user_id)===String(userId));
-        if(!member) return;
-        detailBox.innerHTML=`<div style="padding:15px;text-align:center;color:#aaa">${escapeHtml(member.nickname)}님의 기록을 불러오는 중입니다.</div>`;
-        try{
-          const api=window.botamFirebaseAPI;
-          if(!api?.getMemberActivity) throw new Error("Firebase 참여 기록 조회 기능이 준비되지 않았습니다.");
-          const records=(await api.getMemberActivity(5000))
-            .filter(row=>String(row.user_id)===String(userId) && new Date(row.cut_at).getTime()>=new Date(since).getTime())
-            .sort((a,b)=>new Date(b.cut_at)-new Date(a.cut_at));
-          
-          const bossMap=new Map(bosses.map(b=>[String(b.id),b.name]));
-          detailBox.innerHTML=`<div style="color:#e8c879;font-weight:900;margin-bottom:10px">${escapeHtml(member.nickname)} · 최근 30일 상세 기록 ${records.length}건</div>${records.length?records.map((record,index)=>{
-            const bossName=record.boss_name||bossMap.get(String(record.boss_id))||"알 수 없는 보스";
-            return `<div style="display:flex;justify-content:space-between;gap:10px;padding:11px;margin-bottom:6px;background:#26364d;border-radius:8px"><div><div style="font-weight:900">${index+1}. ${escapeHtml(bossName)}</div><div style="font-size:11px;color:#aaa;margin-top:4px">${formatDate(record.cut_at)}</div></div><div style="color:#aaa;font-size:11px;align-self:center">컷 참여</div></div>`;
-          }).join(""):`<div style="padding:20px;text-align:center;color:#aaa">상세 기록이 없습니다.</div>`}`;
-        }catch(error){
-          detailBox.innerHTML=`<div style="padding:15px;color:#ff9999">상세 기록 조회 실패: ${escapeHtml(error.message||String(error))}</div>`;
-        }
-      });
-    });
-  }catch(error){
-    summaryBox.innerHTML=`<div style="grid-column:1/-1;padding:15px;color:#ff9999">참여 통계 조회 실패: ${escapeHtml(error.message||String(error))}</div>`;
-    rankingBox.innerHTML="";
-    detailBox.innerHTML="";
-    console.error("참여도 조회 오류:",error);
-  }
 }
 
 
@@ -8393,124 +8257,6 @@ firebaseApiReady.then(api=>{
   });
 }).catch(error=>console.error("Firebase 최초 로그인 상태 확인 실패:",error));
 
-
-
-function ensureParticipationUI(){
-  if(!$("participationModal")){
-    const modal = document.createElement("div");
-    modal.id = "participationModal";
-    modal.style.cssText = `
-      display:none;
-      position:fixed;
-      inset:0;
-      z-index:100000;
-      background:rgba(0,0,0,.95);
-      overflow-y:auto;
-      padding:15px;
-      box-sizing:border-box;
-    `;
-
-    modal.innerHTML = `
-      <div style="
-        max-width:850px;
-        margin:10px auto;
-        padding:16px;
-        background:#101a2b;
-        border:1px solid #806b3e;
-        border-radius:14px;
-        color:#fff;
-      ">
-        <div style="
-          display:flex;
-          justify-content:space-between;
-          align-items:center;
-          gap:8px;
-          margin-bottom:16px;
-        ">
-          <b style="font-size:19px;color:#e8c879">
-            🏆 혈맹원 참여도
-          </b>
-          <button id="closeParticipationBtn"
-            class="danger" type="button">
-            닫기 ✕
-          </button>
-        </div>
-
-      <div style="margin-bottom:15px;padding:11px 12px;border-radius:8px;background:#26364d;color:#e8c879;font-size:13px">조회 기간: 오늘 기준 최근 30일</div>
-
-        <div id="participationSummary"
-          style="
-            display:grid;
-            grid-template-columns:1fr 1fr;
-            gap:10px;
-            margin-bottom:16px;
-          ">
-        </div>
-
-        <div style="
-          color:#e8c879;
-          font-weight:900;
-          margin-bottom:10px;
-        ">
-          🥇 혈맹원 참여 순위
-        </div>
-
-        <div id="participationRanking"></div>
-
-        <div id="participationMemberDetail"
-          style="margin-top:18px">
-        </div>
-      </div>
-    `;
-
-    document.body.appendChild(modal);
-
-    modal.addEventListener("click",e=>{
-      if(e.target === modal){
-        modal.style.display = "none";
-      }
-    });
-
-
-
-
-    
-    $("closeParticipationBtn").addEventListener("click",()=>{
-      closeBackPopup("participationModal");
-    });
-
-  }
-}
-
-
-// 참여도 버튼은 컷 히스토리 화면과 독립적으로 동작
-if(!document.documentElement.dataset.participationDelegated){
-  document.documentElement.dataset.participationDelegated = "true";
-  document.addEventListener("click",event=>{
-    const button = event.target && event.target.closest
-      ? event.target.closest("#openParticipationBtn")
-      : null;
-    if(!button) return;
-    event.preventDefault();
-    openParticipationHistory().catch(error=>{
-      console.error("혈맹원 참여도 조회 실패:",error);
-      alert("혈맹원 참여도를 불러오지 못했습니다: "+(error.message||String(error)));
-    });
-  });
-}
-
-// 참여도 화면 열기
-async function openParticipationHistory(){
-  ensureParticipationUI();
-
-  const modal = $("participationModal");
-  if(!modal) return;
-
-  openBackPopup("participationModal");
-  modal.style.display = "block";
-
-  await renderParticipationHistory();
-}
 
 
 // 고정보스 시간표 데이터
