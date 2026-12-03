@@ -1308,8 +1308,7 @@ input,select{border-radius:8px;padding:9px 10px}
 #personalAlertModal [id^="personalFixedPush"],
 #personalAlertModal [id^="personalWeeklyPush"],
 #personalAlertModal [data-personal-push-test],
-#personalAlertTestBar [data-personal-push-test],
-#personalAlertModal #personalVoiceTimingCard { display:none !important; }
+#personalAlertTestBar [data-personal-push-test] { display:none !important; }
 #personalAlertModal label:has(#personalPushEnabled) { display:flex !important; }
 #personalAlertModal .muted:has(+ label #personalPushEnabled) { display:block !important; }
 
@@ -5351,15 +5350,6 @@ async function openPersonalAlertSettings(){
   if($("personalVoiceSelect")) $("personalVoiceSelect").value = s.voice_name || "";
   updatePersonalVoiceSections();
 
-  const pushSettings = {};
-  const bossSettings = s.boss_settings || {};
-  document.querySelectorAll("[data-alert-category-timing]").forEach(input=>{
-    const [channel,category,key]=input.dataset.alertCategoryTiming.split(":");
-    const source=channel==="voice"?bossSettings:pushSettings;
-    const storedKey="__"+category+"_"+channel+"_"+key;
-    const globalKey=channel+"_alert_"+key;
-    input.checked=source[storedKey]!==undefined?source[storedKey]!==false:s[globalKey]===true || (key!=="3m" && key!=="spawn" && s[globalKey]!==false);
-  });
   $("personalFieldVoiceEnabled").checked = bossSettings.__field_voice_enabled !== false;
   $("personalWeeklyVoiceEnabled").checked = true;
   $("personalFixedVoiceEnabled").checked = bossSettings.__fixed_voice_enabled !== false;
@@ -5931,10 +5921,6 @@ async function savePersonalAlertSettings(){
     entries.forEach(entry=>{bossSettings[entry.key]=el.checked;});
   });
   document.querySelectorAll("[data-personal-fixed-voice-timing]").forEach(el=>{bossSettings[el.dataset.personalFixedVoiceTiming]=el.checked;});
-  document.querySelectorAll("[data-alert-category-timing^='voice:']").forEach(input=>{
-    const [channel,category,key]=input.dataset.alertCategoryTiming.split(":");
-    bossSettings["__"+category+"_voice_"+key]=input.checked;
-  });
 
   const updated = {
     ...myAlertSettings,
@@ -9876,35 +9862,10 @@ document.addEventListener("click",event=>{
         background:linear-gradient(145deg,#29384d,#172235)!important;color:#f3d99d!important;
         border-radius:11px!important;font-weight:900!important
       }
-      #personalAlertModal #personalVoiceTimingCard,
-      #personalAlertModal #personalPushTimingCard,
       #personalAlertModal #personalVoiceQuietCard,
       #personalAlertModal #personalPushQuietCard{
         padding:12px!important;border:1px solid #806b3e!important;border-radius:12px!important;
         background:linear-gradient(145deg,#202e42,#141e2d)!important
-      }
-      #personalAlertModal #personalVoiceTimingCard,
-      #personalAlertModal #personalPushTimingCard{display:none!important}
-      #personalAlertModal .personal-alert-submodal [data-timing-mirror]{
-        display:block!important;padding:12px!important;margin:0 0 12px!important;
-        border:1px solid #806b3e!important;border-radius:12px!important;
-        background:linear-gradient(145deg,#202e42,#141e2d)!important;
-      }
-      #personalAlertModal .personal-alert-submodal [data-timing-mirror] h3{
-        margin:0 0 10px!important;padding-bottom:8px!important;
-      }
-      #personalAlertModal .personal-alert-submodal [data-timing-mirror] > div{
-        display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important;
-      }
-      #personalAlertModal .personal-alert-submodal [data-timing-mirror] label{
-        display:flex!important;align-items:center!important;justify-content:flex-start!important;
-        min-height:46px!important;margin:0!important;padding:9px 10px!important;
-        border:1px solid #53627a!important;border-radius:10px!important;
-        background:linear-gradient(145deg,#27364b,#151f30)!important;
-        color:#fff0c8!important;font-size:13px!important;
-      }
-      #personalAlertModal .personal-alert-submodal [data-timing-mirror] input[type=checkbox]{
-        width:19px!important;height:19px!important;flex:0 0 19px!important;accent-color:#e2b95f!important;
       }
       #personalAlertModal #personalFixedVoiceBossOptions>div,
       #personalAlertModal #personalFixedPushBossOptions>div{
@@ -9954,10 +9915,6 @@ document.addEventListener("click",event=>{
         #personalAlertModal #personalFixedPushBossOptions{gap:6px!important}
         #personalAlertModal #personalFixedPushBossOptions>.personal-fixed-push-item{padding:7px!important}
         #personalAlertModal .personal-fixed-push-card{font-size:11px!important}
-      }
-      #personalAlertModal #personalVoiceTimingCard label,
-      #personalAlertModal #personalPushTimingCard label{
-        min-height:39px!important;justify-content:flex-start
       }
       /* 주간 룻권 음성 선택: 요일/시간 필터와 보스 카드를 분리해 정돈 */
       #personalAlertModal #personalWeeklyBossOptions{
