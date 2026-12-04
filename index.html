@@ -1846,8 +1846,8 @@ function loadPublicDeviceAlertSettings(){
   };
   try{
     const saved=JSON.parse(localStorage.getItem("botam_chrome_device_alert_settings_v1")||"null");
-    myAlertSettings=saved&&typeof saved==="object"?{...defaults,...saved}:defaults;
-  }catch(_){myAlertSettings=defaults;}
+    myAlertSettings=normalizeBossAlertTimings(saved&&typeof saved==="object"?{...defaults,...saved}:defaults);
+  }catch(_){myAlertSettings=normalizeBossAlertTimings(defaults);}
   applyVoiceMasterState();
 }
 
@@ -2102,6 +2102,19 @@ document.addEventListener("keydown",event=>{
 
 // Firebase에서 개인 알림 설정 불러오기
 
+// 음성/기기 알림은 3분 전과 출현 시각만 사용합니다. 기존 저장값도 실행 시 통일합니다.
+function normalizeBossAlertTimings(settings){
+  return {
+    ...(settings||{}),
+    voice_alert_5m:false,
+    voice_alert_3m:true,
+    voice_alert_1m:false,
+    voice_alert_30s:false,
+    voice_alert_10s:false,
+    voice_alert_spawn:true
+  };
+}
+
 async function loadMyAlertSettings() {
   if (!user) return;
 
@@ -2167,21 +2180,21 @@ async function loadMyAlertSettings() {
       console.error("개인 알림 기본 설정 저장 실패:", saveError);
       // 기본 설정 생성 실패는 화면 진입을 막지 않습니다.
       // 메모리 기본값으로 화면을 열고, 사용자가 저장할 때 다시 서버 저장을 시도합니다.
-      myAlertSettings = defaultSettings;
+      myAlertSettings = normalizeBossAlertTimings(defaultSettings);
       window.personalAlertLoadWarning = "개인 알림 기본 설정을 서버에 처음 저장하지 못했습니다. 화면에서 설정한 뒤 ‘개인설정 저장’을 눌러 다시 시도해 주세요.";
       applyVoiceMasterState();
 
       return;
     }
 
-    myAlertSettings = savedData;
+    myAlertSettings = normalizeBossAlertTimings(savedData);
     applyVoiceMasterState();
 
     return;
   }
 
   // 기존 설정이 있으면 그대로 사용
-  myAlertSettings = { ...data, push_enabled: data.push_enabled === true };
+  myAlertSettings = normalizeBossAlertTimings({ ...data, push_enabled: data.push_enabled === true });
   applyVoiceMasterState();
 
 }
@@ -4014,7 +4027,8 @@ function checkVoice(boss, at, ms) {
     !(isAdmin() && bossSettings.__admin_field_voice_enabled === false);
   if (bossSettings[boss.id] === false) return;
 
-  // 모든 보스 종류의 알림 시각은 3분 전과 출현 시각으로 고정합니다.
+  // 필드보스의 다음 출현 시각은 최신 컷 등록 시각 + 재출현 주기로 계산합니다.
+  // 음성 알림과 Chrome 기기 알림은 같은 계산 결과로 3분 전/출현만 발송합니다.
   const threeMinuteKey = `${user.id}-${boss.id}-${at}-180000`;
   if (ms > 0 && ms <= 180000 && ms > 170000) {
     dispatchScheduledBossAlert(threeMinuteKey,
@@ -4309,7 +4323,7 @@ function installPersonalDayFilter(containerId, itemSelector, getDay){
 }
 
 function getFixedAlertTimingOptions(){
-  return [{key:"5m",label:"5분 전"},{key:"1m",label:"1분 전"},{key:"spawn",label:"출현"}];
+  return [{key:"3m",label:"3분 전"},{key:"spawn",label:"출현"}];
 }
 function renderFixedAlertTimingDetails(){ return ""; }
 
