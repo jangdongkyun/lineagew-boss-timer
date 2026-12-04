@@ -6305,9 +6305,9 @@ function kobotIsQueryIntent(compact){
   return /(언제|몇시|몇분|누가|누구|입력했|기록했|컷했|출현|나와|나오지|예정|다음보스|가장빨리|제일빨리|임박|현황|상태|몇마리|몇개|오늘|어제|내가|접속|온라인|참여율|참여현황|도움말|사용법|명령어)/.test(compact);
 }
 async function kobotRefreshQueryCuts(){
-  const api=window.botamFirebaseAPI;
-  if(!api?.getCuts) throw new Error("Firebase 컷 기록 기능이 준비되지 않았습니다.");
-  cuts=(await api.getCuts(150))||[];
+  // 컷 데이터는 메인 화면의 단일 watchCuts 실시간 구독이 계속 최신 상태로 유지합니다.
+  // 코봇 질문마다 getCuts()를 다시 호출하면 Firestore 읽기만 반복되므로 로컬 동기화 데이터를 사용합니다.
+  return cuts;
 }
 async function kobotAnswerBossQuery(boss,compact){
   if(!boss){
