@@ -17,27 +17,9 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.role == 'admin';
     }
 
-    match /public_members/{userId} {
-      // Active members may read only the deliberately limited roster fields.
-      allow read: if activeMember();
-      // A member may create/update only their own public row, and its values
-      // must match the profile after the same atomic write.
-      allow create, update: if admin() || (signedIn() && userId == request.auth.uid
-        && request.resource.data.keys().hasOnly([
-          'nickname', 'character_class', 'role', 'account_status', 'created_at'
-        ])
-        && request.resource.data.nickname == getAfter(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.nickname
-        && request.resource.data.get('character_class', '') == getAfter(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.get('character_class', '')
-        && request.resource.data.role == getAfter(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.role
-        && request.resource.data.account_status == getAfter(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.account_status
-        && request.resource.data.created_at == getAfter(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.created_at);
-      allow delete: if admin();
-    }
-
     match /profiles/{userId} {
-      // A member may read only their own full profile. Other members are exposed
-      // through getPublicMembers, which returns a strict public-field allowlist.
-      allow read: if signedIn() && (userId == request.auth.uid || admin());
+      // A signed-in user reads their own profile; only administrators may read others.
+      allow read: if signedIn() && userId == request.auth.uid;
       allow create: if signedIn() && userId == request.auth.uid
         && request.resource.data.keys().hasOnly([
           'id', 'email', 'nickname', 'role', 'account_status',
@@ -53,115 +35,44 @@ service cloud.firestore {
         && request.resource.data.last_server_id == 1
         && request.resource.data.created_at is string
         && request.resource.data.updated_at is string;
-      allow delete: if false;
-      allow update: if (activeMember() && userId == request.auth.uid
+      allow update: if activeMember() && userId == request.auth.uid
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nickname', 'character_class', 'updated_at'])
         && (!('nickname' in request.resource.data) || (request.resource.data.nickname is string && request.resource.data.nickname.size() >= 1 && request.resource.data.nickname.size() <= 24))
         && (!('character_class' in request.resource.data) || request.resource.data.character_class == null || (request.resource.data.character_class is string && request.resource.data.character_class.size() <= 40))
-        && (!('updated_at' in request.resource.data) || request.resource.data.updated_at is string))
-        || (signedIn() && userId == request.auth.uid
-          && resource.data.account_status == 'pending'
-          && request.resource.data.account_status == 'active'
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['account_status', 'updated_at'])
-          && request.resource.data.updated_at is string)
-        || (admin() && userId != request.auth.uid
-          && resource.data.role != 'admin'
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['account_status', 'updated_at'])
-          && request.resource.data.account_status in ['active', 'banned', 'withdrawn']
-          && request.resource.data.updated_at is string);
+        && (!('updated_at' in request.resource.data) || request.resource.data.updated_at is string);
+      allow delete: if false;
     }
 
     match /bosses/{bossId} {
-      allow read: if activeMember();
+      allow read: if true;
       allow write: if admin();
     }
 
     match /cut_records/{recordId} {
-      allow read: if activeMember();
-
-      // 작성자 정보를 저장하지 않는 단일 서버 컷 기록
-      allow create: if activeMember()
-        && request.resource.data.keys().hasOnly([
-          'boss_id', 'server_id', 'cut_at',
-          'updated_at', 'pending_delete_at', 'cut_input_at'
+      // 공개 이용자는 보스 ID를 문서 ID로 사용해 최신 컷 시각 한 건만 저장합니다.
+      allow read: if true;
+      allow create, update: if request.resource.data.keys().hasOnly([
+          'boss_id', 'server_id', 'cut_at', 'cut_input_at', 'updated_at'
         ])
         && request.resource.data.keys().hasAll([
-          'boss_id', 'server_id', 'cut_at',
-          'updated_at', 'pending_delete_at', 'cut_input_at'
+          'boss_id', 'server_id', 'cut_at', 'cut_input_at', 'updated_at'
         ])
+        && recordId == request.resource.data.boss_id
         && request.resource.data.server_id == 1
         && request.resource.data.boss_id is string
         && request.resource.data.cut_at is string
         && request.resource.data.cut_input_at is string
         && request.resource.data.updated_at is string
-        && request.resource.data.pending_delete_at == null;
-
-      // 보스와 서버는 유지하고 컷 관련 정보만 수정
-      allow update: if activeMember()
-        && request.resource.data.get('server_id', null)
-          == resource.data.get('server_id', null)
-        && resource.data.get('server_id', 1) == 1
-        && request.resource.data.get('boss_id', null)
-          == resource.data.get('boss_id', null)
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-          'cut_at', 'cut_input_at', 'updated_at', 'pending_delete_at'
-        ])
-        && request.resource.data.cut_at is string
-        && request.resource.data.cut_input_at is string
-        && request.resource.data.updated_at is string
-        && (request.resource.data.pending_delete_at == null
-          || request.resource.data.pending_delete_at is string);
-
-      allow delete: if admin() || activeMember();
-    }
-    match /cut_record_history/{historyId} {
-      allow read, write: if false;
-    }
-    match /monthly_participation_summary/{summaryId} {
-      allow read: if activeMember();
-      allow write: if false;
-      allow delete: if false;
-    }
-
-    match /member_activity_log/{logId} {
-      allow read: if admin();
-      allow write: if false;
-      allow delete: if false;
-    }
-
-    match /member_access/{requestId} {
-      allow read: if admin();
-      // New members may submit only their own pending application. Profile and
-      // application are committed together, and the profile can never be self-approved.
-      allow create: if signedIn() && requestId == request.auth.uid
-        && request.resource.data.keys().hasOnly([
-          'user_id', 'email', 'nickname', 'status', 'requested_at', 'created_at'
-        ])
-        && request.resource.data.user_id == request.auth.uid
-        && request.resource.data.email == request.auth.token.email
-        && request.resource.data.nickname is string
-        && request.resource.data.nickname.size() >= 1
-        && request.resource.data.nickname.size() <= 24
-        && request.resource.data.status == 'pending'
-        && request.resource.data.requested_at is string
-        && request.resource.data.created_at is string
-        && getAfter(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.account_status == 'pending'
-        && getAfter(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.nickname == request.resource.data.nickname;
-      allow update: if admin()
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'reviewed_at', 'reviewed_by'])
-        && request.resource.data.status in ['approved', 'rejected']
-        && request.resource.data.reviewed_at is string
-        && request.resource.data.reviewed_by == request.auth.uid;
-      allow delete: if admin() || (signedIn() && requestId == request.auth.uid
-        && getAfter(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.account_status == 'active');
-    }
-
-    match /account_recovery_requests/{requestId} {
-      allow read: if admin();
-      allow write: if false;
+        && exists(/databases/$(database)/documents/bosses/$(request.resource.data.boss_id))
+        && get(/databases/$(database)/documents/bosses/$(request.resource.data.boss_id)).data.get('is_active', true) == true;
+      // 일반 이용자는 컷 기록을 삭제할 수 없습니다. 관리자만 누적 데이터 정리 가능.
       allow delete: if admin();
     }
-
+    match /cut_record_history/{historyId} {
+      allow read: if admin();
+      allow create, update: if false;
+      allow delete: if admin();
+    }
     match /user_alert_settings/{userId} {
       allow read: if activeMember() && (userId == request.auth.uid || admin());
       allow create, update: if activeMember() && userId == request.auth.uid
@@ -204,12 +115,12 @@ service cloud.firestore {
     }
 
     match /fixed_boss_schedule/{scheduleId} {
-      allow read: if activeMember();
+      allow read: if true;
       allow write: if admin();
     }
 
     match /weekly_loot_schedule/{scheduleId} {
-      allow read: if activeMember();
+      allow read: if true;
       allow write: if admin();
     }
 

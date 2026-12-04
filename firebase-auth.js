@@ -8,41 +8,12 @@ import {
   updatePassword
 } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
 import { getProfile } from "./firebase-data.js";
-import { doc, writeBatch } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
+import { doc, setDoc } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 
 function getAuth() {
   const auth = window.botamFirebase?.auth;
   if (!auth) throw new Error("Firebase 인증이 아직 초기화되지 않았습니다.");
   return auth;
-}
-
-async function ensureActiveMember(user, profile) {
-  if (profile.account_status !== "pending") return profile;
-  const db = window.botamFirebase?.db;
-  if (!db) throw new Error("Firebase 데이터베이스가 아직 초기화되지 않았습니다.");
-  const now = new Date().toISOString();
-  const batch = writeBatch(db);
-  batch.update(doc(db, "profiles", user.uid), {
-    account_status: "active",
-    updated_at: now
-  });
-  batch.set(doc(db, "public_members", user.uid), {
-    nickname: profile.nickname || "",
-    character_class: profile.character_class || "",
-    role: profile.role || "member",
-    account_status: "active",
-    created_at: profile.created_at || now
-  });
-  batch.delete(doc(db, "member_access", user.uid));
-  try {
-    await batch.commit();
-    return { ...profile, account_status: "active", updated_at: now };
-  } catch (error) {
-    // A parallel auth-state callback may have completed the same activation.
-    const latest = await getProfile(user.uid).catch(() => null);
-    if (latest?.account_status === "active") return latest;
-    throw error;
-  }
 }
 
 export async function firebaseSignUp(email, password, nickname) {
@@ -56,8 +27,7 @@ export async function firebaseSignUp(email, password, nickname) {
     const db = window.botamFirebase?.db;
     if (!db) throw new Error("Firebase 데이터베이스가 아직 초기화되지 않았습니다.");
     const now = new Date().toISOString();
-    const batch = writeBatch(db);
-    batch.set(doc(db, "profiles", credential.user.uid), {
+    await setDoc(doc(db, "profiles", credential.user.uid), {
       id: credential.user.uid,
       email: normalizedEmail,
       nickname: cleanNickname,
@@ -67,14 +37,6 @@ export async function firebaseSignUp(email, password, nickname) {
       created_at: now,
       updated_at: now
     });
-    batch.set(doc(db, "public_members", credential.user.uid), {
-      nickname: cleanNickname,
-      character_class: "",
-      role: "member",
-      account_status: "active",
-      created_at: now
-    });
-    await batch.commit();
     await signOut(getAuth());
     return { email: normalizedEmail, status: "active" };
   } catch (error) {
@@ -90,7 +52,10 @@ export async function firebaseSignIn(email, password) {
   const credential = await signInWithEmailAndPassword(getAuth(), normalizedEmail, password);
   try {
     let profile = await getProfile(credential.user.uid);
-    profile = await ensureActiveMember(credential.user, profile);
+    if (profile.role !== "admin") {
+      await signOut(getAuth());
+      throw new Error("관리자 계정만 로그인할 수 있습니다.");
+    }
     if (profile.account_status !== "active") {
       await signOut(getAuth());
       throw new Error("이용할 수 없는 계정입니다.");
@@ -116,7 +81,11 @@ export function watchFirebaseAuth(callback, onError = console.error) {
     }
     try {
       let profile = await getProfile(user.uid);
-      profile = await ensureActiveMember(user, profile);
+      if (profile.role !== "admin") {
+        await signOut(getAuth());
+        callback({ user: null, profile: null });
+        return;
+      }
       if (profile.account_status !== "active") {
         await signOut(getAuth());
         callback({ user: null, profile: null, error: new Error("이용이 중지된 계정입니다.") });
