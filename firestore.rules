@@ -19,7 +19,7 @@ service cloud.firestore {
 
     match /profiles/{userId} {
       // A signed-in user reads their own profile; only administrators may read others.
-      allow read: if signedIn() && (userId == request.auth.uid || admin());
+      allow read: if signedIn() && userId == request.auth.uid;
       allow create: if signedIn() && userId == request.auth.uid
         && request.resource.data.keys().hasOnly([
           'id', 'email', 'nickname', 'role', 'account_status',
@@ -73,18 +73,6 @@ service cloud.firestore {
       allow create, update: if false;
       allow delete: if admin();
     }
-    match /monthly_participation_summary/{summaryId} {
-      allow read: if activeMember();
-      allow write: if false;
-      allow delete: if false;
-    }
-
-    match /member_activity_log/{logId} {
-      allow read: if admin();
-      allow write: if false;
-      allow delete: if false;
-    }
-
     match /user_alert_settings/{userId} {
       allow read: if activeMember() && (userId == request.auth.uid || admin());
       allow create, update: if activeMember() && userId == request.auth.uid
