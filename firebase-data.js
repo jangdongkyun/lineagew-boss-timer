@@ -1,7 +1,7 @@
 // Firebase Firestore data layer for the staging migration.
 // Firebase Firestore data layer for the Spark-compatible migration staging branch.
 import {
-  collection, doc, getDoc, getDocs, query, where, orderBy, limit, startAfter, onSnapshot, setDoc, updateDoc, writeBatch, runTransaction
+  collection, doc, getDoc, getDocs, query, where, orderBy, limit, onSnapshot, setDoc, updateDoc, writeBatch
 } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 
 function getDb() {
@@ -45,20 +45,73 @@ export async function getBosses() {
     .sort((a, b) => String(a.name || "").localeCompare(String(b.name || ""), "ko"));
 }
 
-export async function getCuts(serverId = 1, maxRows = 500, includePending = false) {
-  const safeLimit = Math.max(1, Math.min(2000, Number(maxRows) || 500));
-  // 필수 컷 시각 필드 기준으로 조회 범위를 제한한 뒤 등록 시각순으로 정렬합니다.
-  // 보스별 원본은 최대 3개 보관하므로 현재 운영 데이터는 충분히 포함됩니다.
-  const snap = await getDocs(query(
-    collection(getDb(), "cut_records"),
-    orderBy("cut_at", "desc"),
-    limit(safeLimit)
-  ));
-  return sortCutsByRegistration(
-    snap.docs.map(d => ({ id: d.id, ...d.data() }))
-      .filter(row => Number(row.server_id || 1) === Number(serverId))
-      .filter(row => includePending || !row.pending_delete_at)
-  );
+let cutCompactionPromise = null;
+
+async function compactLegacyCutRecordsForAdmin() {
+  if (cutCompactionPromise) return cutCompactionPromise;
+  cutCompactionPromise = (async () => {
+    const uid = window.botamFirebase?.auth?.currentUser?.uid;
+    if (!uid) return;
+    const profile = await getProfile(uid);
+    if (profile.role !== "admin" || profile.account_status !== "active") return;
+
+    const db = getDb();
+    const snap = await getDocs(collection(db, "cut_records"));
+    const grouped = new Map();
+    snap.docs.forEach(item => {
+      const row = item.data();
+      const bossId = String(row.boss_id || "");
+      if (!bossId || Number(row.server_id || 1) !== 1) return;
+      const previous = grouped.get(bossId);
+      if (!previous || new Date(row.cut_at || 0).getTime() > new Date(previous.data.cut_at || 0).getTime()) {
+        grouped.set(bossId, { ref: item.ref, id: item.id, data: row });
+      }
+    });
+
+    // 먼저 보스별 최신 1건을 보스 ID 문서에 고정한 뒤, 나머지 누적 문서를 삭제합니다.
+    const keepIds = new Set();
+    const keepBatch = writeBatch(db);
+    let keepCount = 0;
+    for (const [bossId, item] of grouped) {
+      const canonicalRef = doc(db, "cut_records", bossId);
+      keepIds.add(bossId);
+      keepBatch.set(canonicalRef, {
+        boss_id: bossId,
+        server_id: 1,
+        cut_at: cutTimestamp(item.data.cut_at),
+        cut_input_at: String(item.data.cut_input_at || item.data.updated_at || item.data.cut_at),
+        updated_at: new Date().toISOString()
+      });
+      keepCount++;
+      if (keepCount >= 450) break;
+    }
+    if (keepCount) await keepBatch.commit();
+
+    const deleteRefs = snap.docs
+      .filter(item => !keepIds.has(item.id))
+      .map(item => item.ref);
+    for (let offset = 0; offset < deleteRefs.length; offset += 450) {
+      const batch = writeBatch(db);
+      deleteRefs.slice(offset, offset + 450).forEach(ref => batch.delete(ref));
+      await batch.commit();
+    }
+  })().catch(error => {
+    cutCompactionPromise = null;
+    throw error;
+  });
+  return cutCompactionPromise;
+}
+
+export async function getCuts(serverId = 1, maxRows = 500) {
+  const db = getDb();
+  if (Number(serverId) !== 1) return [];
+  await compactLegacyCutRecordsForAdmin();
+  const snap = await getDocs(collection(db, "cut_records"));
+  return snap.docs
+    .filter(item => item.id === String(item.data().boss_id || ""))
+    .map(item => ({ id: item.id, ...item.data() }))
+    .sort((a, b) => new Date(b.cut_at || 0) - new Date(a.cut_at || 0))
+    .slice(0, Math.max(1, Math.min(500, Number(maxRows) || 500)));
 }
 
 function cutTimestamp(value) {
@@ -67,210 +120,35 @@ function cutTimestamp(value) {
   return date.toISOString();
 }
 
-
-
-async function readBossCutDocs(tx, db, bossId) {
-  // Merge the former server partitions into one timeline per boss.
-  const records = collection(db, "cut_records");
-  const stringQuery = query(records, where("boss_id", "==", String(bossId)));
-  const numericId = Number(bossId);
-  const numericQuery = Number.isFinite(numericId)
-    ? query(records, where("boss_id", "==", numericId))
-    : null;
-  // Read matching documents through the active transaction exactly once.
-  const [stringSnap, numericSnap] = await Promise.all([
-    tx.get(stringQuery),
-    numericQuery ? tx.get(numericQuery) : Promise.resolve(null)
-  ]);
-  const docs = [...stringSnap.docs, ...(numericSnap ? numericSnap.docs : [])]
-    .filter((item, index, all) => all.findIndex(other => other.id === item.id) === index);
-  return docs.map(item => ({ ref: item.ref, id: item.id, data: item.data() }));
-}
-
-
-
-export async function addCut({ bossId, serverId, cutAt }) {
+export async function addCut({ bossId, cutAt }) {
   const db = getDb();
-  const sid = 1, boss = String(bossId || ""), timestamp = cutTimestamp(cutAt);
+  const boss = String(bossId || "");
+  const timestamp = cutTimestamp(cutAt);
   if (!boss) throw new Error("보스 이름을 확인해 주세요.");
-  const bossRef = doc(db, "bosses", boss), recordRef = doc(collection(db, "cut_records"));
-  const bossSnap = await getDoc(bossRef);
+  const bossSnap = await getDoc(doc(db, "bosses", boss));
   if (!bossSnap.exists() || bossSnap.data().is_active === false) throw new Error("활성 보스를 찾을 수 없습니다.");
-  const now = new Date().toISOString(), pendingAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
-  const record = { boss_id: boss, server_id: sid, cut_at: timestamp, cut_input_at: now,
-     updated_at: now,  pending_delete_at: null };
-
-  // 신규 컷 본문을 먼저 저장합니다. 이력 기록의 권한/규칙 오류가
-  // 핵심 컷 등록까지 롤백시키지 않도록 저장 경로를 분리합니다.
-  await setDoc(recordRef, record);
-
-  // 관리자 세션에서만 기존 보스별 3개 보관 정책을 정리합니다.
-  // 공개 방문자는 신규 등록만 가능하므로 다른 사람의 컷 문서는 수정/삭제하지 않습니다.
-  if (window.botamFirebase?.auth?.currentUser?.uid) {
-    try {
-      await runTransaction(db, async tx => {
-        const rows = (await readBossCutDocs(tx, db, boss)).sort((a,b) =>
-          new Date(b.data.cut_input_at || b.data.updated_at || b.data.cut_at || 0) -
-          new Date(a.data.cut_input_at || a.data.updated_at || a.data.cut_at || 0)
-        );
-        rows.forEach((row, index) => {
-          if (index < 2) {
-            if (row.data.pending_delete_at) {
-              tx.update(row.ref, { pending_delete_at: null, updated_at: now });
-            }
-          } else if (index === 2) {
-            tx.update(row.ref, { pending_delete_at: pendingAt, updated_at: now });
-          } else {
-            tx.delete(row.ref);
-          }
-        });
-      });
-    } catch (cleanupError) {
-      console.warn("보스별 이전 컷 기록 정리는 보류했지만 신규 컷 저장은 완료되었습니다.", cleanupError);
-    }
-  }
-  return { ok: true, id: recordRef.id };
-}
-
-export async function updateCutTime({ recordId, serverId, cutAt }) {
-  const db = getDb(), uid = window.botamFirebase?.auth?.currentUser?.uid;
-  const id = String(recordId || ""), timestamp = cutTimestamp(cutAt);
-  if (!uid) throw new Error("로그인이 필요합니다.");
-  if (!id) throw new Error("수정할 기록을 확인해 주세요.");
-
-  const recordRef = doc(db, "cut_records", id);
   const now = new Date().toISOString();
-  const pendingAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
-
-  await runTransaction(db, async tx => {
-    const snap = await tx.get(recordRef);
-    if (!snap.exists()) throw new Error("수정할 컷 기록이 없습니다.");
-
-    const old = snap.data();
-    const rows = await readBossCutDocs(tx, db, old.boss_id);
-
-    if (!rows.some(row => row.id === id)) {
-      throw new Error("수정할 컷 기록을 찾을 수 없습니다.");
-    }
-
-    const ordered = rows.map(row => ({
-      ...row,
-      data: row.id === id
-        ? { ...row.data, cut_at: timestamp, cut_input_at: now, updated_at: now }
-        : row.data
-    })).sort((a, b) =>
-      new Date(b.data.cut_input_at || b.data.updated_at || b.data.cut_at || 0) -
-      new Date(a.data.cut_input_at || a.data.updated_at || a.data.cut_at || 0)
-    );
-
-    ordered.forEach((row, index) => {
-      if (index < 2) {
-        tx.update(row.ref, {
-          ...(row.id === id ? { cut_at: timestamp, cut_input_at: now } : {}),
-          pending_delete_at: null,
-          updated_at: now
-        });
-      } else if (index === 2) {
-        tx.update(row.ref, {
-          ...(row.id === id ? { cut_at: timestamp, cut_input_at: now } : {}),
-          pending_delete_at: pendingAt,
-          updated_at: now
-        });
-      } else {
-        tx.delete(row.ref);
-      }
-    });
+  // 문서 ID를 보스 ID로 고정해 보스마다 최신 컷 시각 한 건만 유지합니다.
+  await setDoc(doc(db, "cut_records", boss), {
+    boss_id: boss,
+    server_id: 1,
+    cut_at: timestamp,
+    cut_input_at: now,
+    updated_at: now
   });
-
-  return { ok: true };
-}
-
-export async function cancelOwnCut({ recordId, serverId }) {
-  const db = getDb(), uid = window.botamFirebase?.auth?.currentUser?.uid;
-  const id = String(recordId || "");
-  if (!uid) throw new Error("로그인이 필요합니다.");
-  if (!id) throw new Error("취소할 기록을 확인해 주세요.");
-
-  const recordRef = doc(db, "cut_records", id);
-  const now = new Date().toISOString();
-  const pendingAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
-
-  await runTransaction(db, async tx => {
-    const snap = await tx.get(recordRef);
-    if (!snap.exists()) throw new Error("취소할 컷 기록이 없습니다.");
-
-    const row = snap.data();
-    const profileSnap = await tx.get(doc(db, "profiles", uid));
-    if (!profileSnap.exists() || profileSnap.data().account_status !== "active") {
-      throw new Error("승인된 혈맹원만 컷 기록을 취소할 수 있습니다.");
-    }
-
-    const rows = await readBossCutDocs(tx, db, row.boss_id);
-    const remaining = rows
-      .filter(item => item.id !== id)
-      .sort((a, b) =>
-        new Date(b.data.cut_input_at || b.data.updated_at || b.data.cut_at || 0) -
-        new Date(a.data.cut_input_at || a.data.updated_at || a.data.cut_at || 0)
-      );
-
-    tx.delete(recordRef);
-
-    remaining.forEach((item, index) => {
-      if (index < 2) {
-        tx.update(item.ref, { pending_delete_at: null, updated_at: now });
-      } else if (index === 2) {
-        tx.update(item.ref, { pending_delete_at: pendingAt, updated_at: now });
-      } else {
-        tx.delete(item.ref);
-      }
-    });
-  });
-
-  return { ok: true };
-}
-
-export async function rollbackCut({ bossId, serverId, selectedRecordId, resetAt = 0 }) {
-  const db = getDb(), uid = window.botamFirebase?.auth?.currentUser?.uid;
-  const boss = String(bossId || ""), selected = String(selectedRecordId || "");
-  if (!uid) throw new Error("로그인이 필요합니다.");
-  if (!boss || !selected) throw new Error("복구할 기록을 확인해 주세요.");
-
-  const now = new Date().toISOString();
-  const pendingAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
-  const resetTime = Number(resetAt) || 0;
-
-  await runTransaction(db, async tx => {
-    const rows = (await readBossCutDocs(tx, db, boss))
-      .filter(row => new Date(row.data.cut_at || 0).getTime() > resetTime)
-      .sort((a,b) =>
-        new Date(b.data.cut_input_at || b.data.updated_at || b.data.cut_at || 0) -
-        new Date(a.data.cut_input_at || a.data.updated_at || a.data.cut_at || 0)
-      );
-
-    const index = rows.findIndex(row => row.id === selected);
-    if (index < 0) throw new Error("복구할 컷 기록을 찾을 수 없습니다.");
-
-    // 선택한 기록과 바로 이전 기록만 활성화하고 나머지는 복구 대기로 보관합니다.
-    rows.forEach((row, i) => {
-      const keepActive = i === index || i === index + 1;
-      tx.update(row.ref, {
-        pending_delete_at: keepActive ? null : pendingAt,
-        updated_at: now
-      });
-    });
-  });
-
-  return { ok: true };
+  return { ok: true, id: boss };
 }
 
 export function watchCuts(serverId, callback, onError = console.error) {
-  const q = query(collection(getDb(), "cut_records"));
-  return onSnapshot(q, snap => {
-    const rows = sortCutsByRegistration(
-      snap.docs.map(d => ({ id: d.id, ...d.data() }))
-        .filter(row => Number(row.server_id || 1) === Number(serverId))
-        .filter(row => !row.pending_delete_at)
-    );
+  if (Number(serverId) !== 1) {
+    callback([]);
+    return () => {};
+  }
+  return onSnapshot(collection(getDb(), "cut_records"), snap => {
+    const rows = snap.docs
+      .filter(item => item.id === String(item.data().boss_id || ""))
+      .map(item => ({ id: item.id, ...item.data() }))
+      .sort((a, b) => new Date(b.cut_at || 0) - new Date(a.cut_at || 0));
     callback(rows);
   }, onError);
 }
