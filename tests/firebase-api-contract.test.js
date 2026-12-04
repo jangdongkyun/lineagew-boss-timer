@@ -45,3 +45,8 @@ for (const [file, source] of [["index.html", html], ["firebase-data.js", fs.read
 }
 if (/getCuts\(\s*1\s*,/.test(html)) throw new Error("Legacy server argument remains in getCuts call");
 console.log("Global boss-cut data contract passed.");
+
+if (fs.existsSync("cloudflare-worker")) {
+  throw new Error("Retired Cloudflare Worker assets must remain removed.");
+}
+console.log("Cloudflare Worker retirement contract passed.");
