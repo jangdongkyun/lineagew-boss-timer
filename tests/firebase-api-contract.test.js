@@ -36,3 +36,17 @@ for (const file of runtimeFiles) {
   }
 }
 console.log("Firebase Spark-only runtime contract passed.");
+
+// Boss cuts are global: server-specific routing and fields must not return.
+for (const [file, source] of [["index.html", html], ["firebase-data.js", fs.readFileSync("firebase-data.js", "utf8")], ["firestore.rules", fs.readFileSync("firestore.rules", "utf8")]]) {
+  if (/SINGLE_SERVER_ID|serverId|server_id|serverSelector/.test(source)) {
+    throw new Error("Server separation remains in " + file);
+  }
+}
+if (/getCuts\(\s*1\s*,/.test(html)) throw new Error("Legacy server argument remains in getCuts call");
+console.log("Global boss-cut data contract passed.");
+
+if (fs.existsSync("cloudflare-worker")) {
+  throw new Error("Retired Cloudflare Worker assets must remain removed.");
+}
+console.log("Cloudflare Worker retirement contract passed.");

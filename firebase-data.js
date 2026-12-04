@@ -10,17 +10,17 @@ function getDb() {
   return db;
 }
 
-export async function getMainScreenData(uid, serverId) {
+export async function getMainScreenData(uid) {
   if (!uid) throw new Error("로그인이 필요합니다.");
   const [profile, bosses, cuts] = await Promise.all([
     getProfile(uid),
     getBosses(),
-    getCuts(serverId, 150)
+    getCuts(150)
   ]);
   if (profile.account_status !== "active") {
     throw new Error("이용할 수 없는 계정입니다.");
   }
-  return { profile, bosses, cuts, serverId: 1 };
+  return { profile, bosses, cuts };
 }
 
 export async function getProfile(uid) {
@@ -56,7 +56,7 @@ async function compactLegacyCutRecordsForAdmin() {
     snap.docs.forEach(item => {
       const row = item.data();
       const bossId = String(row.boss_id || "");
-      if (!bossId || Number(row.server_id || 1) !== 1) return;
+      if (!bossId) return;
       const previous = grouped.get(bossId);
       if (!previous || new Date(row.cut_at || 0).getTime() > new Date(previous.data.cut_at || 0).getTime()) {
         grouped.set(bossId, { ref: item.ref, id: item.id, data: row });
@@ -71,7 +71,6 @@ async function compactLegacyCutRecordsForAdmin() {
       groups.slice(offset, offset + 450).forEach(([bossId, item]) => {
         batch.set(doc(db, "cut_records", bossId), {
           boss_id: bossId,
-          server_id: 1,
           cut_at: cutTimestamp(item.data.cut_at),
           cut_input_at: String(item.data.cut_input_at || item.data.updated_at || item.data.cut_at),
           updated_at: new Date().toISOString()
@@ -97,9 +96,8 @@ async function compactLegacyCutRecordsForAdmin() {
   return cutCompactionPromise;
 }
 
-export async function getCuts(serverId = 1, maxRows = 500) {
+export async function getCuts(maxRows = 500) {
   const db = getDb();
-  if (Number(serverId) !== 1) return [];
   await compactLegacyCutRecordsForAdmin();
   const snap = await getDocs(collection(db, "cut_records"));
   return snap.docs
@@ -139,7 +137,6 @@ export async function addCut({ bossId, cutAt }) {
   // 문서 ID를 보스 ID로 고정해 보스마다 최신 컷 시각 한 건만 유지합니다.
   await setDoc(doc(db, "cut_records", boss), {
     boss_id: boss,
-    server_id: 1,
     cut_at: timestamp,
     cut_input_at: now,
     updated_at: now
@@ -147,11 +144,7 @@ export async function addCut({ bossId, cutAt }) {
   return { ok: true, id: boss };
 }
 
-export function watchCuts(serverId, callback, onError = console.error) {
-  if (Number(serverId) !== 1) {
-    callback([]);
-    return () => {};
-  }
+export function watchCuts(callback, onError = console.error) {
   return onSnapshot(collection(getDb(), "cut_records"), snap => {
     const rows = snap.docs
       .filter(item => item.id === String(item.data().boss_id || ""))
@@ -345,7 +338,6 @@ export async function saveMyProfile(uid, changes) {
   const allowed = {};
   if (Object.hasOwn(changes, "nickname")) allowed.nickname = String(changes.nickname).trim();
   if (Object.hasOwn(changes, "character_class")) allowed.character_class = changes.character_class || null;
-  // 서버 선택 기능은 제거되었습니다. 기존 프로필의 서버 번호는 변경하지 않습니다.
   if (Object.hasOwn(changes, "updated_at")) allowed.updated_at = changes.updated_at;
   await updateDoc(doc(getDb(), "profiles", uid), allowed);
 }
