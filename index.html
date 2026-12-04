@@ -3601,7 +3601,7 @@ async function editCut(recordId){
       cutAt:date.toISOString()
     });
 
-    await loadCuts();
+    // 컷 변경은 watchCuts 실시간 구독에서 화면에 반영합니다.
     renderAll();
 
   }catch(e){
@@ -5640,7 +5640,8 @@ async function resetAllBossTimes(){
     if(!api?.adminResetAllBossTimes) throw new Error("Firebase 관리자 기능이 아직 준비되지 않았습니다.");
     const data=await api.adminResetAllBossTimes();
 
-    await Promise.all([loadBosses(),loadCuts()]);
+    // 전체 초기화는 보스 설정만 변경하므로 컷 데이터는 다시 읽지 않습니다.
+    await loadBosses();
     alerted.clear();
     try{const alertKey=voiceAlertStorageKey();if(alertKey)localStorage.removeItem(alertKey);}catch(_){}
     renderAll();
