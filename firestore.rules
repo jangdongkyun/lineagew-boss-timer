@@ -38,13 +38,12 @@ service cloud.firestore {
       // 공개 이용자는 보스 ID를 문서 ID로 사용해 최신 컷 시각 한 건만 저장합니다.
       allow read: if true;
       allow create, update: if request.resource.data.keys().hasOnly([
-          'boss_id', 'server_id', 'cut_at', 'cut_input_at', 'updated_at'
+          'boss_id', 'cut_at', 'cut_input_at', 'updated_at'
         ])
         && request.resource.data.keys().hasAll([
-          'boss_id', 'server_id', 'cut_at', 'cut_input_at', 'updated_at'
+          'boss_id', 'cut_at', 'cut_input_at', 'updated_at'
         ])
         && recordId == request.resource.data.boss_id
-        && request.resource.data.server_id == 1
         && request.resource.data.boss_id is string
         && request.resource.data.cut_at is string
         && request.resource.data.cut_input_at is string
