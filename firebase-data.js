@@ -55,7 +55,9 @@ export async function getCuts(serverId = 1, maxRows = 500, includePending = fals
     limit(safeLimit)
   ));
   return sortCutsByRegistration(
-    snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(row => includePending || !row.pending_delete_at)
+    snap.docs.map(d => ({ id: d.id, ...d.data() }))
+      .filter(row => Number(row.server_id || 1) === Number(serverId))
+      .filter(row => includePending || !row.pending_delete_at)
   );
 }
 
@@ -266,6 +268,7 @@ export function watchCuts(serverId, callback, onError = console.error) {
   return onSnapshot(q, snap => {
     const rows = sortCutsByRegistration(
       snap.docs.map(d => ({ id: d.id, ...d.data() }))
+        .filter(row => Number(row.server_id || 1) === Number(serverId))
         .filter(row => !row.pending_delete_at)
     );
     callback(rows);
