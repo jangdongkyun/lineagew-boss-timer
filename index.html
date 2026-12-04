@@ -1435,6 +1435,8 @@ input,select{border-radius:8px;padding:9px 10px}
 #auth #signupBtn,#auth #signupCancelBtn,#auth #signupNickBox{display:none!important}
 #auth .muted{display:none}
 .personal-menu-grid{display:none!important}
+#adminPendingPanel{display:none!important}
+.public-mode #kobotPanel,.public-mode #kobotReplyPanel{display:none!important}
 #adminLogoutBtn{display:none}
 </style>
 </head>
@@ -6181,6 +6183,7 @@ renderRespawnBulkManager();
 // 전체 화면 갱신
 
 function renderAll(){
+  document.body.classList.toggle("public-mode",!profile);
   if(!profile){
     $("welcome").textContent="링크 방문자";
     $("roleText").textContent="로그인 없이 컷 시각 공유 가능";
