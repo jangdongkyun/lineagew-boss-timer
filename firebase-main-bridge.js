@@ -25,7 +25,7 @@ const api = {
   signOut: firebaseSignOut,
   watchAuth: watchFirebaseAuth,
   changePassword: firebaseChangePassword,
-  getProfile, getMainScreenData, getBosses, getCuts, addCut, updateCutTime, cancelOwnCut, rollbackCut,
+  getProfile, getMainScreenData, getBosses, getCuts, addCut, updateCutTime,
   getFixedBossSchedule, getWeeklyLootSchedule,
   getAlertSettings, getMembers,
   getMemberAccessRequests, getAccountRecoveryRequests,
