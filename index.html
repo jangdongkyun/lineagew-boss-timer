@@ -3260,10 +3260,9 @@ function latestCut(bossId){
   return cuts
     .filter(c =>
       String(c.boss_id) === String(bossId) &&
-      new Date(c.cut_input_at || c.updated_at || c.cut_at).getTime() > resetAt &&
-      !c.pending_delete_at
+      new Date(c.cut_input_at || c.updated_at || c.cut_at).getTime() > resetAt
     )
-    // 실제 컷 시각과 별도로, 마지막 입력/수정 순서로 현재 컷을 선택합니다.
+    // 보스별 최신 컷 문서 한 건을 사용합니다.
     .sort((a,b)=>
       new Date(b.cut_input_at || b.updated_at || b.cut_at || 0) -
       new Date(a.cut_input_at || a.updated_at || a.cut_at || 0)
