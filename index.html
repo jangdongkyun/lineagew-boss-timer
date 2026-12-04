@@ -1817,7 +1817,6 @@ const firebaseApiReady = import("./firebase-main-bridge.js")
 
 let user = null;
 let profile = null;
-const SINGLE_SERVER_ID = 1;
 let adminToolsExpanded = false;
 let bosses = [];
 let cuts = [];
@@ -3441,7 +3440,7 @@ async function finalizeCutRegistration(boss){
 async function registerCut(boss,cutAt,options={}){
   const api=window.botamFirebaseAPI;
   if(!api?.addCut) throw new Error("Firebase 컷 등록 기능이 아직 준비되지 않았습니다.");
-  const inserted=await api.addCut({bossId:boss.id,serverId:1,cutAt});
+  const inserted=await api.addCut({bossId:boss.id,cutAt});
   if(!inserted?.id) throw new Error("Firebase에서 저장된 컷 기록 번호를 확인하지 못했습니다.");
   await loadCuts();
   renderAll();
@@ -3500,7 +3499,6 @@ async function editCut(recordId){
     if(!api?.updateCutTime) throw new Error("Firebase 컷 수정 기능이 아직 준비되지 않았습니다.");
     await api.updateCutTime({
       recordId,
-      serverId:SINGLE_SERVER_ID,
       cutAt:date.toISOString()
     });
 
@@ -5647,7 +5645,7 @@ function setupRealtime(){
   if(!api) throw new Error("Firebase 실시간 연결 기능이 아직 준비되지 않았습니다.");
   const onError=(label)=>(error)=>console.error(label+" 실시간 동기화 실패:",error);
 
-  realtimeChannels.push(api.watchCuts(SINGLE_SERVER_ID,rows=>{
+  realtimeChannels.push(api.watchCuts(rows=>{
     cuts=rows||[];
     renderAll();
   },onError("컷 기록")));
@@ -6238,7 +6236,7 @@ function kobotIsQueryIntent(compact){
 async function kobotRefreshQueryCuts(){
   const api=window.botamFirebaseAPI;
   if(!api?.getCuts) throw new Error("Firebase 컷 기록 기능이 준비되지 않았습니다.");
-  cuts=(await api.getCuts(SINGLE_SERVER_ID,150))||[];
+  cuts=(await api.getCuts(150))||[];
 }
 async function kobotAnswerBossQuery(boss,compact){
   if(!boss){
