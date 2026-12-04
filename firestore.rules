@@ -97,7 +97,9 @@ service cloud.firestore {
       allow delete: if admin();
     }
     match /cut_record_history/{historyId} {
-      allow read, write: if false;
+      allow read: if admin();
+      allow create, update: if false;
+      allow delete: if admin();
     }
     match /monthly_participation_summary/{summaryId} {
       allow read: if activeMember();
