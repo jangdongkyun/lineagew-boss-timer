@@ -35,7 +35,14 @@ service cloud.firestore {
         && request.resource.data.last_server_id == 1
         && request.resource.data.created_at is string
         && request.resource.data.updated_at is string;
+      allow update: if activeMember() && userId == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nickname', 'character_class', 'updated_at'])
+        && (!('nickname' in request.resource.data) || (request.resource.data.nickname is string && request.resource.data.nickname.size() >= 1 && request.resource.data.nickname.size() <= 24))
+        && (!('character_class' in request.resource.data) || request.resource.data.character_class == null || (request.resource.data.character_class is string && request.resource.data.character_class.size() <= 40))
+        && (!('updated_at' in request.resource.data) || request.resource.data.updated_at is string);
       allow delete: if false;
+    }
+
     match /bosses/{bossId} {
       allow read: if true;
       allow write: if admin();
