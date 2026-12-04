@@ -49,12 +49,12 @@ let cutCompactionPromise = null;
 
 async function compactLegacyCutRecordsForAdmin() {
   if (cutCompactionPromise) return cutCompactionPromise;
-  cutCompactionPromise = (async () => {
-    const uid = window.botamFirebase?.auth?.currentUser?.uid;
-    if (!uid) return;
-    const profile = await getProfile(uid);
-    if (profile.role !== "admin" || profile.account_status !== "active") return;
+  const uid = window.botamFirebase?.auth?.currentUser?.uid;
+  if (!uid) return;
+  const profile = await getProfile(uid);
+  if (profile.role !== "admin" || profile.account_status !== "active") return;
 
+  cutCompactionPromise = (async () => {
     const db = getDb();
     const snap = await getDocs(collection(db, "cut_records"));
     const grouped = new Map();
