@@ -3591,7 +3591,7 @@ async function loadBosses(){
 async function loadCuts(){
   const api=window.botamFirebaseAPI;
   if(!api?.getCuts) throw new Error("Firebase 컷 기록 기능이 아직 준비되지 않았습니다.");
-  cuts=(await api.getCuts(1,150))||[];
+  cuts=(await api.getCuts(150))||[];
 }
 
 
