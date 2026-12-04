@@ -2507,9 +2507,6 @@ $("adminSettingsBtn").addEventListener("click",async()=>{
 adminToolsExpanded = true;
 adminTools.classList.add("is-open");
 adminTools.scrollTop = 0;
-try{
-  await loadAdminPendingTasks();
-}catch(error){console.error("관리자 대기 업무 새로고침 실패:",error);}
 });
 // 닫기 버튼
 $("adminToolsCloseBtn").addEventListener("click",()=>{
@@ -4299,12 +4296,6 @@ await Promise.all([
   setupRealtime();
   renderAll();
 
-  // 관리자 대기 업무는 첫 화면 표시를 막지 않도록 백그라운드에서 조회합니다.
-  if(profile && profile.role === "admin"){
-    loadAdminPendingTasks().catch(error=>{
-      console.error("관리자 대기 업무 초기 조회 실패:",error);
-    });
-  }
 }
 
 // 보스카드 더보기 설정: 처음 5마리, 버튼을 누를 때마다 5마리 추가
@@ -6453,40 +6444,6 @@ function setupRealtime(){
       profile=row;
       renderAll();
     },onError("관리자 프로필")));
-  }
-
-  if(isAdmin()){
-    realtimeChannels.push(api.watchMembers(rows=>{
-      members=rows||[];
-      renderClanMembers();
-      renderAll();
-      renderAdminMembers();
-    },onError("회원 목록")));
-  }
-
-  realtimeChannels.push(api.watchBosses(rows=>{
-    bosses=rows||[];
-    renderAll();
-  },onError("보스 목록")));
-
-  realtimeChannels.push(api.watchFixedBossSchedule(rows=>{
-    fixedBossRows=rows||[];
-    fixedBossRender();
-  },onError("고정보스 시간표")));
-
-  realtimeChannels.push(api.watchWeeklyLootSchedule(rows=>{
-    weeklyLootRows=(rows||[]).map(r=>({...r,spawn_time:String(r.spawn_time||"").slice(0,5)}));
-    weeklyLootOriginalRows=JSON.parse(JSON.stringify(weeklyLootRows));
-    if(!weeklyLootEditMode) weeklyLootRender();
-  },onError("주간 룻권 시간표")));
-
-  if(isAdmin() && api.watchMemberAccessRequests){
-    realtimeChannels.push(api.watchMemberAccessRequests(async()=>{
-      try{
-        // The profiles listener refreshes the roster and admin member UI after approval changes.
-        await loadAdminPendingTasks();
-      }catch(error){console.error("신규 회원 승인 실시간 갱신 실패:",error);}
-    },onError("회원 승인 요청")));
   }
 
 }
