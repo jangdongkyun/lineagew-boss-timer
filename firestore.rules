@@ -72,16 +72,16 @@ service cloud.firestore {
     }
 
     match /bosses/{bossId} {
-      allow read: if activeMember();
+      allow read: if true;
       allow write: if admin();
     }
 
     match /cut_records/{recordId} {
-      allow read: if activeMember();
+      // 링크 방문자는 컷 기록을 모두 읽을 수 있지만 신규 등록만 허용합니다.
+      allow read: if true;
 
       // 작성자 정보를 저장하지 않는 단일 서버 컷 기록
-      allow create: if activeMember()
-        && request.resource.data.keys().hasOnly([
+      allow create: if request.resource.data.keys().hasOnly([
           'boss_id', 'server_id', 'cut_at',
           'updated_at', 'pending_delete_at', 'cut_input_at'
         ])
@@ -94,10 +94,12 @@ service cloud.firestore {
         && request.resource.data.cut_at is string
         && request.resource.data.cut_input_at is string
         && request.resource.data.updated_at is string
-        && request.resource.data.pending_delete_at == null;
+        && request.resource.data.pending_delete_at == null
+        && exists(/databases/$(database)/documents/bosses/$(request.resource.data.boss_id))
+        && get(/databases/$(database)/documents/bosses/$(request.resource.data.boss_id)).data.get('is_active', true) == true;
 
-      // 보스와 서버는 유지하고 컷 관련 정보만 수정
-      allow update: if activeMember()
+      // 컷 시각 수정과 삭제는 관리자만 허용합니다.
+      allow update: if admin()
         && request.resource.data.get('server_id', null)
           == resource.data.get('server_id', null)
         && resource.data.get('server_id', 1) == 1
@@ -112,7 +114,7 @@ service cloud.firestore {
         && (request.resource.data.pending_delete_at == null
           || request.resource.data.pending_delete_at is string);
 
-      allow delete: if admin() || activeMember();
+      allow delete: if admin();
     }
     match /cut_record_history/{historyId} {
       allow read, write: if false;
@@ -204,12 +206,12 @@ service cloud.firestore {
     }
 
     match /fixed_boss_schedule/{scheduleId} {
-      allow read: if activeMember();
+      allow read: if true;
       allow write: if admin();
     }
 
     match /weekly_loot_schedule/{scheduleId} {
-      allow read: if activeMember();
+      allow read: if true;
       allow write: if admin();
     }
 
