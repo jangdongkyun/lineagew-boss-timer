@@ -4450,10 +4450,6 @@ card.innerHTML = `
       <button class="primary" data-row-cut>등록</button>
     </div>
 
-    <button class="ghost" data-rollback>
-      리셋
-    </button>
-
     <div class="muted">
       위 시간 입력은 해당 보스의 컷 시간입니다.
     </div>
@@ -4476,9 +4472,6 @@ card.innerHTML = `
   }
 });
 
-      card.querySelector("[data-rollback]").addEventListener("click",()=>{
-        rollbackCut(b.id);
-      });
     }
 
     card.querySelector(".boss-name").textContent = b.name;
