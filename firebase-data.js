@@ -56,7 +56,10 @@ async function compactLegacyCutRecordsForAdmin() {
 
   cutCompactionPromise = (async () => {
     const db = getDb();
-    const snap = await getDocs(collection(db, "cut_records"));
+    const [snap, historySnap] = await Promise.all([
+      getDocs(collection(db, "cut_records")),
+      getDocs(collection(db, "cut_record_history"))
+    ]);
     const grouped = new Map();
     snap.docs.forEach(item => {
       const row = item.data();
@@ -88,9 +91,11 @@ async function compactLegacyCutRecordsForAdmin() {
     const deleteRefs = snap.docs
       .filter(item => !keepIds.has(item.id))
       .map(item => item.ref);
-    for (let offset = 0; offset < deleteRefs.length; offset += 450) {
+    const historyRefs = historySnap.docs.map(item => item.ref);
+    const allDeleteRefs = [...deleteRefs, ...historyRefs];
+    for (let offset = 0; offset < allDeleteRefs.length; offset += 450) {
       const batch = writeBatch(db);
-      deleteRefs.slice(offset, offset + 450).forEach(ref => batch.delete(ref));
+      allDeleteRefs.slice(offset, offset + 450).forEach(ref => batch.delete(ref));
       await batch.commit();
     }
   })().catch(error => {
