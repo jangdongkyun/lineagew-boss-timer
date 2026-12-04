@@ -6438,6 +6438,23 @@ function setupRealtime(){
     renderAll();
   },onError("컷 기록")));
 
+  // 공개 이용자도 보스/일정 변경을 즉시 확인할 수 있도록 읽기 전용 구독을 유지합니다.
+  realtimeChannels.push(api.watchBosses(rows=>{
+    bosses=rows||[];
+    renderAll();
+  },onError("보스 목록")));
+
+  realtimeChannels.push(api.watchFixedBossSchedule(rows=>{
+    fixedBossRows=rows||[];
+    fixedBossRender();
+  },onError("고정보스 시간표")));
+
+  realtimeChannels.push(api.watchWeeklyLootSchedule(rows=>{
+    weeklyLootRows=(rows||[]).map(r=>({...r,spawn_time:String(r.spawn_time||"").slice(0,5)}));
+    weeklyLootOriginalRows=JSON.parse(JSON.stringify(weeklyLootRows));
+    if(!weeklyLootEditMode) weeklyLootRender();
+  },onError("주간 룻권 시간표")));
+
   if(user?.uid && profile){
     realtimeChannels.push(api.watchProfile(user.uid,row=>{
       if(!row || row.role!=="admin" || (row.account_status||"active")!=="active"){
