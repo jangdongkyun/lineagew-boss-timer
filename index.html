@@ -2228,11 +2228,17 @@ $("adminSettingsBtn").addEventListener("click",async()=>{
     isAdmin: isAdmin()
   });
 
-  if(!isAdmin()){
-    const authBox=$("auth");
-    if(authBox){
-      $("message").textContent="";
+  // 공개 이용자에게는 관리자 설정이 아니라 로그인 창만 표시합니다.
+  const authenticatedAdmin = !!user && !user.isPublic && isAdmin();
+  if(!authenticatedAdmin){
+    const adminTools = $("adminTools");
+    if(adminTools) adminTools.classList.remove("is-open");
+    adminToolsExpanded = false;
 
+    const authBox = $("auth");
+    if(authBox){
+      authBox.style.display = "block";
+      $("message").textContent = "";
       authBox.classList.add("admin-login-open");
       $("email")?.focus();
     }
