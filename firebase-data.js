@@ -1,20 +1,13 @@
 // Firebase Firestore data layer for the staging migration.
 // Firebase Firestore data layer for the Spark-compatible migration staging branch.
 import {
-  collection, doc, getDoc, getDocs, query, where, orderBy, limit, onSnapshot, setDoc, updateDoc, writeBatch
+  collection, doc, getDoc, getDocs, query, where, onSnapshot, setDoc, updateDoc, writeBatch
 } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 
 function getDb() {
   const db = window.botamFirebase?.db;
   if (!db) throw new Error("Firebase가 아직 초기화되지 않았습니다.");
   return db;
-}
-
-function sortCutsByRegistration(rows) {
-  return rows.sort((a, b) =>
-    new Date(b.cut_input_at || b.updated_at || b.cut_at || 0) -
-    new Date(a.cut_input_at || a.updated_at || a.cut_at || 0)
-  );
 }
 
 export async function getMainScreenData(uid, serverId) {
