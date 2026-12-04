@@ -3439,7 +3439,16 @@ async function registerCut(boss,cutAt,options={}){
   if(!api?.addCut) throw new Error("Firebase 컷 등록 기능이 아직 준비되지 않았습니다.");
   const inserted=await api.addCut({bossId:boss.id,cutAt});
   if(!inserted?.id) throw new Error("Firebase에서 저장된 컷 기록 번호를 확인하지 못했습니다.");
-  cuts=[inserted,...cuts.filter(item=>String(item.id)!==String(inserted.id))]
+  const timestamp=new Date(cutAt).toISOString();
+  const now=new Date().toISOString();
+  const newCut={
+    id:inserted.id,
+    boss_id:String(boss.id),
+    cut_at:timestamp,
+    cut_input_at:now,
+    updated_at:now
+  };
+  cuts=[newCut,...cuts.filter(item=>String(item.id)!==String(inserted.id))]
     .sort((a,b)=>new Date(b.cut_at||0)-new Date(a.cut_at||0));
   renderAll();
   return inserted.id;
