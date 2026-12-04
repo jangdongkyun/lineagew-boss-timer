@@ -102,29 +102,30 @@ export async function addCut({ bossId, serverId, cutAt }) {
   // 핵심 컷 등록까지 롤백시키지 않도록 저장 경로를 분리합니다.
   await setDoc(recordRef, record);
 
-  // 보스별 컷 원본은 최근 3개까지만 보관합니다.
-  // 최근 2개는 활성 기록, 3번째는 복구용 이전 기록으로 남기고
-  // 그보다 오래된 문서는 실제 삭제하여 Firestore 저장량을 제한합니다.
-  try {
-    await runTransaction(db, async tx => {
-      const rows = (await readBossCutDocs(tx, db, boss)).sort((a,b) =>
-        new Date(b.data.cut_input_at || b.data.updated_at || b.data.cut_at || 0) -
-        new Date(a.data.cut_input_at || a.data.updated_at || a.data.cut_at || 0)
-      );
-      rows.forEach((row, index) => {
-        if (index < 2) {
-          if (row.data.pending_delete_at) {
-            tx.update(row.ref, { pending_delete_at: null, updated_at: now });
+  // 관리자 세션에서만 기존 보스별 3개 보관 정책을 정리합니다.
+  // 공개 방문자는 신규 등록만 가능하므로 다른 사람의 컷 문서는 수정/삭제하지 않습니다.
+  if (window.botamFirebase?.auth?.currentUser?.uid) {
+    try {
+      await runTransaction(db, async tx => {
+        const rows = (await readBossCutDocs(tx, db, boss)).sort((a,b) =>
+          new Date(b.data.cut_input_at || b.data.updated_at || b.data.cut_at || 0) -
+          new Date(a.data.cut_input_at || a.data.updated_at || a.data.cut_at || 0)
+        );
+        rows.forEach((row, index) => {
+          if (index < 2) {
+            if (row.data.pending_delete_at) {
+              tx.update(row.ref, { pending_delete_at: null, updated_at: now });
+            }
+          } else if (index === 2) {
+            tx.update(row.ref, { pending_delete_at: pendingAt, updated_at: now });
+          } else {
+            tx.delete(row.ref);
           }
-        } else if (index === 2) {
-          tx.update(row.ref, { pending_delete_at: pendingAt, updated_at: now });
-        } else {
-          tx.delete(row.ref);
-        }
+        });
       });
-    });
-  } catch (cleanupError) {
-    console.warn("보스별 이전 컷 기록 정리는 보류했지만 신규 컷 저장은 완료되었습니다.", cleanupError);
+    } catch (cleanupError) {
+      console.warn("보스별 이전 컷 기록 정리는 보류했지만 신규 컷 저장은 완료되었습니다.", cleanupError);
+    }
   }
   return { ok: true, id: recordRef.id };
 }
