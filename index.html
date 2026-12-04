@@ -1289,8 +1289,10 @@ input,select{border-radius:8px;padding:9px 10px}
     <div class="logo">LINEAGE W</div>
     <div class="sub">해적 렌팀 스케쥴러</div>
   </div>
-
-
+  <div class="row" style="gap:6px;justify-content:flex-end">
+    <button class="ghost" id="adminSettingsBtn" type="button"><span id="adminSettingsBtnLabel">관리자 로그인</span></button>
+    <button class="danger" id="adminLogoutBtn" type="button">로그아웃</button>
+  </div>
 </header>
 
 <div id="auth" class="panel authbox">
@@ -1312,15 +1314,9 @@ input,select{border-radius:8px;padding:9px 10px}
 <div id="app">
 
     <div class="panel">
-    <div class="row" style="justify-content:space-between">
-      <div class="grow">
-        <b id="welcome">혈맹원</b>
-        <div class="sub" id="roleText">회원</div>
-      </div>
-      <div class="row" style="gap:6px">
-        <button class="ghost" id="adminSettingsBtn"><span id="adminSettingsBtnLabel">관리자 로그인</span></button>
-        <button class="danger" id="adminLogoutBtn" type="button">로그아웃</button>
-      </div>
+    <div id="legacyUserHeader" hidden>
+      <b id="welcome">혈맹원</b>
+      <span id="roleText">회원</span>
     </div>
     <div class="personal-menu-grid">
       <button class="ghost" id="personalAlertBtn" type="button">🔔 개인설정</button>
