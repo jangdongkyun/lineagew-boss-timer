@@ -417,7 +417,7 @@ h3{font-size:14px;margin:0 0 10px}
   .profile-name-line #welcome{font-size:14px}
 }
 .quick-links{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-#adminSettingsBtn{display:none;position:relative;background:#6d5428;border-color:#b58b43;color:#ffe2a0}
+#adminSettingsBtn{display:inline-block;position:relative;background:#6d5428;border-color:#b58b43;color:#ffe2a0}
 /* 개인 메뉴: 3열 × 2행, 버튼 크기와 간격 통일 */
 .personal-menu-grid{
   display:grid;
@@ -6503,7 +6503,7 @@ const adminPanel = $("adminPanel");
 const adminTools = $("adminTools");
 
 if(adminSettingsBtn){
-  adminSettingsBtn.style.display = isAdmin() ? "inline-block" : "none";
+  adminSettingsBtn.style.display = "inline-block";
 }
 
 if(adminPanel){
