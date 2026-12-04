@@ -98,7 +98,6 @@ async function compactLegacyCutRecordsForAdmin() {
 
 export async function getCuts(maxRows = 500) {
   const db = getDb();
-  await compactLegacyCutRecordsForAdmin();
   const snap = await getDocs(collection(db, "cut_records"));
   return snap.docs
     .filter(item => item.id === String(item.data().boss_id || ""))
