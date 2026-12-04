@@ -20,21 +20,7 @@ service cloud.firestore {
     match /profiles/{userId} {
       // A signed-in user reads their own profile; only administrators may read others.
       allow read: if signedIn() && userId == request.auth.uid;
-      allow create: if signedIn() && userId == request.auth.uid
-        && request.resource.data.keys().hasOnly([
-          'id', 'email', 'nickname', 'role', 'account_status',
-          'last_server_id', 'created_at', 'updated_at'
-        ])
-        && request.resource.data.id == request.auth.uid
-        && request.resource.data.email == request.auth.token.email
-        && request.resource.data.nickname is string
-        && request.resource.data.nickname.size() >= 1
-        && request.resource.data.nickname.size() <= 24
-        && request.resource.data.role == 'member'
-        && request.resource.data.account_status == 'active'
-        && request.resource.data.last_server_id == 1
-        && request.resource.data.created_at is string
-        && request.resource.data.updated_at is string;
+      allow create: if false;
       allow update: if activeMember() && userId == request.auth.uid
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nickname', 'character_class', 'updated_at'])
         && (!('nickname' in request.resource.data) || (request.resource.data.nickname is string && request.resource.data.nickname.size() >= 1 && request.resource.data.nickname.size() <= 24))
@@ -99,18 +85,6 @@ service cloud.firestore {
         && (!('voice_alert_30s' in request.resource.data) || request.resource.data.voice_alert_30s is bool)
         && (!('voice_alert_10s' in request.resource.data) || request.resource.data.voice_alert_10s is bool)
         && (!('voice_alert_spawn' in request.resource.data) || request.resource.data.voice_alert_spawn is bool);
-      allow delete: if admin();
-    }
-
-    match /presence/{userId} {
-      allow read: if activeMember();
-      allow create, update: if activeMember() && userId == request.auth.uid
-        && request.resource.data.keys().hasOnly(['user_id', 'nickname', 'server_id', 'last_seen'])
-        && request.resource.data.user_id == request.auth.uid
-        && request.resource.data.nickname is string
-        && request.resource.data.nickname.size() <= 24
-        && request.resource.data.server_id == 1
-        && request.resource.data.last_seen is string;
       allow delete: if admin();
     }
 

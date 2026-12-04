@@ -569,41 +569,6 @@ h3{font-size:14px;margin:0 0 10px}
   color:#c7d5e7;
   font-size:11px;
 }
-/* 혈맹원 명단: 온라인/오프라인 공통 접기·펼치기 */
-.member-list{display:none;margin-top:9px;padding-top:9px;border-top:1px solid var(--line);flex-wrap:wrap;gap:6px;font-size:12px;color:var(--muted);line-height:1.8}
-.member-list.is-open{display:flex}
-/* 상단 온라인 혈맹원 표시 */
-.online-panel{
-  padding:11px 14px;
-  margin-bottom:12px;
-}
-
-.online-panel h2{
-  margin:0;
-  font-size:14px;
-}
-
-.online-chip{
-  display:inline-block;
-  padding:5px 9px;
-  border-radius:7px;
-  background:#20382f;
-  border:1px solid #47785f;
-  color:#a9e5c1;
-  font-weight:700;
-}
-
-.online-empty{
-  color:var(--muted);
-  font-size:12px;
-}
-.member-status-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.member-status-box{border:1px solid var(--line);border-radius:10px;padding:10px;background:#101923;min-width:0}
-.member-status-title{display:flex;align-items:center;justify-content:space-between;gap:8px;font-weight:800;font-size:13px}
-.member-count-btn{border:0;padding:0;background:transparent;color:inherit;font-size:20px;font-weight:900}
-.member-count-btn:hover{filter:brightness(1.25);text-decoration:underline}
-.offline-toggle{cursor:pointer;color:#cbd5e1}
-.offline-chip{display:inline-block;padding:5px 9px;border-radius:7px;background:#27313f;border:1px solid #536174;color:#d0d8e4;font-weight:700;font-size:12px}
 @media(max-width:700px){
   .wrap{padding:11px}
   .logo{font-size:19px}
@@ -1308,7 +1273,7 @@ input,select{border-radius:8px;padding:9px 10px}
   max-height:90vh;overflow:auto;margin:0;
   box-shadow:0 0 0 100vmax rgba(0,0,0,.86),0 18px 60px rgba(0,0,0,.7);
 }
-#auth #signupBtn,#auth #signupCancelBtn,#auth #signupNickBox{display:none!important}
+
 #auth .muted{display:none}
 .personal-menu-grid{display:none!important}
 .public-mode #kobotPanel,.public-mode #kobotReplyPanel{display:none!important}
@@ -1338,23 +1303,7 @@ input,select{border-radius:8px;padding:9px 10px}
     <label>비밀번호</label>
     <input id="password" type="password" placeholder="비밀번호">
   </div>
-  <div class="field" id="signupNickBox" style="display:none">
-    <label>사용할 닉네임</label>
-    <input id="signupNick" placeholder="닉네임">
-  </div>
-
-   <button class="primary" id="loginBtn">로그인</button>
-   <button class="ghost" id="signupBtn">회원가입</button>
-  <button
-  class="ghost"
-  id="signupCancelBtn"
-  type="button"
-  style="display:none"
->
-  로그인 화면으로 돌아가기
-</button>
-
-<div id="message"></div>
+  <div id="message"></div>
   <button class="ghost" id="adminLoginCloseBtn" type="button">닫기</button>
 </div>
 
@@ -2287,8 +2236,7 @@ $("adminSettingsBtn").addEventListener("click",async()=>{
     const authBox=$("auth");
     if(authBox){
       $("message").textContent="";
-      $("signupBtn").style.display="none";
-      $("signupCancelBtn").style.display="none";
+
       authBox.classList.add("admin-login-open");
       $("email")?.focus();
     }
@@ -6855,59 +6803,6 @@ $("logoutBtn")?.addEventListener("click", async () => {
 
 
 // 회원가입
-$("signupBtn").addEventListener("click",async()=>{
-  const box = $("signupNickBox");
-
-if(box.style.display === "none"){
-  box.style.display = "block";
-  $("signupBtn").textContent = "회원가입 진행";
-  $("signupCancelBtn").style.display = "block";
-  return;
-}
-
-  const email = $("email").value.trim();
-  const password = $("password").value;
-  const nickname = $("signupNick").value.trim();
-
-  if(!email || !password || !nickname){
-    return message("이메일, 비밀번호, 닉네임을 모두 입력하세요.");
-  }
-
-  if(password.length < 6){
-    return message("비밀번호는 6자 이상 입력하세요.");
-  }
-
-  const button=$("signupBtn");
-  if(button.disabled) return;
-  button.disabled=true;
-  try{
-    const api=await firebaseApiReady;
-    if(!api?.signUp) throw new Error("Firebase 회원가입 기능을 불러오지 못했습니다. 새로고침 후 다시 시도해 주세요.");
-    await api.signUp(email,password,nickname);
-    $("signupNickBox").style.display="none";
-    $("signupBtn").textContent="회원가입";
-    $("signupCancelBtn").style.display="none";
-    $("signupNick").value="";
-    message("회원가입이 완료되었습니다. 이제 바로 로그인할 수 있습니다.");
-  }catch(error){
-    console.error("[보탐봇] 회원가입 실패:",error);
-    message("회원가입 실패: "+(error.message||error));
-  }finally{
-    button.disabled=false;
-  }
-});
-
-// 회원가입 취소 및 로그인 화면 복귀
-$("signupCancelBtn").addEventListener("click",()=>{
-  $("signupNickBox").style.display = "none";
-  $("signupBtn").textContent = "회원가입";
-  $("signupCancelBtn").style.display = "none";
-
-  $("signupNick").value = "";
-  message("");
-});
-
-
 $("voiceMasterBtn")?.addEventListener("click",toggleVoiceMaster);
 $("pushMasterBtn")?.addEventListener("click",togglePushMaster);
 
