@@ -1290,6 +1290,7 @@ input,select{border-radius:8px;padding:9px 10px}
     <div class="sub">해적 렌팀 스케쥴러</div>
   </div>
   <div class="row" style="gap:6px;justify-content:flex-end">
+    <button class="ghost" id="dataRefreshBtn" type="button">새로고침</button>
     <button class="ghost" id="adminSettingsBtn" type="button"><span id="adminSettingsBtnLabel">관리자 로그인</span></button>
     <button class="danger" id="adminLogoutBtn" type="button">로그아웃</button>
   </div>
@@ -2221,6 +2222,25 @@ function closeAdminTools(fromBack = false){
   if(adminLabel) adminLabel.textContent = "⚙ 관리자 설정";
 }
 // 관리자 설정 열기
+$("dataRefreshBtn")?.addEventListener("click",async()=>{
+  const btn=$("dataRefreshBtn");
+  if(!btn || btn.disabled) return;
+  btn.disabled=true;
+  const original=btn.textContent;
+  btn.textContent="조회 중...";
+  try{
+    await Promise.all([loadBosses(),loadCuts()]);
+    renderAll();
+    btn.textContent="갱신 완료";
+  }catch(error){
+    console.error("데이터 새로고침 실패:",error);
+    alert("데이터 새로고침 실패: "+(error.message||error));
+    btn.textContent="새로고침";
+  }finally{
+    setTimeout(()=>{btn.disabled=false;btn.textContent=original;},900);
+  }
+});
+
 $("adminSettingsBtn").addEventListener("click",async()=>{
   console.log("관리자 버튼 클릭", {
     profile: profile,
@@ -3445,7 +3465,19 @@ async function registerCut(boss,cutAt,options={}){
   if(!api?.addCut) throw new Error("Firebase 컷 등록 기능이 아직 준비되지 않았습니다.");
   const inserted=await api.addCut({bossId:boss.id,cutAt});
   if(!inserted?.id) throw new Error("Firebase에서 저장된 컷 기록 번호를 확인하지 못했습니다.");
-  await loadCuts();
+
+  // 컷 저장 성공 응답을 화면 상태에 바로 반영합니다. 저장 직후 전체 컷 목록을 다시 읽지 않습니다.
+  const savedAt = inserted.cut_input_at || new Date().toISOString();
+  cuts = [
+    ...cuts.filter(row=>String(row.boss_id)!==String(boss.id)),
+    {
+      id: inserted.id,
+      boss_id: String(boss.id),
+      cut_at: inserted.cut_at || new Date(cutAt).toISOString(),
+      cut_input_at: savedAt,
+      updated_at: inserted.updated_at || savedAt
+    }
+  ];
   renderAll();
   return inserted.id;
 }
@@ -5638,7 +5670,7 @@ $("nickBox").addEventListener("click",event=>{
 });
 
 // 긴급 조회 중단 스위치: Firestore 실시간 구독 및 주기적 안전 조회를 일시 중지합니다.
-const BOTAM_FIRESTORE_SYNC_PAUSED = false;
+const BOTAM_FIRESTORE_SYNC_PAUSED = true;
 
 function setupRealtime(){
   if(BOTAM_FIRESTORE_SYNC_PAUSED){
