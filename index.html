@@ -346,11 +346,6 @@ h3{font-size:14px;margin:0 0 10px}
   width:auto;
   height:auto;
 }
-.boss-actions [data-rollback]{
-  grid-column:2;
-  grid-row:2;
-  min-height:38px;
-}
 .boss-actions .muted{
   display:none;
 }
@@ -1159,15 +1154,6 @@ body {
     padding:3px 5px !important;
     font-size:10px !important;
   }
-  #bossList .boss-actions [data-rollback]{
-    grid-column:3 !important;
-    grid-row:1 !important;
-    min-height:30px !important;
-    height:30px !important;
-    padding:3px 2px !important;
-    font-size:10px !important;
-    line-height:1.1;
-  }
 }
 @media (max-width:380px){
   #bossList .boss-actions{
@@ -1175,10 +1161,6 @@ body {
     gap:3px !important;
   }
   #bossList .boss-actions [data-quick],
-  #bossList .boss-actions [data-rollback],
-  #bossList .boss-actions .cut-time button{
-    font-size:9px !important;
-  }
 }
 
 
@@ -1219,13 +1201,6 @@ body {
     min-height:32px!important;height:32px!important;
     padding:3px 2px!important;font-size:10px!important;
   }
-  #bossList .boss-actions [data-rollback],
-  #bossSearchModalCard .boss-actions [data-rollback]{
-    grid-column:4!important;grid-row:1!important;
-    width:100%!important;min-width:0!important;
-    min-height:32px!important;height:32px!important;
-    padding:3px 2px!important;font-size:10px!important;line-height:1.1!important;
-  }
 }
 @media(max-width:380px){
   #bossList .boss-actions,
@@ -1236,10 +1211,6 @@ body {
   #bossList .boss-actions [data-quick],
   #bossSearchModalCard .boss-actions [data-quick]{font-size:9px!important}
   #bossList .boss-actions .cut-time button,
-  #bossList .boss-actions [data-rollback],
-  #bossSearchModalCard .boss-actions .cut-time button,
-  #bossSearchModalCard .boss-actions [data-rollback]{font-size:9px!important}
-}
 
 
 /* 보탐봇 공통 슬림 디자인: 정보 가독성은 유지하고 높이와 여백 정리 */
@@ -1263,7 +1234,6 @@ input,select{border-radius:8px;padding:9px 10px}
 .boss-actions [data-quick]{grid-column:1;grid-row:1;min-height:34px;height:34px;padding:4px 5px;font-size:11px;line-height:1.1}
 .boss-actions .cut-time{grid-column:2;grid-row:1;min-height:34px;gap:4px}
 .boss-actions .cut-time input,.boss-actions .cut-time button{min-height:34px;height:34px;padding:4px 6px;font-size:11px}
-.boss-actions [data-rollback]{grid-column:3;grid-row:1;min-height:34px;height:34px;padding:4px 5px;font-size:11px}
 .boss-actions > .muted{display:none}
 @media(max-width:700px){
   .wrap{padding:8px}
@@ -1286,7 +1256,6 @@ input,select{border-radius:8px;padding:9px 10px}
   #bossList .boss-actions .cut-time,#bossSearchModalCard .boss-actions .cut-time{display:contents!important}
   #bossList .boss-actions .cut-time input,#bossSearchModalCard .boss-actions .cut-time input{grid-column:2!important;grid-row:1!important;width:100%!important;min-width:0!important;max-width:100%!important;min-height:30px!important;height:30px!important;padding:3px 4px!important;font-size:10px!important}
   #bossList .boss-actions .cut-time button,#bossSearchModalCard .boss-actions .cut-time button{grid-column:3!important;grid-row:1!important;min-width:0!important;min-height:30px!important;height:30px!important;padding:3px 2px!important;font-size:10px!important}
-  #bossList .boss-actions [data-rollback],#bossSearchModalCard .boss-actions [data-rollback]{grid-column:4!important;grid-row:1!important;min-width:0!important;min-height:30px!important;height:30px!important;padding:3px 2px!important;font-size:10px!important}
 }
 @media(max-width:380px){
   .wrap{padding:6px}
@@ -1751,18 +1720,13 @@ input,select{border-radius:8px;padding:9px 10px}
         <p style="margin:4px 0">입력 도중 아래 표현 중 하나를 말하면 보스 이름과 컷 시간이 모두 초기화됩니다. 코봇은 종료되지 않고 계속 듣습니다.</p>
         <p style="background:#242a33;border-radius:9px;padding:10px;margin:6px 0"><b>“취소” · “다시” · “처음부터” · “새로” · “중단” · “중지” · “그만” · “아니요”</b></p>
         <p style="margin:4px 0">취소한 뒤 보스 이름과 컷 시간을 처음부터 다시 말씀해 주세요.</p>
-        <h3 style="color:#e8c879;margin:12px 0 5px">4. 이미 등록한 컷 되돌리기</h3>
-        <p style="margin:4px 0">컷 등록이 완료된 뒤 잘못 입력한 것을 알았다면 <b>“가스트 컷 취소”</b>처럼 보스 이름 뒤에 <b>“컷 취소”</b>라고 말하세요. 코봇이 해당 보스의 가장 최근 컷 기록을 취소하고, 그 직전 컷 기록 시간으로 타이머를 되돌립니다.</p>
-        <p style="background:#242a33;border-radius:9px;padding:10px;margin:6px 0"><b>말하기 예시:</b><br>“가스트 컷 취소” · “가스트 컷을 취소해” · “가스트 컷 취소해줘”<br>“컷 취소 가스트” · “가스트 기록 되돌려줘” · “가스트 이전 기록으로”<br>“가스트 마지막 컷 취소” · “가스트 컷 복구해” · “가스트 컷 원복해”</p>
-        <p style="margin:4px 0">말하는 순서나 존댓말이 달라도 컷/기록/시간을 취소·되돌리기·복구하라는 뜻이 함께 인식되면 처리합니다. “컷트”, “커트”처럼 비슷하게 인식된 표현도 일부 허용합니다. 단, 보스 이름을 찾지 못하거나 취소 의도가 불분명하면 기록을 변경하지 않습니다.</p>
-        <p style="margin:4px 0">공통 보스 기록만 처리합니다. 되돌릴 이전 컷 기록이 없으면 변경하지 않고 실패 안내를 합니다. 이 명령은 입력 중인 내용을 지우는 “취소”와 달리, 이미 저장된 컷 기록을 이전 시간으로 복구하는 기능입니다. “가스트 취소”처럼 컷 취소인지 입력 취소인지 모호한 말은 안전을 위해 저장 기록을 되돌리지 않습니다.</p>
-        <h3 style="color:#e8c879;margin:12px 0 5px">5. 대답 방식 바꾸기</h3>
+        <h3 style="color:#e8c879;margin:12px 0 5px">4. 대답 방식 바꾸기</h3>
         <ul style="padding-left:22px;margin:4px 0">
           <li><b>🔊 음성 대답 켜짐</b>: 코봇이 음성으로도 안내합니다.</li>
           <li><b>📝 글씨로만 대답</b>: 음성 없이 화면 글씨로만 안내합니다.</li>
           <li>대답 중에도 마이크는 계속 듣도록 설정되어 있습니다. 사용자 말이 인식되면 코봇의 음성 대답을 중단하고 새 말을 처리합니다.</li>
         </ul>
-        <h3 style="color:#e8c879;margin:12px 0 5px">6. 코봇 종료하기</h3>
+        <h3 style="color:#e8c879;margin:12px 0 5px">5. 코봇 종료하기</h3>
         <p style="margin:4px 0">코봇을 완전히 멈추려면 <b>코봇 종료</b> 버튼을 누르거나 <b>“코봇 오프”</b>, <b>“꺼줘”</b>, <b>“종료”</b>라고 말합니다. 다시 사용하려면 코봇 시작을 누르세요.</p>
         <p style="color:#b9b3a5;font-size:12px;margin:12px 0 0">※ 음성 인식은 브라우저의 마이크 권한과 기기 환경에 영향을 받을 수 있습니다. 인식이 되지 않으면 주소창의 마이크 권한을 확인해 주세요.</p>
       </div>
@@ -3629,58 +3593,6 @@ $("bossSearchResults")?.addEventListener("click",event=>{
 $("bossSearchConfirmBtn")?.addEventListener("click",closeBossSearchModal);
 
 // 시간검색 팝업에서 등록한 컷은 확인/취소 선택 전까지 별도 보류 처리합니다.
-function showSearchCutConfirmation(boss,recordId){
-  const overlay=document.createElement("div");
-  overlay.id="searchCutConfirmOverlay";
-  overlay.style.cssText="position:fixed;inset:0;z-index:2147483647;background:rgba(0,0,0,.88);display:flex;align-items:center;justify-content:center;padding:16px;";
-  const panel=document.createElement("div");
-  panel.style.cssText="width:100%;max-width:390px;background:linear-gradient(145deg,#202b3d,#101722);border:1px solid #b58b43;border-radius:14px;padding:20px;color:#edf2fa;box-shadow:0 12px 40px #000b;";
-  panel.innerHTML=`
-    <h3 style="margin:0 0 10px;color:#f0d58d;font-size:17px;">컷 등록 완료</h3>
-    <p style="margin:0 0 18px;line-height:1.6;">${escapeHtml(boss.name)} 컷 시간이 등록되었습니다.<br>등록을 확정할까요?</p>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-      <button type="button" class="danger" id="searchCutConfirmCancel">취소</button>
-      <button type="button" class="primary" id="searchCutConfirmYes">확인</button>
-    </div>
-    <div id="searchCutConfirmError" style="margin-top:10px;color:#ff9a9a;font-size:12px;white-space:pre-wrap;"></div>
-  `;
-  overlay.appendChild(panel);
-  document.body.appendChild(overlay);
-
-  const yes=panel.querySelector("#searchCutConfirmYes");
-  const cancel=panel.querySelector("#searchCutConfirmCancel");
-  const errorBox=panel.querySelector("#searchCutConfirmError");
-
-  yes.addEventListener("click",async()=>{
-    yes.disabled=true;cancel.disabled=true;
-    try{
-      await finalizeCutRegistration(boss);
-      overlay.remove();
-      closeBossSearchModal();
-    }catch(error){
-      errorBox.textContent="등록 확정 처리 실패: "+(error.message||error);
-      yes.disabled=false;cancel.disabled=false;
-    }
-  });
-
-  cancel.addEventListener("click",async()=>{
-    yes.disabled=true;cancel.disabled=true;
-    try{
-      // 방금 등록한 본인의 컷 기록을 취소합니다.
-      const api=window.botamFirebaseAPI;
-      if(!api?.cancelOwnCut) throw new Error("Firebase 컷 취소 기능이 준비되지 않았습니다.");
-      await api.cancelOwnCut({recordId,serverId:SINGLE_SERVER_ID});
-      await loadCuts();
-      renderAll();
-      overlay.remove();
-      closeBossSearchModal();
-    }catch(error){
-      errorBox.textContent="컷 등록 취소 실패: "+(error.message||error);
-      yes.disabled=false;cancel.disabled=false;
-    }
-  });
-}
-
 async function registerSearchModalCut(bossId,cutAt,input=null){
   const boss=(bosses||[]).find(b=>String(b.id)===String(bossId));
   if(!boss) return alert("보스 정보를 찾을 수 없습니다.");
@@ -3718,9 +3630,6 @@ $("bossSearchModalCard")?.addEventListener("click",event=>{
     }
     return;
   }
-  if(event.target.closest("[data-rollback]")){
-    rollbackCut(bossId);
-  }
 });
 
 $("bossSearchModalCard")?.addEventListener("keydown",event=>{
@@ -3755,283 +3664,6 @@ async function registerCut(boss,cutAt,options={}){
   renderAll();
   return inserted.id;
 }
-
-
-function choosePreviousCut(choices){
-  return new Promise(resolve=>{
-    const old = document.getElementById("previousCutPicker");
-    if(old) old.remove();
-
-    const modal = document.createElement("div");
-    modal.id = "previousCutPicker";
-    modal.style.cssText = `
-      position:fixed;
-      inset:0;
-      z-index:100000;
-      background:rgba(0,0,0,.85);
-      display:flex;
-      align-items:center;
-      justify-content:center;
-      padding:15px;
-    `;
-
-    const box = document.createElement("div");
-    box.style.cssText = `
-      width:100%;
-      max-width:420px;
-      background:#101a2b;
-      border:1px solid #806b3e;
-      border-radius:14px;
-      padding:18px;
-      color:white;
-      box-sizing:border-box;
-    `;
-
-    box.innerHTML = `
-      <h3 style="color:#e8c879;margin:0 0 8px">
-        이전 컷 시간 선택
-      </h3>
-      <p style="font-size:12px;color:#aaa;margin-bottom:15px">
-        복구할 기록을 눌러주세요.
-      </p>
-      <div id="previousCutChoices"></div>
-      <button id="previousCutCancel"
-        class="ghost"
-        style="width:100%;margin-top:12px;padding:12px">
-        취소
-      </button>
-    `;
-
-    modal.appendChild(box);
-    document.body.appendChild(modal);
-
-    const list = box.querySelector("#previousCutChoices");
-
-    choices.forEach((cut,index)=>{
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.style.cssText = `
-        display:block;
-        width:100%;
-        text-align:left;
-        padding:13px;
-        margin:7px 0;
-        border:1px solid #806b3e;
-        border-radius:9px;
-        background:#26364d;
-        color:white;
-        cursor:pointer;
-      `;
-
-      btn.innerHTML = `
-        <b>${index+1}번 기록</b>
-        <div style="font-size:12px;margin-top:5px;color:#e8c879">
-          ${escapeHtml(formatDate(cut.cut_at))}
-        </div>
-        <div style="font-size:11px;color:#aaa;margin-top:3px">
-
-        </div>
-      `;
-
-      btn.addEventListener("click",()=>{
-        modal.remove();
-        resolve(index+1);
-      });
-
-      list.appendChild(btn);
-    });
-
-    function cancel(){
-      modal.remove();
-      resolve(null);
-    }
-
-    box.querySelector("#previousCutCancel")
-      .addEventListener("click",cancel);
-
-    modal.addEventListener("click",e=>{
-      if(e.target===modal) cancel();
-    });
-  });
-}
-
-
-
-async function rollbackCut(bossId){
-  if(!user) {
-    alert("로그인이 필요합니다.");
-    return;
-  }
-
-  const boss = bosses.find(b => String(b.id) === String(bossId));
-  if(!boss) return;
-
-  const resetAt = boss.timer_reset_at
-    ? new Date(boss.timer_reset_at).getTime()
-    : 0;
-
-  const recoveryRows = await window.botamFirebaseAPI.getCuts(SINGLE_SERVER_ID, 500, true);
-  const bossCuts = (recoveryRows || [])
-    .filter(c =>
-      String(c.boss_id) === String(bossId) &&
-      new Date(c.cut_at).getTime() > resetAt
-    )
-    .sort((a,b) =>
-      new Date(b.cut_input_at || b.updated_at || b.cut_at || 0) -
-      new Date(a.cut_input_at || a.updated_at || a.cut_at || 0)
-    );
-
-  if(bossCuts.length < 2){
-    alert("선택할 수 있는 컷 기록이 부족합니다.");
-    return;
-  }
-
-  // 전체 기록 중 최신 3개만 복구 대상으로 표시
-  const choices = bossCuts.slice(0, 3);
-
-  const choiceText = choices.map((c, i) => {
-    const time = new Date(c.cut_at).toLocaleString("ko-KR");
-    const pending = c.pending_delete_at
-      ? " [삭제 대기 중]"
-      : "";
-
-    return `${i + 1}. ${time}${pending}`;
-  }).join("\n");
-
-const answer = await new Promise(resolve => {
-  const overlay = document.createElement("div");
-
-  overlay.style.cssText = `
-    position:fixed;
-    inset:0;
-    z-index:99999;
-    background:rgba(0,0,0,.8);
-    display:flex;
-    align-items:center;
-    justify-content:center;
-    padding:20px;
-  `;
-
-  const panel = document.createElement("div");
-  panel.style.cssText = `
-    width:100%;
-    max-width:380px;
-    background:#171717;
-    border:1px solid #b89452;
-    border-radius:14px;
-    padding:20px;
-    color:#fff;
-  `;
-
-  panel.innerHTML = `
-    <h3 style="margin:0 0 10px;color:#e6c27a;">
-      ${escapeHtml(boss.name)} 보스
-    </h3>
-    <p style="margin:0 0 16px;">복구할 컷 기록을 선택하세요.</p>
-    <div id="rollbackChoiceButtons"></div>
-    <button id="rollbackCancel"
-      style="width:100%;margin-top:12px;padding:12px;
-      background:#444;color:white;border:0;border-radius:8px;">
-      취소
-    </button>
-  `;
-
-  const buttons = panel.querySelector("#rollbackChoiceButtons");
-
-  choices.forEach((choice, index) => {
-    const button = document.createElement("button");
-
-    button.type = "button";
-    button.style.cssText = `
-      display:block;
-      width:100%;
-      margin:8px 0;
-      padding:13px;
-      background:#292929;
-      color:#f5d58b;
-      border:1px solid #8b713f;
-      border-radius:8px;
-      text-align:left;
-      cursor:pointer;
-    `;
-
-button.textContent =
-  `${index + 1}번 · ${new Date(choice.cut_at).toLocaleString("ko-KR")}`;
-
-    button.onclick = () => {
-      overlay.remove();
-      resolve(String(index + 1));
-    };
-
-    buttons.appendChild(button);
-  });
-
-  panel.querySelector("#rollbackCancel").onclick = () => {
-    overlay.remove();
-    resolve(null);
-  };
-
-  overlay.appendChild(panel);
-  document.body.appendChild(overlay);
-});
-
-  if(answer === null) return;
-
-  const selectedNumber = Number(answer.trim());
-
-  if(
-    !Number.isInteger(selectedNumber) ||
-    selectedNumber < 1 ||
-    selectedNumber > choices.length
-  ){
-    alert("올바른 번호를 입력해 주세요.");
-    return;
-  }
-
-  const selected = choices[selectedNumber - 1];
-
-  const selectedIndex = bossCuts.findIndex(
-    c => String(c.id) === String(selected.id)
-  );
-
-  // 선택한 기록보다 최신인 모든 기록
-  const newerIds = bossCuts
-    .slice(0, selectedIndex)
-    .map(c => c.id);
-
-  // 선택한 기록과 그 이전 기록
-  const olderIds = bossCuts
-    .slice(selectedIndex)
-    .map(c => c.id);
-
-  try {
-    const api=window.botamFirebaseAPI;
-    if(!api?.rollbackCut) throw new Error("Firebase 컷 복구 기능이 아직 준비되지 않았습니다.");
-    await api.rollbackCut({
-      bossId:boss.id,
-      serverId:SINGLE_SERVER_ID,
-      selectedRecordId:selected.id,
-      resetAt
-    });
-
-    await loadCuts();
-    renderAll();
-    alert(
-      `${boss.name} 복구 완료!\n\n` +
-      `선택한 기록: ${new Date(selected.cut_at).toLocaleString("ko-KR")}\n\n` +
-      `최신 기록 ${newerIds.length}개가 10분 삭제 대기 상태입니다.`
-    );
-
-    // 이전 컷 기록 복구가 성공하면 메인 화면을 새로 열어 최신 상태로 표시합니다.
-    window.location.href = "./";
-
-  } catch(e) {
-    console.error("컷 기록 복구 실패:", e);
-    alert("복구 처리 실패: " + e.message);
-  }
-}
-
-
 
 
 function formatCutInput(value){
@@ -7003,97 +6635,6 @@ function kobotSaveCutWithoutConfirmation(boss,cutAt){
   })();
 }
 
-async function kobotRollbackLastCut(boss){
-  if(!user) throw new Error("로그인이 필요합니다.");
-  if(!boss) throw new Error("보스 정보를 찾을 수 없습니다.");
-
-  kobotPendingConfirmation = null;
-  kobotPendingCut = null;
-  kobotPendingCutBoss = null;
-  kobotPendingCutTime = null;
-  kobotPendingCutSession = false;
-
-  kobotSetStatus("이전 컷 기록 확인 중...","active");
-  kobotSetMessage(boss.name+"의 직전 컷 기록을 확인하고 있어요.");
-
-  try{
-    // 최신 서버 기록을 다시 불러와 현재 선택 서버의 해당 보스만 확인합니다.
-    await loadCuts();
-
-    const resetAt = boss.timer_reset_at
-      ? new Date(boss.timer_reset_at).getTime()
-      : 0;
-
-    const bossRecords = (cuts || [])
-      .filter(c =>
-        String(c.boss_id) === String(boss.id) &&
-          new Date(c.cut_at).getTime() > resetAt
-      )
-      // 컷 기록의 실제 입력 시각(cut_at) 기준으로 최신/이전 기록을 정렬합니다.
-      // 취소 처리 중 updated_at이 바뀌어도 기록 순서가 뒤집히지 않게 합니다.
-      .sort((a,b) =>
-        new Date(b.cut_at) - new Date(a.cut_at)
-      );
-
-    const latestIndex = bossRecords.findIndex(c=>!c.pending_delete_at);
-    if(latestIndex < 0){
-      throw new Error("취소할 활성 컷 기록을 찾지 못했어요.");
-    }
-
-    const latest = bossRecords[latestIndex];
-    const previous = bossRecords
-      .slice(latestIndex + 1)
-      .find(c=>String(c.id)!==String(latest.id));
-
-    if(!previous){
-      throw new Error("이전 컷 기록이 없어 시간을 되돌릴 수 없어요.");
-    }
-
-    // Firebase 서버 함수에서 최신 기록을 삭제 대기로 보내고 이전 기록을 복구합니다.
-    const api=window.botamFirebaseAPI;
-    if(!api?.rollbackCut) throw new Error("Firebase 컷 복구 기능이 준비되지 않았습니다.");
-    await api.rollbackCut({
-      bossId: boss.id,
-      serverId: SINGLE_SERVER_ID,
-      selectedRecordId: previous.id,
-      resetAt
-    });
-
-    await loadCuts();
-    renderAll();
-
-    const previousTime = new Date(previous.cut_at).toLocaleString("ko-KR");
-    kobotSetStatus("항상 듣고 있어요.","active");
-    kobotSetMessage(boss.name+" 컷 시간을 이전 기록으로 되돌렸어요. ("+previousTime+")");
-    kobotAddReply(boss.name+" 이전 컷 기록으로 복구 완료");
-    if(kobotVoiceReplyEnabled) kobotSpeak(boss.name+" 이전 컷 기록으로 되돌렸어요.");
-  }catch(error){
-    console.error("코봇 컷 취소 오류:",error);
-    kobotSetStatus("컷 취소에 실패했어요.","error");
-    kobotSetMessage(error.message || "이전 컷 기록으로 되돌리지 못했어요.");
-    kobotAddReply("컷 취소 실패: "+(error.message || "오류가 발생했어요."));
-    if(kobotVoiceReplyEnabled) kobotSpeak("컷 취소에 실패했어요.");
-  }
-}
-
-// 컷 취소/되돌리기 음성 명령의 다양한 어순과 말투를 판별합니다.
-// 보스 이름이 함께 인식된 경우에만 아래 판별 결과를 실행하므로 일반 '취소'와 구분됩니다.
-function kobotIsRollbackCommand(value){
-  const compact = kobotNormalizeText(value).replace(/\s/g,"");
-  if(!compact) return false;
-
-  // 컷/기록/시간을 되돌리라는 대상 표현과 취소/복구 동사가 함께 있어야 합니다.
-  // '가스트 취소'처럼 대상이 불분명한 짧은 말은 이미 저장된 기록을 건드리지 않습니다.
-  const hasCutReference = /(컷|컷트|커트|기록|시간|타이머|것)/.test(compact);
-  const hasUndoIntent = /(취소|취조|되돌|돌려|돌리|복구|복원|롤백|원복|이전으로|전으로|돌아가|취소해|취소할)/.test(compact);
-  if(!hasCutReference || !hasUndoIntent) return false;
-
-  // 취소/복구 대상이 컷이나 기록과 연결된 문장인지 한 번 더 확인합니다.
-  return /(컷|컷트|커트|기록|시간|타이머|것).{0,12}(취소|취조|되돌|돌려|돌리|복구|복원|롤백|원복|이전으로|전으로|돌아가)/.test(compact) ||
-    /(취소|취조|되돌|돌려|돌리|복구|복원|롤백|원복|이전으로|전으로|돌아가).{0,12}(컷|컷트|커트|기록|시간|타이머|것)/.test(compact);
-}
-
-// 코봇 음성 조회: 기존 보스/서버/컷 데이터만 읽으며 타이머 구조는 변경하지 않습니다.
 function kobotSpeakAnswer(message){
   kobotSetStatus("조회 완료","active");
   if(kobotVoiceReplyEnabled){
@@ -7267,14 +6808,6 @@ function kobotHandleCommand(transcript){
     kobotPendingCutTime=null;
     kobotPendingCutBoss=null;
     kobotPendingCutSession=false;
-  }
-
-  // 이미 저장된 컷 취소: 보스명 + 다양한 컷 취소/복구 표현을 인식합니다.
-  // 예: "가스트 컷 취소", "가스트 컷을 취소해", "컷 취소 가스트",
-  //     "가스트 기록 되돌려줘", "가스트 이전 기록으로", "가스트 컷 복구해".
-  if(boss && kobotIsRollbackCommand(compact)){
-    kobotRollbackLastCut(boss);
-    return;
   }
 
   // 보스와 시간이 모두 인식되면 바로 저장하지 않고 한 번 더 확인합니다.
