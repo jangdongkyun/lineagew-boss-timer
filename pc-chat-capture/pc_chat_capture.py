@@ -8,7 +8,7 @@ import cv2, mss, numpy as np, pytesseract, requests
 APP_DIR=Path(__file__).resolve().parent
 CONFIG_PATH=APP_DIR/"config.json"
 BRIDGE_URL="https://asia-northeast3-lineagew-boss-timer-seoul.cloudfunctions.net/gameChatIngest"
-DEFAULT={"tesseract_path":r"C:\Program Files\Tesseract-OCR\tesseract.exe","device_token":"","server_id":1,"region":None,"poll_seconds":1.2,"auto_send":False}
+DEFAULT={"tesseract_path":r"C:\Program Files\Tesseract-OCR\tesseract.exe","device_token":"","region":None,"poll_seconds":1.2,"auto_send":False}
 COMMAND_RE=re.compile(r"^(컷|취소)\s+(.+?)\s+([0-2]?\d):([0-5]\d)$")
 
 def load_config():
@@ -83,10 +83,9 @@ class App:
         ttk.Label(m,text="LINEAGE W · PC 혈맹 채팅 인식기",font=("Malgun Gothic",16,"bold")).pack(anchor="w")
         ttk.Label(m,text="선택한 채팅창 영역의 글자를 판독합니다. 자동 전송은 기본 OFF이며, 먼저 미리보기로 확인하세요.",wraplength=700).pack(anchor="w",pady=(4,12))
         f=ttk.LabelFrame(m,text="연결 설정",padding=10);f.pack(fill="x")
-        self.token=tk.StringVar();self.server=tk.StringVar(value="1");self.tess=tk.StringVar();self.auto=tk.BooleanVar(value=False)
+        self.token=tk.StringVar();self.tess=tk.StringVar();self.auto=tk.BooleanVar(value=False)
         ttk.Label(f,text="기기 인증키").grid(row=0,column=0,sticky="w");ttk.Entry(f,textvariable=self.token,show="•",width=64).grid(row=0,column=1,sticky="ew",padx=8)
-        ttk.Label(f,text="서버").grid(row=1,column=0,sticky="w",pady=(8,0));ttk.Combobox(f,textvariable=self.server,values=["1","2","3"],state="readonly",width=6).grid(row=1,column=1,sticky="w",padx=8,pady=(8,0))
-        ttk.Label(f,text="Tesseract 경로").grid(row=2,column=0,sticky="w",pady=(8,0));ttk.Entry(f,textvariable=self.tess).grid(row=2,column=1,sticky="ew",padx=8,pady=(8,0));ttk.Button(f,text="찾기",command=self.browse).grid(row=2,column=2,padx=4,pady=(8,0));f.columnconfigure(1,weight=1)
+        ttk.Label(f,text="Tesseract 경로").grid(row=1,column=0,sticky="w",pady=(8,0));ttk.Entry(f,textvariable=self.tess).grid(row=2,column=1,sticky="ew",padx=8,pady=(8,0));ttk.Button(f,text="찾기",command=self.browse).grid(row=2,column=2,padx=4,pady=(8,0));f.columnconfigure(1,weight=1)
         c=ttk.Frame(m);c.pack(fill="x",pady=10)
         ttk.Button(c,text="① 채팅창 영역 선택",command=self.pick).pack(side="left");ttk.Button(c,text="② OCR 미리보기",command=self.preview).pack(side="left",padx=6)
         self.startbtn=ttk.Button(c,text="인식 시작",command=self.toggle);self.startbtn.pack(side="left")
@@ -98,11 +97,11 @@ class App:
         self.out.insert("end","게임 화면에서 채팅창 영역을 선택하세요.\n");self.out.configure(state="disabled")
         ttk.Label(m,text="작성자 닉네임과 명령어가 '닉네임: 컷 보스 20:35' 형식으로 함께 잡힐 때만 전송합니다.",wraplength=700).pack(anchor="w",pady=(8,0))
     def load_values(self):
-        self.token.set(self.cfg.get("device_token",""));self.server.set(str(self.cfg.get("server_id",1)));self.tess.set(self.cfg.get("tesseract_path",""));self.auto.set(bool(self.cfg.get("auto_send",False)))
+        self.token.set(self.cfg.get("device_token",""));self.tess.set(self.cfg.get("tesseract_path",""));self.auto.set(bool(self.cfg.get("auto_send",False)))
         if self.cfg.get("region"):self.regionlabel.configure(text=f"선택 영역: {self.cfg['region']}")
         self.save_ui()
     def save_ui(self):
-        self.cfg.update(device_token=self.token.get().strip(),server_id=int(self.server.get() or 1),tesseract_path=self.tess.get().strip(),auto_send=bool(self.auto.get()))
+        self.cfg.update(device_token=self.token.get().strip(),tesseract_path=self.tess.get().strip(),auto_send=bool(self.auto.get()))
         save_config(self.cfg)
     def browse(self):
         p=filedialog.askopenfilename(title="tesseract.exe 선택",filetypes=[("Tesseract","tesseract.exe"),("실행 파일","*.exe")])
@@ -152,7 +151,7 @@ class App:
             time.sleep(max(.6,float(self.cfg.get("poll_seconds",1.2))))
     def send(self,sender,command):
         bucket=datetime.now().strftime("%Y%m%d%H%M")
-        fid=hashlib.sha256(f"{self.cfg['server_id']}|{sender}|{command}|{bucket}".encode()).hexdigest()
+        fid=hashlib.sha256(f"{sender}|{command}|{bucket}".encode()).hexdigest()
         if fid in self.seen:return
         self.seen[fid]=time.time();self.seen={k:v for k,v in self.seen.items() if time.time()-v<600}
         body={"action":"ingest","game_nickname":sender,"message":command,"source_message_id":fid,"message_at":datetime.now(timezone.utc).isoformat()}
