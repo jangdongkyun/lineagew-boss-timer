@@ -85,7 +85,7 @@ class App:
         f=ttk.LabelFrame(m,text="연결 설정",padding=10);f.pack(fill="x")
         self.token=tk.StringVar();self.tess=tk.StringVar();self.auto=tk.BooleanVar(value=False)
         ttk.Label(f,text="기기 인증키").grid(row=0,column=0,sticky="w");ttk.Entry(f,textvariable=self.token,show="•",width=64).grid(row=0,column=1,sticky="ew",padx=8)
-        ttk.Label(f,text="Tesseract 경로").grid(row=1,column=0,sticky="w",pady=(8,0));ttk.Entry(f,textvariable=self.tess).grid(row=2,column=1,sticky="ew",padx=8,pady=(8,0));ttk.Button(f,text="찾기",command=self.browse).grid(row=2,column=2,padx=4,pady=(8,0));f.columnconfigure(1,weight=1)
+        ttk.Label(f,text="Tesseract 경로").grid(row=1,column=0,sticky="w",pady=(8,0));ttk.Entry(f,textvariable=self.tess).grid(row=1,column=1,sticky="ew",padx=8,pady=(8,0));ttk.Button(f,text="찾기",command=self.browse).grid(row=1,column=2,padx=4,pady=(8,0));f.columnconfigure(1,weight=1)
         c=ttk.Frame(m);c.pack(fill="x",pady=10)
         ttk.Button(c,text="① 채팅창 영역 선택",command=self.pick).pack(side="left");ttk.Button(c,text="② OCR 미리보기",command=self.preview).pack(side="left",padx=6)
         self.startbtn=ttk.Button(c,text="인식 시작",command=self.toggle);self.startbtn.pack(side="left")
