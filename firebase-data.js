@@ -1,7 +1,7 @@
 // Firebase Firestore data layer for the staging migration.
 // Firebase Firestore data layer for the Spark-compatible migration staging branch.
 import {
-  collection, doc, getDoc, getDocs, query, where, onSnapshot, setDoc, updateDoc, writeBatch
+  collection, doc, getDoc, getDocs, onSnapshot, setDoc, updateDoc, writeBatch
 } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 
 function getDb() {
@@ -12,16 +12,15 @@ function getDb() {
 
 export async function getMainScreenData(uid, serverId) {
   if (!uid) throw new Error("로그인이 필요합니다.");
-  const [profile, bosses, cuts, members] = await Promise.all([
+  const [profile, bosses, cuts] = await Promise.all([
     getProfile(uid),
     getBosses(),
-    getCuts(serverId, 150),
-    getMembers()
+    getCuts(serverId, 150)
   ]);
   if (profile.account_status !== "active") {
-    throw new Error("승인된 혈맹원 계정만 이용할 수 있습니다.");
+    throw new Error("이용할 수 없는 계정입니다.");
   }
-  return { profile, bosses, cuts, members, serverId: 1 };
+  return { profile, bosses, cuts, serverId: 1 };
 }
 
 export async function getProfile(uid) {
@@ -341,157 +340,6 @@ export const adminSaveFixedBossSchedule = async rows => {
   return { success: true, count: cleanRows.length };
 };
 
-// Member administration. Revoked members lose application access.
-export const adminSetMemberStatus = async (userId, status) => {
-  await requireAdminClient();
-
-  const id = String(userId || "");
-  if (!id || !["banned", "withdrawn"].includes(status)) {
-    throw new Error("회원 상태 값이 올바르지 않습니다.");
-  }
-
-  const db = getDb();
-  const ref = doc(db, "profiles", id);
-  const snap = await getDoc(ref);
-
-  if (!snap.exists()) throw new Error("회원을 찾을 수 없습니다.");
-
-  const profile = snap.data();
-  if (profile.role === "admin") {
-    throw new Error("관리자 계정은 처리할 수 없습니다.");
-  }
-
-  const batch = writeBatch(db);
-  const publicRef = doc(db, "public_members", id);
-
-  batch.update(ref, {
-    account_status: status,
-    updated_at: new Date().toISOString()
-  });
-
-  batch.delete(publicRef);
-
-  await batch.commit();
-
-  return {
-    success: true,
-    status,
-    app_access_removed: status !== "active"
-  };
-};
-
-export const adminSetMemberAccessStatus = async (userId, status) => {
-  await requireAdminClient();
-
-  const id = String(userId || "");
-  if (!id || !["approved", "rejected"].includes(status)) {
-    throw new Error("가입 승인 상태가 올바르지 않습니다.");
-  }
-
-  const db = getDb();
-  const profileRef = doc(db, "profiles", id);
-  const accessRef = doc(db, "member_access", id);
-
-  const [profileSnap, accessSnap] = await Promise.all([
-    getDoc(profileRef),
-    getDoc(accessRef)
-  ]);
-
-  if (!profileSnap.exists() || !accessSnap.exists()) {
-    throw new Error("승인 대기 중인 가입 신청을 찾을 수 없습니다.");
-  }
-
-  const profile = profileSnap.data();
-  const access = accessSnap.data();
-
-  if (
-    profile.role !== "member" ||
-    profile.account_status !== "pending" ||
-    access.status !== "pending"
-  ) {
-    throw new Error("일반 회원의 승인 대기 신청만 처리할 수 있습니다.");
-  }
-
-  const now = new Date().toISOString();
-  const nextAccountStatus = status === "approved" ? "active" : "banned";
-  const batch = writeBatch(db);
-
-  batch.update(profileRef, {
-    account_status: nextAccountStatus,
-    updated_at: now
-  });
-
-  batch.set(doc(db, "public_members", id), {
-    nickname: profile.nickname || "",
-    character_class: profile.character_class || "",
-    role: profile.role || "member",
-    account_status: nextAccountStatus,
-    created_at: profile.created_at || null
-  });
-
-  batch.update(accessRef, {
-    status,
-    reviewed_at: now,
-    reviewed_by: window.botamFirebase.auth.currentUser.uid
-  });
-
-  await batch.commit();
-
-  return { success: true, status };
-};
-// Read helpers for the existing main and mini screens.
-export async function getMembers() {
-  const uid = window.botamFirebase?.auth?.currentUser?.uid;
-  if (!uid) throw new Error("로그인이 필요합니다.");
-  const ownProfile = await getProfile(uid);
-  if (ownProfile.account_status !== "active") throw new Error("승인된 혈맹원 계정만 이용할 수 있습니다.");
-
-  const db = getDb();
-
-  if (ownProfile.role === "admin") {
-    const snap = await getDocs(collection(db, "profiles"));
-    return snap.docs.map(d => {
-      const p = d.data();
-      return {
-        id: d.id,
-        nickname: p.nickname || "",
-        character_class: p.character_class || "",
-        role: p.role || "member",
-        account_status: p.account_status || "unknown",
-        created_at: p.created_at || null
-      };
-    }).filter(member => member.account_status === "active");
-  }
-
-  const snap = await getDocs(collection(db, "public_members"));
-  return snap.docs.map(d => {
-    const p = d.data();
-    return {
-      id: d.id,
-      nickname: p.nickname || "",
-      character_class: p.character_class || "",
-      role: p.role || "member",
-      account_status: p.account_status || "unknown",
-      created_at: p.created_at || null
-    };
-  }).filter(member => member.account_status === "active");
-}
-
-export async function getMemberAccessRequests() {
-  await requireAdminClient();
-  const snap = await getDocs(query(collection(getDb(), "member_access"), where("status", "==", "pending")));
-  return snap.docs.map(d => ({ id: d.id, ...d.data() }));
-}
-
-// Account recovery requests are read-only for admins in the Spark client.
-export async function getAccountRecoveryRequests() {
-  await requireAdminClient();
-  const snap = await getDocs(query(
-    collection(getDb(), "account_recovery_requests"),
-    where("status", "==", "pending")
-  ));
-  return snap.docs.map(d => ({ id: d.id, ...d.data() }));
-}
 export async function saveMyProfile(uid, changes) {
   if (!uid || uid !== window.botamFirebase?.auth?.currentUser?.uid) throw new Error("본인 프로필만 수정할 수 있습니다.");
   const allowed = {};
@@ -499,19 +347,7 @@ export async function saveMyProfile(uid, changes) {
   if (Object.hasOwn(changes, "character_class")) allowed.character_class = changes.character_class || null;
   // 서버 선택 기능은 제거되었습니다. 기존 프로필의 서버 번호는 변경하지 않습니다.
   if (Object.hasOwn(changes, "updated_at")) allowed.updated_at = changes.updated_at;
-  const db = getDb();
-  const current = await getProfile(uid);
-  const next = { ...current, ...allowed };
-  const batch = writeBatch(db);
-  batch.update(doc(db, "profiles", uid), allowed);
-  batch.set(doc(db, "public_members", uid), {
-    nickname: next.nickname || "",
-    character_class: Object.hasOwn(next, "character_class") ? next.character_class : "",
-    role: next.role || "member",
-    account_status: next.account_status || "active",
-    created_at: next.created_at || null
-  });
-  await batch.commit();
+  await updateDoc(doc(getDb(), "profiles", uid), allowed);
 }
 export async function saveMyAlertSettings(uid, settings) {
   if (!uid || uid !== window.botamFirebase?.auth?.currentUser?.uid) throw new Error("본인 알림 설정만 수정할 수 있습니다.");
@@ -531,80 +367,6 @@ export async function saveMyAlertSettings(uid, settings) {
     user_id: uid,
     updated_at: new Date().toISOString()
   });
-}
-// Subscribe to role-scoped member data; avoid periodic full-roster reads.
-export function watchMembers(callback, onError = console.error) {
-  let stopped = false;
-  let unsubscribe = null;
-
-  (async () => {
-    try {
-      const uid = window.botamFirebase?.auth?.currentUser?.uid;
-      if (!uid) throw new Error("로그인이 필요합니다.");
-      const ownProfile = await getProfile(uid);
-      if (ownProfile.account_status !== "active") {
-        throw new Error("승인된 혈맹원 계정만 이용할 수 있습니다.");
-      }
-      if (stopped) return;
-
-      const collectionName = ownProfile.role === "admin" ? "profiles" : "public_members";
-      // Preserve the legacy admin compatibility backfill without recurring full-profile reads.
-      const publicIds = new Set();
-      if (ownProfile.role === "admin") {
-        const publicSnap = await getDocs(collection(getDb(), "public_members"));
-        publicSnap.docs.forEach(d => publicIds.add(d.id));
-      }
-      if (stopped) return;
-
-      unsubscribe = onSnapshot(collection(getDb(), collectionName), snap => {
-        if (stopped) return;
-        if (ownProfile.role === "admin") {
-          const missing = snap.docs.filter(d =>
-  !publicIds.has(d.id) &&
-  d.data().account_status === "active"
-);
-          if (missing.length) {
-            const batch = writeBatch(getDb());
-            missing.forEach(d => {
-              const p = d.data();
-              batch.set(doc(getDb(), "public_members", d.id), {
-                nickname: p.nickname || "",
-                character_class: p.character_class || "",
-                role: p.role || "member",
-                account_status: p.account_status || "unknown",
-                created_at: p.created_at || null
-              });
-              publicIds.add(d.id);
-            });
-            batch.commit().catch(error => {
-              if (!stopped) onError(error);
-            });
-          }
-        }
-        const rows = snap.docs.map(d => {
-          const p = d.data();
-          return {
-            id: d.id,
-            nickname: p.nickname || "",
-            character_class: p.character_class || "",
-            role: p.role || "member",
-            account_status: p.account_status || "unknown",
-            created_at: p.created_at || null
-          };
-        }).filter(member => member.account_status === "active");
-        callback(rows);
-      }, error => {
-        if (!stopped) onError(error);
-      });
-    } catch (error) {
-      if (!stopped) onError(error);
-    }
-  })();
-
-  return () => {
-    stopped = true;
-    if (unsubscribe) unsubscribe();
-  };
 }
 export function watchBosses(callback, onError = console.error) {
   return onSnapshot(collection(getDb(), "bosses"), snap => {
