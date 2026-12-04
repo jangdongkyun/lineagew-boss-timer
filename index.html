@@ -1155,63 +1155,12 @@ body {
     font-size:10px !important;
   }
 }
-@media (max-width:380px){
-  #bossList .boss-actions{
-    grid-template-columns:minmax(62px,.75fr) minmax(0,1.7fr) minmax(62px,.75fr) !important;
-    gap:3px !important;
-  }
-  #bossList .boss-actions [data-quick],
-}
-
-
-/* 보스 카드 입력 버튼 비율: 리셋은 등록과 같은 폭, 현재 시각 등록은 넓게 */
-@media(max-width:700px){
-  #bossList .boss-actions,
-  #bossSearchModalCard .boss-actions{
-    display:grid!important;
-    /* 모바일에서는 네 칸이 보스카드 안에 들어오도록 비율로 줄입니다. */
-    grid-template-columns:minmax(0,.95fr) minmax(0,1fr) minmax(0,.7fr) minmax(0,.7fr)!important;
-    min-width:0!important;
-    width:100%!important;
-    box-sizing:border-box!important;
-    grid-template-rows:34px!important;
-    gap:4px!important;
-    align-items:stretch!important;
-  }
-  #bossList .boss-actions [data-quick],
-  #bossSearchModalCard .boss-actions [data-quick]{
-    grid-column:1!important;grid-row:1!important;
-    min-width:0!important;min-height:32px!important;height:32px!important;
-    padding:3px 4px!important;font-size:10px!important;line-height:1.1!important;
-  }
-  #bossList .boss-actions .cut-time,
-  #bossSearchModalCard .boss-actions .cut-time{display:contents!important}
-  #bossList .boss-actions .cut-time input,
-  #bossSearchModalCard .boss-actions .cut-time input{
-    grid-column:2!important;grid-row:1!important;
-    width:100%!important;min-width:0!important;max-width:100%!important;
-    min-height:32px!important;height:32px!important;
-    padding:3px 4px!important;font-size:11px!important;
-    box-sizing:border-box!important;
-  }
-  #bossList .boss-actions .cut-time button,
-  #bossSearchModalCard .boss-actions .cut-time button{
-    grid-column:3!important;grid-row:1!important;
-    width:100%!important;min-width:0!important;
-    min-height:32px!important;height:32px!important;
-    padding:3px 2px!important;font-size:10px!important;
-  }
-}
 @media(max-width:380px){
-  #bossList .boss-actions,
-  #bossSearchModalCard .boss-actions{
-    grid-template-columns:minmax(0,.9fr) minmax(0,.95fr) minmax(0,.65fr) minmax(0,.65fr)!important;
+  #bossList .boss-actions{
+    grid-template-columns:minmax(62px,.75fr) minmax(0,1.7fr) minmax(62px,.75fr)!important;
     gap:3px!important;
   }
-  #bossList .boss-actions [data-quick],
-  #bossSearchModalCard .boss-actions [data-quick]{font-size:9px!important}
-  #bossList .boss-actions .cut-time button,
-
+}
 
 /* 보탐봇 공통 슬림 디자인: 정보 가독성은 유지하고 높이와 여백 정리 */
 .wrap{padding:14px}
@@ -1261,7 +1210,7 @@ input,select{border-radius:8px;padding:9px 10px}
   .wrap{padding:6px}
   .panel{padding:8px}
   #bossList .boss-card{grid-template-columns:minmax(0,1fr) minmax(104px,.82fr)!important}
-  #bossList .boss-actions,#bossSearchModalCard .boss-actions{grid-template-columns:minmax(0,.78fr) minmax(0,1fr) minmax(0,.58fr) minmax(0,.58fr)!important;gap:3px!important}
+  #bossList .boss-actions,#bossSearchModalCard .boss-actions{grid-template-columns:minmax(0,.78fr) minmax(0,1fr) minmax(0,.58fr)!important;gap:3px!important}
   #bossList .boss-actions button,#bossSearchModalCard .boss-actions button{font-size:9px!important}
 }
 
@@ -1469,94 +1418,10 @@ input,select{border-radius:8px;padding:9px 10px}
     <div class="personal-menu-grid">
       <button class="ghost" id="personalAlertBtn" type="button">🔔 개인설정</button>
       <button class="ghost" id="nickToggle" type="button">닉네임 설정</button>
-      <button class="ghost" id="clanMembersBtn" type="button">혈맹원 조회</button>
       <button class="alert-master-btn is-on" id="voiceMasterBtn" type="button" aria-pressed="true">음성 ON</button>
       <button class="alert-master-btn is-off" id="pushMasterBtn" type="button" aria-pressed="false">푸시 OFF</button>
       <button class="danger" id="logoutBtn" type="button">로그아웃</button>
     </div>
-
-
-
-<!-- 혈맹원 조회 영역 -->
-
-<!-- 혈맹원 금색 팝업 -->
-<div id="clanMembersBox" style="
-  display:none;
-  position:fixed;
-  inset:0;
-  z-index:9999;
-  background:rgba(0,0,0,0.85);
-  align-items:center;
-  justify-content:center;
-  padding:16px;
-">
-  <div style="
-    width:100%;
-    max-width:480px;
-    max-height:85vh;
-    overflow:hidden;
-    background:linear-gradient(145deg,#211a0d,#100e0a);
-    border:2px solid #c49a43;
-    border-radius:18px;
-    box-shadow:0 0 28px rgba(218,170,65,0.35);
-    color:#fff;
-  ">
-
-    <!-- 리니지W 캐릭터 이미지 -->
-    <div style="
-      position:relative;
-      height:155px;
-      background:
-        linear-gradient(to bottom,rgba(0,0,0,0.05),rgba(15,12,7,0.95)),
-        url('assets/lineagew-logo.jpg') center 35% / cover no-repeat;
-      border-bottom:2px solid #b58a35;
-    ">
-      <div style="
-        position:absolute;
-        left:0;
-        right:0;
-        bottom:12px;
-        text-align:center;
-        color:#f4d58a;
-        text-shadow:0 2px 8px #000;
-      ">
-        <div style="font-size:11px;letter-spacing:4px;">LINEAGE W</div>
-        <div style="font-size:25px;font-weight:bold;letter-spacing:3px;">
-          혈맹원 명단
-        </div>
-      </div>
-      <button class="ghost" id="closeClanMembersBtn" style="
-        position:absolute;
-        top:10px;
-        right:10px;
-        color:#f4d58a;
-        border:1px solid #c49a43;
-        background:rgba(0,0,0,0.65);
-      ">✕</button>
-    </div>
-
-    <!-- 회원 목록 -->
-    <div id="clanMembersList" style="
-      padding:14px 16px;
-      max-height:55vh;
-      overflow-y:auto;
-    ">
-      불러오는 중...
-    </div>
-
-    <div style="
-      text-align:center;
-      padding:10px;
-      color:#c9a75e;
-      font-size:11px;
-      border-top:1px solid #725525;
-      letter-spacing:2px;
-    ">
-      ✦ CLAN MEMBERS ✦
-    </div>
-
-  </div>
-</div>
 
 
 
@@ -3839,46 +3704,6 @@ const classMarkPaths = {
   "무희": "assets/classes/무희.png"
 };
 
-// 정상 회원만 혈맹원 목록에 표시
-function renderClanMembers(){
-  const list = $("clanMembersList");
-  if(!list) return;
-
-  const activeMembers = (members || [])
-    .filter(member => (member.account_status || "active") === "active")
-    .sort((a,b)=>(a.nickname || "").localeCompare(b.nickname || "","ko"));
-
-  if(activeMembers.length === 0){
-    list.textContent = "현재 활동 중인 혈맹원이 없습니다.";
-    return;
-  }
-
-  list.innerHTML = activeMembers.map(member=>{
-    const characterClass = member.character_class || "";
-    const markPath = classMarkPaths[characterClass];
-
-    return `
-      <div class="row" style="display:flex;width:100%;box-sizing:border-box;padding:9px 6px;border-bottom:1px solid #303b4c;align-items:center;gap:9px">
-        ${markPath ? `<img src="${markPath}" alt="${escapeHtml(characterClass)}" style="width:28px;height:28px;object-fit:contain;flex:0 0 28px">` : ""}
-        <div style="min-width:0;flex:1;overflow:hidden">
-          ${characterClass ? `<b>${escapeHtml(characterClass)}</b> ` : ""}
-          <span>${escapeHtml(member.nickname || "혈맹원")}</span>
-        </div>
-        ${isAdmin() && member.role !== "admin" ? `<button type="button" class="danger" data-clan-member-action="banned" data-user-id="${escapeHtml(member.id)}">추방</button>` : ""}
-      </div>
-    `;
-  }).join("");
-
-  if(isAdmin()){
-    list.querySelectorAll("[data-clan-member-action='banned']").forEach(button=>{
-      button.addEventListener("click",async()=>{
-        await setMemberStatus(button.dataset.userId,"banned");
-      });
-    });
-  }
-}
-
-
 // 계정 복구 요청 목록 불러오기
 
 async function loadAdminPendingTasks(){
@@ -6019,30 +5844,6 @@ $("cancelNickTopBtn").addEventListener("click",()=>{
 });
 $("nickBox").addEventListener("click",event=>{
   if(event.target === $("nickBox")) closeBackPopup("nickBox");
-});
-
- // 혈맹원 조회 화면 열기
-$("clanMembersBtn").addEventListener("click",async()=>{
-  const box = $("clanMembersBox");
-
-  try{
-    openBackPopup("clanMembersBox");
-    box.style.display = "flex";
-    $("clanMembersList").textContent = "혈맹원 목록을 불러오는 중...";
-
-    await loadMembers();
-    renderClanMembers();
-
-  }catch(error){
-    console.error("혈맹원 조회 오류:",error);
-    $("clanMembersList").textContent =
-      "혈맹원 목록을 불러오지 못했습니다: " + error.message;
-  }
-});
-
-// 혈맹원 조회 화면 닫기
-$("closeClanMembersBtn").addEventListener("click",()=>{
-  closeBackPopup("clanMembersBox");
 });
 
 // 긴급 조회 중단 스위치: Firestore 실시간 구독 및 주기적 안전 조회를 일시 중지합니다.
