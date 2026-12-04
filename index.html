@@ -7699,7 +7699,7 @@ if(box.style.display === "none"){
     $("signupBtn").textContent="회원가입";
     $("signupCancelBtn").style.display="none";
     $("signupNick").value="";
-    message("회원가입 신청이 완료되었습니다. 관리자 승인 후 로그인할 수 있습니다.");
+    message("회원가입이 완료되었습니다. 이제 바로 로그인할 수 있습니다.");
   }catch(error){
     console.error("[보탐봇] 회원가입 실패:",error);
     message("회원가입 실패: "+(error.message||error));
