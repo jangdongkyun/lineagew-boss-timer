@@ -3724,6 +3724,29 @@ if(bossCompactBtn){
 
 function renderBosses(){
   const list = $("bossList");
+  if(list && !list.dataset.cutEventsBound){
+    list.dataset.cutEventsBound = "true";
+    list.addEventListener("click",event=>{
+      const card=event.target.closest("[data-boss-card]");
+      if(!card || !list.contains(card)) return;
+      const bossId=card.dataset.bossCard;
+      if(event.target.closest("[data-quick], [data-timer]")){
+        event.preventDefault();
+        quickCut(bossId);
+        return;
+      }
+      if(event.target.closest("[data-row-cut]")){
+        event.preventDefault();
+        rowCut(bossId);
+      }
+    });
+    list.addEventListener("keydown",event=>{
+      if(event.key!=="Enter" || !event.target.matches("[data-cut-input]")) return;
+      event.preventDefault();
+      const card=event.target.closest("[data-boss-card]");
+      if(card) rowCut(card.dataset.bossCard);
+    });
+  }
   const sorted = getSortedBosses();
   $("bossCount").textContent = bosses.length;
   $("emptyBoss").style.display = bosses.length ? "none" : "block";
@@ -3785,23 +3808,6 @@ card.innerHTML = `
     </div>
   </div>
 `;
-      card.querySelector("[data-timer]").addEventListener("click",()=>{
-        quickCut(b.id);
-      });
-      card.querySelector("[data-quick]").addEventListener("click",()=>{
-        quickCut(b.id);
-      });
-      card.querySelector("[data-row-cut]").addEventListener("click",()=>{
-        rowCut(b.id);
-      });
-
-      card.querySelector("[data-cut-input]").addEventListener("keydown",e=>{
-  if(e.key === "Enter"){
-    e.preventDefault();
-    rowCut(b.id);
-  }
-});
-
     }
 
     card.querySelector(".boss-name").textContent = b.name;
