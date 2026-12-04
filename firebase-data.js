@@ -69,23 +69,21 @@ async function compactLegacyCutRecordsForAdmin() {
     });
 
     // 먼저 보스별 최신 1건을 보스 ID 문서에 고정한 뒤, 나머지 누적 문서를 삭제합니다.
-    const keepIds = new Set();
-    const keepBatch = writeBatch(db);
-    let keepCount = 0;
-    for (const [bossId, item] of grouped) {
-      const canonicalRef = doc(db, "cut_records", bossId);
-      keepIds.add(bossId);
-      keepBatch.set(canonicalRef, {
-        boss_id: bossId,
-        server_id: 1,
-        cut_at: cutTimestamp(item.data.cut_at),
-        cut_input_at: String(item.data.cut_input_at || item.data.updated_at || item.data.cut_at),
-        updated_at: new Date().toISOString()
+    const keepIds = new Set(grouped.keys());
+    const groups = [...grouped.entries()];
+    for (let offset = 0; offset < groups.length; offset += 450) {
+      const batch = writeBatch(db);
+      groups.slice(offset, offset + 450).forEach(([bossId, item]) => {
+        batch.set(doc(db, "cut_records", bossId), {
+          boss_id: bossId,
+          server_id: 1,
+          cut_at: cutTimestamp(item.data.cut_at),
+          cut_input_at: String(item.data.cut_input_at || item.data.updated_at || item.data.cut_at),
+          updated_at: new Date().toISOString()
+        });
       });
-      keepCount++;
-      if (keepCount >= 450) break;
+      await batch.commit();
     }
-    if (keepCount) await keepBatch.commit();
 
     const deleteRefs = snap.docs
       .filter(item => !keepIds.has(item.id))
@@ -118,6 +116,19 @@ function cutTimestamp(value) {
   const date = new Date(value);
   if (!Number.isFinite(date.getTime())) throw new Error("컷 시각이 올바르지 않습니다.");
   return date.toISOString();
+}
+
+export async function updateCutTime({ recordId, cutAt }) {
+  await requireAdminClient();
+  const id = String(recordId || "");
+  const timestamp = cutTimestamp(cutAt);
+  if (!id) throw new Error("수정할 보스를 확인해 주세요.");
+  await updateDoc(doc(getDb(), "cut_records", id), {
+    cut_at: timestamp,
+    cut_input_at: new Date().toISOString(),
+    updated_at: new Date().toISOString()
+  });
+  return { ok: true };
 }
 
 export async function addCut({ bossId, cutAt }) {
