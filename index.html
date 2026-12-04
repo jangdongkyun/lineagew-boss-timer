@@ -3615,6 +3615,7 @@ const classMarkPaths = {
 };
 
 
+async function loadAll(initialProfile=null){
   // 관리자 로그인 사용자는 프로필을 사용하고, 일반 링크 방문자는 공개 데이터만 읽습니다.
   if(initialProfile) profile=initialProfile;
   else if(user?.uid) await loadProfile();
@@ -5330,6 +5331,7 @@ async function savePersonalAlertSettings(){
 
 
 
+function renderAdmin(){
 const adminSettingsBtn = $("adminSettingsBtn");
 const adminPanel = $("adminPanel");
 const adminTools = $("adminTools");
