@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - firebase-migration-staging
+      - public-access-admin-only
     paths:
       - "functions/**"
       - "firestore.rules"
