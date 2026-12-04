@@ -1200,7 +1200,7 @@ input,select{border-radius:8px;padding:9px 10px}
   #bossList .timer-caption{font-size:8px}
   #bossList .timer-row{gap:2px}
   #bossList .timer{font-size:13px!important;line-height:1.1;padding:3px 2px}
-  #bossList .boss-actions,#bossSearchModalCard .boss-actions{grid-column:1/-1!important;display:grid!important;grid-template-columns:minmax(0,.82fr) minmax(0,1fr) minmax(0,.62fr) minmax(0,.62fr)!important;grid-template-rows:30px!important;gap:4px!important;min-width:0!important;width:100%!important;align-items:stretch!important}
+  #bossList .boss-actions,#bossSearchModalCard .boss-actions{grid-column:1/-1!important;display:grid!important;grid-template-columns:minmax(0,.82fr) minmax(0,1fr) minmax(0,.62fr)!important;grid-template-rows:30px!important;gap:4px!important;min-width:0!important;width:100%!important;align-items:stretch!important}
   #bossList .boss-actions [data-quick],#bossSearchModalCard .boss-actions [data-quick]{grid-column:1!important;grid-row:1!important;min-width:0!important;min-height:30px!important;height:30px!important;padding:3px 2px!important;font-size:10px!important;line-height:1.1!important}
   #bossList .boss-actions .cut-time,#bossSearchModalCard .boss-actions .cut-time{display:contents!important}
   #bossList .boss-actions .cut-time input,#bossSearchModalCard .boss-actions .cut-time input{grid-column:2!important;grid-row:1!important;width:100%!important;min-width:0!important;max-width:100%!important;min-height:30px!important;height:30px!important;padding:3px 4px!important;font-size:10px!important}
@@ -1939,6 +1939,27 @@ function loadVoiceMasterState(){
   voiceMasterOn = saved === null ? true : saved === "true";
   applyVoiceMasterState();
 }
+
+function loadPublicDeviceAlertSettings(){
+  const defaults={
+    user_id:"public-device",
+    voice_enabled:false,
+    push_enabled:false,
+    voice_alert_5m:false,voice_alert_3m:true,voice_alert_1m:false,
+    voice_alert_30s:false,voice_alert_10s:false,voice_alert_spawn:true,
+    boss_settings:{},
+    voice_quiet_hours_enabled:false,
+    voice_quiet_hours_start:"22:00:00",
+    voice_quiet_hours_end:"08:00:00",
+    timezone:"Asia/Seoul",voice_name:""
+  };
+  try{
+    const saved=JSON.parse(localStorage.getItem("botam_chrome_device_alert_settings_v1")||"null");
+    myAlertSettings=saved&&typeof saved==="object"?{...defaults,...saved}:defaults;
+  }catch(_){myAlertSettings=defaults;}
+  applyVoiceMasterState();
+}
+
 function stopAllBossVoice(){
   const batch=window.__bossSpeechBatch;
   if(batch?.timer) clearTimeout(batch.timer);
@@ -1986,7 +2007,8 @@ function applyVoiceMasterState(){
   applyPushMasterState();
 }
 async function togglePushMaster(){
-  if(!user || !myAlertSettings) return;
+  if(!user) return;
+  if(!myAlertSettings) loadPublicDeviceAlertSettings();
   const previous = myAlertSettings.push_enabled === true;
   const next = !previous;
   const btn = $("pushMasterBtn");
@@ -2010,9 +2032,13 @@ async function togglePushMaster(){
   if(btn) btn.disabled = true;
   const updated = {...myAlertSettings,push_enabled:next,updated_at:new Date().toISOString()};
   try{
-    const api=window.botamFirebaseAPI;
-    if(!api?.saveMyAlertSettings) throw new Error("Firebase 알림 설정 저장 기능이 아직 준비되지 않았습니다.");
-    await api.saveMyAlertSettings(user.id,updated);
+    if(user.isPublic){
+      localStorage.setItem("botam_chrome_device_alert_settings_v1",JSON.stringify(updated));
+    }else{
+      const api=window.botamFirebaseAPI;
+      if(!api?.saveMyAlertSettings) throw new Error("Firebase 알림 설정 저장 기능이 아직 준비되지 않았습니다.");
+      await api.saveMyAlertSettings(user.id,updated);
+    }
     myAlertSettings=updated;
     applyPushMasterState();
     const status=$("personalPushPermissionMessage");
@@ -4552,6 +4578,7 @@ function ensurePersonalAlertUI(){
       <hr>
       <div class="muted" style="margin:12px 0">앱 푸시는 기기별로 등록됩니다. 푸시 ON을 누르면 이 기기의 알림 권한을 요청합니다.</div>
       <label><input type="checkbox" id="personalPushEnabled"> Chrome 기기 알림 사용</label>
+      <p class="muted" style="margin:6px 0 10px">무료 Chrome 기기 알림은 보탐봇 화면이 실행 중일 때 작동합니다. 앱을 완전히 종료한 뒤의 예약 발송은 지원하지 않습니다.</p>
       <div id="personalPushPermissionMessage" class="muted" style="font-size:12px;margin:7px 0 12px">보탐봇이 실행 중일 때 음성 알림 시각에 함께 표시됩니다.</div>
       <div id="personalPushAllOptions" style="display:none">
       <div id="personalPushOptions" style="margin-top:10px">
@@ -5428,10 +5455,14 @@ async function savePersonalAlertSettings(){
     updated_at: new Date().toISOString()
   };
 
-  const api=window.botamFirebaseAPI;
   try{
-    if(!api?.saveMyAlertSettings) throw new Error("Firebase 알림 설정 저장 기능이 아직 준비되지 않았습니다.");
-    await api.saveMyAlertSettings(user.id,updated);
+    if(user.isPublic){
+      localStorage.setItem("botam_chrome_device_alert_settings_v1",JSON.stringify(updated));
+    }else{
+      const api=window.botamFirebaseAPI;
+      if(!api?.saveMyAlertSettings) throw new Error("Firebase 알림 설정 저장 기능이 아직 준비되지 않았습니다.");
+      await api.saveMyAlertSettings(user.id,updated);
+    }
   }catch(error){
     console.error("개인 알림 설정 저장 실패:",error);
     alert("설정 저장 실패: " + error.message);
@@ -6921,6 +6952,7 @@ await loadAll(initialProfile);
     }
     // 알림 설정과 접속 상태 저장은 보스 화면을 띄운 뒤 백그라운드에서 처리합니다.
     if(profile) loadMyAlertSettings().catch(error=>console.warn("개인 알림 설정 초기 조회 실패:",error));
+    else loadPublicDeviceAlertSettings();
     kobotSetStatus(profile ? "코봇 시작 버튼을 누르면 사용할 수 있어요." : "일반 이용자는 보스 컷 등록과 일정 조회를 이용할 수 있어요.");
     kobotSetMessage("컷 입력을 사용하려면 코봇 시작을 누르고 보스 이름과 컷 시간을 바로 말씀해 주세요.");
   }catch(e){
