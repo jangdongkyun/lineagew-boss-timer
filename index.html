@@ -1424,6 +1424,18 @@ input,select{border-radius:8px;padding:9px 10px}
   #bossList .timer,
   #bossSearchModalCard .timer{font-size:12px!important}
 }
+/* 공개 링크 이용자는 컷 조회/등록만, 관리자 로그인 시 관리 기능을 표시합니다. */
+#auth{display:none}
+#auth.admin-login-open{
+  display:block!important;position:fixed;z-index:2147483647;left:50%;top:50%;
+  transform:translate(-50%,-50%);width:min(430px,calc(100vw - 28px));
+  max-height:90vh;overflow:auto;margin:0;
+  box-shadow:0 0 0 100vmax rgba(0,0,0,.86),0 18px 60px rgba(0,0,0,.7);
+}
+#auth #signupBtn,#auth #signupCancelBtn,#auth #signupNickBox{display:none!important}
+#auth .muted{display:none}
+.personal-menu-grid{display:none!important}
+#adminLogoutBtn{display:none}
 </style>
 </head>
 <body>
@@ -1440,7 +1452,7 @@ input,select{border-radius:8px;padding:9px 10px}
 </header>
 
 <div id="auth" class="panel authbox">
-  <h2>혈맹원 로그인</h2>
+  <h2>관리자 로그인</h2>
   <div class="field">
     <label>이메일</label>
     <input id="email" type="email" placeholder="이메일">
@@ -1466,7 +1478,7 @@ input,select{border-radius:8px;padding:9px 10px}
 </button>
 
 <div id="message"></div>
-  <div class="muted">이미 가입한 계정은 로그인, 처음 이용하는 경우 회원가입을 선택하세요.</div>
+  <button class="ghost" id="adminLoginCloseBtn" type="button">닫기</button>
 </div>
 
 
@@ -1478,7 +1490,10 @@ input,select{border-radius:8px;padding:9px 10px}
         <b id="welcome">혈맹원</b>
         <div class="sub" id="roleText">회원</div>
       </div>
-      <button class="ghost" id="adminSettingsBtn"><span id="adminSettingsBtnLabel">⚙ 관리자 설정</span><span id="adminPendingBadge" class="admin-pending-badge" hidden>0</span></button>
+      <div class="row" style="gap:6px">
+        <button class="ghost" id="adminSettingsBtn"><span id="adminSettingsBtnLabel">관리자 로그인</span><span id="adminPendingBadge" class="admin-pending-badge" hidden>0</span></button>
+        <button class="danger" id="adminLogoutBtn" type="button">로그아웃</button>
+      </div>
     </div>
     <div class="personal-menu-grid">
       <button class="ghost" id="personalAlertBtn" type="button">🔔 개인설정</button>
@@ -2467,10 +2482,14 @@ $("adminSettingsBtn").addEventListener("click",async()=>{
   });
 
   if(!isAdmin()){
-    alert(
-      "관리자 권한을 확인할 수 없습니다.\n" +
-      "현재 계정 권한: " + (profile?.role || "회원 정보 없음")
-    );
+    const authBox=$("auth");
+    if(authBox){
+      $("message").textContent="";
+      $("signupBtn").style.display="none";
+      $("signupCancelBtn").style.display="none";
+      authBox.classList.add("admin-login-open");
+      $("email")?.focus();
+    }
     return;
   }
 
@@ -3729,9 +3748,6 @@ async function finalizeCutRegistration(boss){
 }
 
 async function registerCut(boss,cutAt,options={}){
-  if(!user) throw new Error("로그인이 필요합니다.");
-  if(!profile) throw new Error("회원 정보를 불러오는 중입니다.");
-
   const api=window.botamFirebaseAPI;
   if(!api?.addCut) throw new Error("Firebase 컷 등록 기능이 아직 준비되지 않았습니다.");
   const inserted=await api.addCut({bossId:boss.id,serverId:1,cutAt});
@@ -4267,9 +4283,10 @@ async function loadAdminPendingTasks(){
 }
 
 async function loadAll(initialProfile=null){
-  // 로그인 과정에서 이미 읽은 프로필을 재사용해 중복 Firestore 조회를 막습니다.
+  // 관리자 로그인 사용자는 프로필을 사용하고, 일반 링크 방문자는 공개 데이터만 읽습니다.
   if(initialProfile) profile=initialProfile;
-  else await loadProfile();
+  else if(user?.uid) await loadProfile();
+  else profile=null;
 
 
 // 접속자 및 회원 목록은 실시간 구독의 첫 스냅샷으로 채웁니다.
@@ -6093,10 +6110,14 @@ function renderAdmin(){
 const adminSettingsBtn = $("adminSettingsBtn");
 const adminPanel = $("adminPanel");
 const adminTools = $("adminTools");
+const adminLogoutBtn = $("adminLogoutBtn");
 
 if(adminSettingsBtn){
-  adminSettingsBtn.style.display = isAdmin() ? "inline-block" : "none";
+  adminSettingsBtn.style.display = "inline-block";
+  const label=$("adminSettingsBtnLabel");
+  if(label) label.textContent=isAdmin() ? "⚙ 관리자 설정" : "관리자 로그인";
 }
+if(adminLogoutBtn) adminLogoutBtn.style.display=isAdmin() ? "inline-block" : "none";
 
 if(adminPanel){
   adminPanel.style.display = isAdmin() ? "block" : "none";
@@ -6176,6 +6197,10 @@ renderRespawnBulkManager();
 // 전체 화면 갱신
 
 function renderAll(){
+  if(!profile){
+    $("welcome").textContent="링크 방문자";
+    $("roleText").textContent="로그인 없이 컷 시각 공유 가능";
+  }
   if(profile){
     const characterClass = profile.character_class || "";
     const markPath = classMarkPaths[characterClass];
@@ -6403,7 +6428,7 @@ $("closeClanMembersBtn").addEventListener("click",()=>{
 });
 
 // 긴급 조회 중단 스위치: Firestore 실시간 구독 및 주기적 안전 조회를 일시 중지합니다.
-const BOTAM_FIRESTORE_SYNC_PAUSED = true;
+const BOTAM_FIRESTORE_SYNC_PAUSED = false;
 
 function setupRealtime(){
   if(BOTAM_FIRESTORE_SYNC_PAUSED){
@@ -6426,28 +6451,35 @@ function setupRealtime(){
     renderAll();
   },onError("컷 기록")));
 
-  realtimeChannels.push(api.watchProfile(user.id,row=>{
-    if(!row) return;
-    profile=row;
-    if((row.account_status||"active")!=="active"){
-      api.signOut().finally(()=>leaveApp());
-      alert("관리자에 의해 계정 이용이 중지되었습니다.");
-      return;
-    }
-    renderAll();
-  },onError("회원 프로필")));
+  if(user?.uid && profile){
+    realtimeChannels.push(api.watchProfile(user.uid,row=>{
+      if(!row || row.role!=="admin" || (row.account_status||"active")!=="active"){
+        api.signOut().finally(()=>leaveApp());
+        return;
+      }
+      profile=row;
+      renderAll();
+    },onError("관리자 프로필")));
+  }
 
-  realtimeChannels.push(api.watchMembers(rows=>{
-    members=rows||[];
-    renderClanMembers();
-    renderAll();
-    if(isAdmin()) renderAdminMembers();
-  },onError("회원 목록")));
+  if(isAdmin()){
+    realtimeChannels.push(api.watchMembers(rows=>{
+      members=rows||[];
+      renderClanMembers();
+      renderAll();
+      renderAdminMembers();
+    },onError("회원 목록")));
+  }
 
   realtimeChannels.push(api.watchBosses(rows=>{
     bosses=rows||[];
     renderAll();
   },onError("보스 목록")));
+
+  realtimeChannels.push(api.watchFixedBossSchedule(rows=>{
+    fixedBossRows=rows||[];
+    fixedBossRender();
+  },onError("고정보스 시간표")));
 
   realtimeChannels.push(api.watchWeeklyLootSchedule(rows=>{
     weeklyLootRows=(rows||[]).map(r=>({...r,spawn_time:String(r.spawn_time||"").slice(0,5)}));
@@ -7557,7 +7589,9 @@ function stopKobot(){
 
 
 async function enterApp(currentUser, initialProfile=null){
-  user = currentUser ? {...currentUser,id:currentUser.uid||currentUser.id} : null;
+  user = currentUser ? {...currentUser,id:currentUser.uid||currentUser.id} : {id:"public",isPublic:true};
+  profile = initialProfile || null;
+  $("auth").classList.remove("admin-login-open");
   alerted = new Set();
   loadPersistedVoiceAlerts();
   loadVoiceMasterState();
@@ -7574,7 +7608,7 @@ async function enterApp(currentUser, initialProfile=null){
 try{
 await loadAll(initialProfile);
 
-  const accountStatus = profile.account_status || "active";
+  const accountStatus = profile?.account_status || "active";
 
     if(accountStatus !== "active"){
       await window.botamFirebaseAPI.signOut();
@@ -7583,8 +7617,8 @@ await loadAll(initialProfile);
       return;
     }
     // 알림 설정과 접속 상태 저장은 보스 화면을 띄운 뒤 백그라운드에서 처리합니다.
-    loadMyAlertSettings().catch(error=>console.warn("개인 알림 설정 초기 조회 실패:",error));
-    kobotSetStatus("코봇 시작 버튼을 누르면 사용할 수 있어요.");
+    if(profile) loadMyAlertSettings().catch(error=>console.warn("개인 알림 설정 초기 조회 실패:",error));
+    kobotSetStatus(profile ? "코봇 시작 버튼을 누르면 사용할 수 있어요." : "일반 이용자는 보스 컷 등록과 일정 조회를 이용할 수 있어요.");
     kobotSetMessage("컷 입력을 사용하려면 코봇 시작을 누르고 보스 이름과 컷 시간을 바로 말씀해 주세요.");
   }catch(e){
     console.error("데이터 불러오기 오류:",e);
@@ -7605,7 +7639,8 @@ async function leaveApp(){
   offlineExpanded = false;
   onlineExpanded = false;
   $("app").style.display = "none";
-  $("auth").style.display = "block";
+  $("auth").classList.remove("admin-login-open");
+  $("auth").style.display = "none";
 
 }
 
@@ -7614,6 +7649,11 @@ async function leaveApp(){
   if(field)field.addEventListener("keydown",event=>{
     if(event.key==="Enter"){event.preventDefault();$("loginBtn").click();}
   });
+});
+
+$("adminLoginCloseBtn")?.addEventListener("click",()=>{
+  $("auth").classList.remove("admin-login-open");
+  $("message").textContent="";
 });
 
 $("loginBtn").addEventListener("click",async()=>{
@@ -7630,6 +7670,7 @@ $("loginBtn").addEventListener("click",async()=>{
     const api=await firebaseApiReady;
     if(!api?.signIn) throw new Error("Firebase 로그인 기능을 불러오지 못했습니다. 새로고침 후 다시 시도해 주세요.");
     const result=await api.signIn(email,password);
+    if(result.profile?.role!=="admin") throw new Error("관리자 계정만 로그인할 수 있습니다.");
     await enterApp(result.user,result.profile);
   }catch(error){
     console.error("[보탐봇] 로그인 실패:",error);
@@ -7640,12 +7681,23 @@ $("loginBtn").addEventListener("click",async()=>{
   }
 });
 
+// 관리자 로그아웃 후에는 로그인 화면 대신 공개 링크 화면으로 돌아갑니다.
+async function logoutAdminToPublic(){
+  const api=await firebaseApiReady;
+  if(api?.signOut) await api.signOut();
+  await leaveApp();
+  await enterApp(null,null);
+}
+$("adminLogoutBtn")?.addEventListener("click",async()=>{
+  try{await logoutAdminToPublic();}catch(error){alert("로그아웃 실패: "+(error.message||error));}
+});
+
 // Firebase 로그아웃 버튼 연결
 $("logoutBtn")?.addEventListener("click", async () => {
   const button = $("logoutBtn");
   if (!button || button.disabled) return;
-  if (!user) {
-    await leaveApp();
+  if (!user || user.isPublic) {
+    await enterApp(null,null);
     return;
   }
   button.disabled = true;
@@ -7838,7 +7890,10 @@ firebaseApiReady.then(api=>{
       enterApp(authUser,authProfile).catch(error=>{
         console.error("기존 Firebase 로그인 상태 복원 실패:",error);
         message("로그인 상태 복원 실패: "+(error.message||error));
+        enterApp(null,null);
       });
+    }else if(!authUser && !user){
+      enterApp(null,null).catch(error=>console.error("공개 링크 화면 초기화 실패:",error));
     }
   });
 }).catch(error=>console.error("Firebase 최초 로그인 상태 확인 실패:",error));
