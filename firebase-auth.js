@@ -90,6 +90,10 @@ export async function firebaseSignIn(email, password) {
   const credential = await signInWithEmailAndPassword(getAuth(), normalizedEmail, password);
   try {
     let profile = await getProfile(credential.user.uid);
+    if (profile.role !== "admin") {
+      await signOut(getAuth());
+      throw new Error("관리자 계정만 로그인할 수 있습니다.");
+    }
     profile = await ensureActiveMember(credential.user, profile);
     if (profile.account_status !== "active") {
       await signOut(getAuth());
@@ -116,6 +120,11 @@ export function watchFirebaseAuth(callback, onError = console.error) {
     }
     try {
       let profile = await getProfile(user.uid);
+      if (profile.role !== "admin") {
+        await signOut(getAuth());
+        callback({ user: null, profile: null });
+        return;
+      }
       profile = await ensureActiveMember(user, profile);
       if (profile.account_status !== "active") {
         await signOut(getAuth());
