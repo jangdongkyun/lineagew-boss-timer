@@ -1,6 +1,6 @@
 import "./firebase-config.js";
 import {
-  firebaseSignIn, firebaseSignUp, firebaseSignOut, watchFirebaseAuth,
+  firebaseSignIn, firebaseSignOut, watchFirebaseAuth,
   firebaseChangePassword
 } from "./firebase-auth.js";
 import {
@@ -20,7 +20,6 @@ await window.botamFirebaseReady;
 
 const api = {
   signIn: firebaseSignIn,
-  signUp: firebaseSignUp,
   signOut: firebaseSignOut,
   watchAuth: watchFirebaseAuth,
   changePassword: firebaseChangePassword,
