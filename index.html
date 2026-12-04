@@ -394,6 +394,23 @@ h3{font-size:14px;margin:0 0 10px}
   .personal-menu-grid{gap:6px}
   .personal-menu-grid button{min-height:30px;padding:3px 2px;font-size:11px}
 }
+.main-alert-controls{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:8px;
+  width:100%;
+  margin:0 0 10px;
+}
+.main-alert-controls .alert-master-btn{
+  width:100%;
+  min-height:40px;
+  padding:8px 10px;
+  font-size:14px;
+}
+@media(max-width:600px){
+  .main-alert-controls{gap:6px;margin-bottom:8px}
+  .main-alert-controls .alert-master-btn{min-height:36px;padding:6px;font-size:13px}
+}
 /* 메인 알림 마스터 스위치: ON은 초록 네온, OFF는 빨강 네온 */
 .alert-master-btn{min-width:104px;padding:10px 15px;border-radius:10px;font-weight:900;letter-spacing:.3px;transition:background .2s,border-color .2s,color .2s,box-shadow .2s}
 .alert-master-btn.is-on{color:#d8ffe4!important;background:#063b20!important;border:1px solid #35ff78!important;box-shadow:0 0 5px #35ff78,0 0 13px #20e85d99,inset 0 0 9px #20e85d33;text-shadow:0 0 7px #7dffa5}
@@ -1313,6 +1330,10 @@ input,select{border-radius:8px;padding:9px 10px}
 
 
 <div id="app">
+    <div class="main-alert-controls" aria-label="알림 켜기 및 끄기">
+      <button class="alert-master-btn is-off" id="voiceMasterBtn" type="button" aria-pressed="false">음성 OFF</button>
+      <button class="alert-master-btn is-off" id="pushMasterBtn" type="button" aria-pressed="false">푸시 OFF</button>
+    </div>
 
     <div class="panel">
     <div id="legacyUserHeader" hidden>
@@ -1322,8 +1343,6 @@ input,select{border-radius:8px;padding:9px 10px}
     <div class="personal-menu-grid">
       <button class="ghost" id="personalAlertBtn" type="button">🔔 개인설정</button>
       <button class="ghost" id="nickToggle" type="button">닉네임 설정</button>
-      <button class="alert-master-btn is-on" id="voiceMasterBtn" type="button" aria-pressed="true">음성 ON</button>
-      <button class="alert-master-btn is-off" id="pushMasterBtn" type="button" aria-pressed="false">푸시 OFF</button>
       <button class="danger" id="logoutBtn" type="button">로그아웃</button>
     </div>
 
@@ -1889,11 +1908,14 @@ function applyVoiceMasterState(){
   soundOn = !!(voiceMasterOn && myAlertSettings?.voice_enabled);
   const btn = $("voiceMasterBtn");
   if(btn){
-    btn.textContent = voiceMasterOn ? "음성 ON" : "음성 OFF";
-    btn.classList.toggle("is-on",voiceMasterOn);
-    btn.classList.toggle("is-off",!voiceMasterOn);
-    btn.setAttribute("aria-pressed",String(voiceMasterOn));
+    btn.textContent = soundOn ? "음성 알림 ON" : "음성 알림 OFF";
+    btn.classList.toggle("is-on",soundOn);
+    btn.classList.toggle("is-off",!soundOn);
+    btn.setAttribute("aria-pressed",String(soundOn));
+    btn.title = soundOn ? "음성 알림 켜짐" : "음성 알림 꺼짐";
   }
+  const setting = $("personalVoiceEnabled");
+  if(setting) setting.checked = myAlertSettings?.voice_enabled === true;
   updatePersonalAlertTestButtons();
   applyPushMasterState();
 }
@@ -1941,12 +1963,41 @@ async function togglePushMaster(){
     if(btn) btn.disabled = false;
   }
 }
-function toggleVoiceMaster(){
+async function toggleVoiceMaster(){
   if(!user) return;
-  voiceMasterOn = !voiceMasterOn;
-  try{ localStorage.setItem("boss_voice_master_" + user.id,String(voiceMasterOn)); }catch(e){}
-  applyVoiceMasterState();
-  if(!voiceMasterOn) stopAllBossVoice();
+  if(!myAlertSettings) loadPublicDeviceAlertSettings();
+
+  const currentlyEnabled = !!(voiceMasterOn && myAlertSettings?.voice_enabled === true);
+  const next = !currentlyEnabled;
+  const btn = $("voiceMasterBtn");
+  if(btn) btn.disabled = true;
+
+  try{
+    if(next && myAlertSettings?.voice_enabled !== true){
+      const updated = normalizeBossAlertTimings({
+        ...myAlertSettings,
+        voice_enabled:true,
+        updated_at:new Date().toISOString()
+      });
+      if(user.isPublic){
+        localStorage.setItem("botam_chrome_device_alert_settings_v1",JSON.stringify(updated));
+      }else{
+        const api=window.botamFirebaseAPI;
+        if(!api?.saveMyAlertSettings) throw new Error("Firebase 알림 설정 저장 기능이 아직 준비되지 않았습니다.");
+        await api.saveMyAlertSettings(user.id,updated);
+      }
+      myAlertSettings=updated;
+    }
+    voiceMasterOn=next;
+    try{ localStorage.setItem("boss_voice_master_"+user.id,String(voiceMasterOn)); }catch(e){}
+    applyVoiceMasterState();
+    if(!next) stopAllBossVoice();
+  }catch(error){
+    console.error("음성 알림 설정 변경 실패:",error);
+    alert("음성 알림 설정 변경 실패: "+(error.message||error));
+  }finally{
+    if(btn) btn.disabled = false;
+  }
 }
 
 // KOBOT 음성 비서 상태
