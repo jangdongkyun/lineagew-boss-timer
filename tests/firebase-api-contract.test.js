@@ -43,4 +43,5 @@ for (const [file, source] of [["index.html", html], ["firebase-data.js", fs.read
     throw new Error("Server separation remains in " + file);
   }
 }
+if (/getCuts\(\s*1\s*,/.test(html)) throw new Error("Legacy server argument remains in getCuts call");
 console.log("Global boss-cut data contract passed.");
