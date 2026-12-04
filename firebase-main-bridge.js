@@ -4,7 +4,7 @@ import {
   firebaseChangePassword
 } from "./firebase-auth.js";
 import {
-  getProfile, getMainScreenData, getBosses, getCuts, addCut,
+  getProfile, getMainScreenData, getBosses, getCuts, addCut, updateCutTime,
   getFixedBossSchedule, getWeeklyLootSchedule,
   getAlertSettings, getMembers,
   getMemberAccessRequests, getAccountRecoveryRequests,
