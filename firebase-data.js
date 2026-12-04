@@ -130,17 +130,17 @@ export async function addCut({ bossId, cutAt }) {
   const boss = String(bossId || "");
   const timestamp = cutTimestamp(cutAt);
   if (!boss) throw new Error("보스 이름을 확인해 주세요.");
-  const bossSnap = await getDoc(doc(db, "bosses", boss));
-  if (!bossSnap.exists() || bossSnap.data().is_active === false) throw new Error("활성 보스를 찾을 수 없습니다.");
   const now = new Date().toISOString();
   // 문서 ID를 보스 ID로 고정해 보스마다 최신 컷 시각 한 건만 유지합니다.
-  await setDoc(doc(db, "cut_records", boss), {
+  // 보스 존재/활성 여부는 Firestore 보안 규칙에서 검증하므로 별도 읽기를 하지 않습니다.
+  const row = {
     boss_id: boss,
     cut_at: timestamp,
     cut_input_at: now,
     updated_at: now
-  });
-  return { ok: true, id: boss };
+  };
+  await setDoc(doc(db, "cut_records", boss), row);
+  return { ok: true, id: boss, ...row };
 }
 
 export function watchCuts(callback, onError = console.error) {
