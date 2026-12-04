@@ -17,26 +17,8 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.role == 'admin';
     }
 
-    match /public_members/{userId} {
-      // Active members may read only the deliberately limited roster fields.
-      allow read: if activeMember();
-      // A member may create/update only their own public row, and its values
-      // must match the profile after the same atomic write.
-      allow create, update: if admin() || (signedIn() && userId == request.auth.uid
-        && request.resource.data.keys().hasOnly([
-          'nickname', 'character_class', 'role', 'account_status', 'created_at'
-        ])
-        && request.resource.data.nickname == getAfter(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.nickname
-        && request.resource.data.get('character_class', '') == getAfter(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.get('character_class', '')
-        && request.resource.data.role == getAfter(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.role
-        && request.resource.data.account_status == getAfter(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.account_status
-        && request.resource.data.created_at == getAfter(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.created_at);
-      allow delete: if admin();
-    }
-
     match /profiles/{userId} {
-      // A member may read only their own full profile. Other members are exposed
-      // through getPublicMembers, which returns a strict public-field allowlist.
+      // A signed-in user reads their own profile; only administrators may read others.
       allow read: if signedIn() && (userId == request.auth.uid || admin());
       allow create: if signedIn() && userId == request.auth.uid
         && request.resource.data.keys().hasOnly([
@@ -54,23 +36,6 @@ service cloud.firestore {
         && request.resource.data.created_at is string
         && request.resource.data.updated_at is string;
       allow delete: if false;
-      allow update: if (activeMember() && userId == request.auth.uid
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nickname', 'character_class', 'updated_at'])
-        && (!('nickname' in request.resource.data) || (request.resource.data.nickname is string && request.resource.data.nickname.size() >= 1 && request.resource.data.nickname.size() <= 24))
-        && (!('character_class' in request.resource.data) || request.resource.data.character_class == null || (request.resource.data.character_class is string && request.resource.data.character_class.size() <= 40))
-        && (!('updated_at' in request.resource.data) || request.resource.data.updated_at is string))
-        || (signedIn() && userId == request.auth.uid
-          && resource.data.account_status == 'pending'
-          && request.resource.data.account_status == 'active'
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['account_status', 'updated_at'])
-          && request.resource.data.updated_at is string)
-        || (admin() && userId != request.auth.uid
-          && resource.data.role != 'admin'
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['account_status', 'updated_at'])
-          && request.resource.data.account_status in ['active', 'banned', 'withdrawn']
-          && request.resource.data.updated_at is string);
-    }
-
     match /bosses/{bossId} {
       allow read: if true;
       allow write: if admin();
@@ -111,39 +76,6 @@ service cloud.firestore {
       allow read: if admin();
       allow write: if false;
       allow delete: if false;
-    }
-
-    match /member_access/{requestId} {
-      allow read: if admin();
-      // New members may submit only their own pending application. Profile and
-      // application are committed together, and the profile can never be self-approved.
-      allow create: if signedIn() && requestId == request.auth.uid
-        && request.resource.data.keys().hasOnly([
-          'user_id', 'email', 'nickname', 'status', 'requested_at', 'created_at'
-        ])
-        && request.resource.data.user_id == request.auth.uid
-        && request.resource.data.email == request.auth.token.email
-        && request.resource.data.nickname is string
-        && request.resource.data.nickname.size() >= 1
-        && request.resource.data.nickname.size() <= 24
-        && request.resource.data.status == 'pending'
-        && request.resource.data.requested_at is string
-        && request.resource.data.created_at is string
-        && getAfter(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.account_status == 'pending'
-        && getAfter(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.nickname == request.resource.data.nickname;
-      allow update: if admin()
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'reviewed_at', 'reviewed_by'])
-        && request.resource.data.status in ['approved', 'rejected']
-        && request.resource.data.reviewed_at is string
-        && request.resource.data.reviewed_by == request.auth.uid;
-      allow delete: if admin() || (signedIn() && requestId == request.auth.uid
-        && getAfter(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.account_status == 'active');
-    }
-
-    match /account_recovery_requests/{requestId} {
-      allow read: if admin();
-      allow write: if false;
-      allow delete: if admin();
     }
 
     match /user_alert_settings/{userId} {
