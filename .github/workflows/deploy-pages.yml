@@ -1,4 +1,5 @@
 name: Deploy Firebase app to GitHub Pages
+# Trigger a fresh Pages deployment after the KOBOT cut-only update.
 
 on:
   push:
