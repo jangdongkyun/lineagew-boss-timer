@@ -33,7 +33,7 @@ export async function firebaseSignUp(email, password, nickname) {
       email: normalizedEmail,
       nickname: cleanNickname,
       role: "member",
-      account_status: "active",
+      account_status: "pending",
       last_server_id: 1,
       created_at: now,
       updated_at: now
@@ -42,12 +42,20 @@ export async function firebaseSignUp(email, password, nickname) {
       nickname: cleanNickname,
       character_class: "",
       role: "member",
-      account_status: "active",
+      account_status: "pending",
+      created_at: now
+    });
+    batch.set(doc(db, "member_access", credential.user.uid), {
+      user_id: credential.user.uid,
+      email: normalizedEmail,
+      nickname: cleanNickname,
+      status: "pending",
+      requested_at: now,
       created_at: now
     });
     await batch.commit();
     await signOut(getAuth());
-    return { email: normalizedEmail, status: "active" };
+    return { email: normalizedEmail, status: "pending" };
   } catch (error) {
     // Avoid leaving an Auth-only account if the Firestore registration fails.
     try { await (await import("https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js")).deleteUser(credential.user); } catch (_) {}

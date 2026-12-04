@@ -49,17 +49,18 @@ service cloud.firestore {
         && request.resource.data.nickname.size() >= 1
         && request.resource.data.nickname.size() <= 24
         && request.resource.data.role == 'member'
-        && request.resource.data.account_status == 'active'
+        && request.resource.data.account_status == 'pending'
         && request.resource.data.last_server_id == 1
         && request.resource.data.created_at is string
         && request.resource.data.updated_at is string;
-      allow delete: if admin() && userId != request.auth.uid;
+      allow delete: if false;
       allow update: if (activeMember() && userId == request.auth.uid
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nickname', 'character_class', 'updated_at'])
         && (!('nickname' in request.resource.data) || (request.resource.data.nickname is string && request.resource.data.nickname.size() >= 1 && request.resource.data.nickname.size() <= 24))
         && (!('character_class' in request.resource.data) || request.resource.data.character_class == null || (request.resource.data.character_class is string && request.resource.data.character_class.size() <= 40))
         && (!('updated_at' in request.resource.data) || request.resource.data.updated_at is string))
         || (admin() && userId != request.auth.uid
+          && resource.data.role != 'admin'
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['account_status', 'updated_at'])
           && request.resource.data.account_status in ['active', 'banned', 'withdrawn']
           && request.resource.data.updated_at is string);
@@ -72,79 +73,55 @@ service cloud.firestore {
 
     match /cut_records/{recordId} {
       allow read: if activeMember();
-      // 신규 컷은 공통 서버 ID 1로 저장합니다.
-      allow create: if activeMember() && request.resource.data.server_id == 1
+
+      // 작성자 정보를 저장하지 않는 단일 서버 컷 기록
+      allow create: if activeMember()
         && request.resource.data.keys().hasOnly([
-          'boss_id', 'server_id', 'cut_at', 'created_by', 'created_by_nickname',
-          'updated_at', 'updated_by', 'pending_delete_at', 'cut_input_at'
+          'boss_id', 'server_id', 'cut_at',
+          'updated_at', 'pending_delete_at', 'cut_input_at'
         ])
         && request.resource.data.keys().hasAll([
-          'boss_id', 'server_id', 'cut_at', 'created_by', 'updated_at',
-          'updated_by', 'pending_delete_at', 'cut_input_at'
+          'boss_id', 'server_id', 'cut_at',
+          'updated_at', 'pending_delete_at', 'cut_input_at'
         ])
-        && request.resource.data.server_id in [1, 2, 3]
-        && request.resource.data.created_by == request.auth.uid
-        && request.resource.data.updated_by == request.auth.uid
+        && request.resource.data.server_id == 1
         && request.resource.data.boss_id is string
         && request.resource.data.cut_at is string
         && request.resource.data.cut_input_at is string
         && request.resource.data.updated_at is string
-        && request.resource.data.pending_delete_at == null
-        && (!('created_by_nickname' in request.resource.data)
-          || (request.resource.data.created_by_nickname is string
-            && request.resource.data.created_by_nickname.size() <= 24));
-      // 과거 서버 구분값이 남은 기록도 공통 기록으로 함께 관리합니다.
+        && request.resource.data.pending_delete_at == null;
+
+      // 보스와 서버는 유지하고 컷 관련 정보만 수정
       allow update: if activeMember()
-        // Preserve legacy server_id values exactly, including older string/missing values.
-        && request.resource.data.get('server_id', null) == resource.data.get('server_id', null)
-        && resource.data.get('server_id', 1) in [1, 2, 3, '1', '2', '3']
-        // Preserve boss and creator identity, including legacy documents missing creator fields.
-        && request.resource.data.get('boss_id', null) == resource.data.get('boss_id', null)
-        && request.resource.data.get('created_by', null) == resource.data.get('created_by', null)
+        && request.resource.data.get('server_id', null)
+          == resource.data.get('server_id', null)
+        && resource.data.get('server_id', 1) == 1
+        && request.resource.data.get('boss_id', null)
+          == resource.data.get('boss_id', null)
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-          'cut_at', 'cut_input_at', 'updated_at', 'updated_by', 'pending_delete_at'
+          'cut_at', 'cut_input_at', 'updated_at', 'pending_delete_at'
         ])
-        && (!('cut_input_at' in request.resource.data) || request.resource.data.cut_input_at is string)
-        && request.resource.data.updated_at is string
-        && request.resource.data.updated_by == request.auth.uid
         && request.resource.data.cut_at is string
+        && request.resource.data.cut_input_at is string
+        && request.resource.data.updated_at is string
         && (request.resource.data.pending_delete_at == null
           || request.resource.data.pending_delete_at is string);
-      // 리셋/취소는 모든 승인 혈맹원에게 공통으로 허용합니다.
+
       allow delete: if admin() || activeMember();
     }
-
     match /cut_record_history/{historyId} {
-      allow read: if activeMember();
-      allow create: if activeMember()
-        && request.resource.data.keys().hasOnly([
-          'server_id', 'action', 'record_id', 'old_data', 'new_data',
-          'changed_by', 'changed_at', 'created_at'
-        ])
-        && request.resource.data.keys().hasAll([
-          'server_id', 'action', 'record_id', 'changed_by', 'changed_at', 'created_at'
-        ])
-        && request.resource.data.server_id == 1
-        && request.resource.data.action in ['INSERT', 'UPDATE', 'DELETE']
-        && request.resource.data.record_id is string
-        && request.resource.data.changed_by == request.auth.uid
-        && request.resource.data.changed_at is string
-        && request.resource.data.created_at is string;
-      allow update: if false;
-      // All approved members may delete cut-history documents.
-      allow delete: if activeMember();
+      allow read, write: if false;
     }
-
     match /monthly_participation_summary/{summaryId} {
       allow read: if activeMember();
       allow write: if false;
-      allow delete: if admin() && resource.data.user_id is string;
+      allow delete: if false;
     }
 
     match /member_activity_log/{logId} {
       allow read: if admin();
       allow write: if false;
-      allow delete: if admin();
+      allow delete: if false;
     }
 
     match /member_access/{requestId} {

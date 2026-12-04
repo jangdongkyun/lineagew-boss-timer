@@ -45,7 +45,7 @@ export async function getBosses() {
     .sort((a, b) => String(a.name || "").localeCompare(String(b.name || ""), "ko"));
 }
 
-export async function getCuts(serverId = 1, maxRows = 500) {
+export async function getCuts(serverId = 1, maxRows = 500, includePending = false) {
   const safeLimit = Math.max(1, Math.min(2000, Number(maxRows) || 500));
   // 필수 컷 시각 필드 기준으로 조회 범위를 제한한 뒤 등록 시각순으로 정렬합니다.
   // 보스별 원본은 최대 3개 보관하므로 현재 운영 데이터는 충분히 포함됩니다.
@@ -55,7 +55,7 @@ export async function getCuts(serverId = 1, maxRows = 500) {
     limit(safeLimit)
   ));
   return sortCutsByRegistration(
-    snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(row => !row.pending_delete_at)
+    snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(row => includePending || !row.pending_delete_at)
   );
 }
 
@@ -65,9 +65,7 @@ function cutTimestamp(value) {
   return date.toISOString();
 }
 
-function cutHistoryRef(db) {
-  return doc(collection(db, "cut_record_history"));
-}
+
 
 async function readBossCutDocs(tx, db, bossId) {
   // Merge the former server partitions into one timeline per boss.
@@ -87,10 +85,7 @@ async function readBossCutDocs(tx, db, bossId) {
   return docs.map(item => ({ ref: item.ref, id: item.id, data: item.data() }));
 }
 
-function writeCutHistory(tx, db, payload) {
-  const now = new Date().toISOString();
-  tx.set(cutHistoryRef(db), { ...payload, changed_at: now, created_at: now });
-}
+
 
 export async function addCut({ bossId, serverId, cutAt }) {
   const db = getDb(), uid = window.botamFirebase?.auth?.currentUser?.uid;
@@ -103,22 +98,12 @@ export async function addCut({ bossId, serverId, cutAt }) {
   const bossSnap = await getDoc(bossRef);
   if (!bossSnap.exists() || bossSnap.data().is_active === false) throw new Error("활성 보스를 찾을 수 없습니다.");
   const now = new Date().toISOString(), pendingAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
-  const record = { boss_id: boss, server_id: sid, cut_at: timestamp, cut_input_at: now, created_by: uid,
-    created_by_nickname: profile.nickname || "혈맹원", updated_at: now, updated_by: uid, pending_delete_at: null };
+  const record = { boss_id: boss, server_id: sid, cut_at: timestamp, cut_input_at: now,
+     updated_at: now,  pending_delete_at: null };
 
   // 신규 컷 본문을 먼저 저장합니다. 이력 기록의 권한/규칙 오류가
   // 핵심 컷 등록까지 롤백시키지 않도록 저장 경로를 분리합니다.
   await setDoc(recordRef, record);
-
-  // 이력은 별도 저장합니다. 이력 저장이 실패해도 이미 저장된 컷은 유지합니다.
-  try {
-    await runTransaction(db, async tx => {
-      writeCutHistory(tx, db, { server_id: sid, action: "INSERT", record_id: recordRef.id,
-        new_data: { id: recordRef.id, ...record }, changed_by: uid });
-    });
-  } catch (historyError) {
-    console.warn("컷은 저장됐지만 컷 이력 기록은 실패했습니다.", historyError);
-  }
 
   // 보스별 컷 원본은 최근 3개까지만 보관합니다.
   // 최근 2개는 활성 기록, 3번째는 복구용 이전 기록으로 남기고
@@ -132,20 +117,12 @@ export async function addCut({ bossId, serverId, cutAt }) {
       rows.forEach((row, index) => {
         if (index < 2) {
           if (row.data.pending_delete_at) {
-            const next = { ...row.data, pending_delete_at: null, updated_at: now, updated_by: uid };
-            tx.update(row.ref, { pending_delete_at: null, updated_at: now, updated_by: uid });
-            writeCutHistory(tx, db, { server_id: sid, action: "UPDATE", record_id: row.id,
-              old_data: row.data, new_data: next, changed_by: uid });
+            tx.update(row.ref, { pending_delete_at: null, updated_at: now });
           }
         } else if (index === 2) {
-          const next = { ...row.data, pending_delete_at: pendingAt, updated_at: now, updated_by: uid };
-          tx.update(row.ref, { pending_delete_at: pendingAt, updated_at: now, updated_by: uid });
-          writeCutHistory(tx, db, { server_id: sid, action: "UPDATE", record_id: row.id,
-            old_data: row.data, new_data: next, changed_by: uid });
+          tx.update(row.ref, { pending_delete_at: pendingAt, updated_at: now });
         } else {
           tx.delete(row.ref);
-          writeCutHistory(tx, db, { server_id: sid, action: "DELETE", record_id: row.id,
-            old_data: row.data, changed_by: uid });
         }
       });
     });
@@ -157,73 +134,132 @@ export async function addCut({ bossId, serverId, cutAt }) {
 
 export async function updateCutTime({ recordId, serverId, cutAt }) {
   const db = getDb(), uid = window.botamFirebase?.auth?.currentUser?.uid;
-  const sid = 1, id = String(recordId || ""), timestamp = cutTimestamp(cutAt);
+  const id = String(recordId || ""), timestamp = cutTimestamp(cutAt);
   if (!uid) throw new Error("로그인이 필요합니다.");
   if (!id) throw new Error("수정할 기록을 확인해 주세요.");
-  const recordRef = doc(db, "cut_records", id), now = new Date().toISOString();
-  let scheduleBossId = "";
+
+  const recordRef = doc(db, "cut_records", id);
+  const now = new Date().toISOString();
+  const pendingAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
+
   await runTransaction(db, async tx => {
     const snap = await tx.get(recordRef);
     if (!snap.exists()) throw new Error("수정할 컷 기록이 없습니다.");
+
     const old = snap.data();
-    scheduleBossId = String(old.boss_id || "");
     const rows = await readBossCutDocs(tx, db, old.boss_id);
-    const updates = { cut_at: timestamp, cut_input_at: now, updated_at: now, updated_by: uid, pending_delete_at: null };
-    tx.update(recordRef, updates);
-    writeCutHistory(tx, db, { server_id: sid, action: "UPDATE", record_id: id,
-      old_data: old, new_data: { ...old, ...updates }, changed_by: uid });
-    for (const row of rows) if (row.id !== id && row.data.pending_delete_at) {
-      const next = { ...row.data, pending_delete_at: null, updated_at: now, updated_by: uid };
-      tx.update(row.ref, { pending_delete_at: null, updated_at: now, updated_by: uid });
-      writeCutHistory(tx, db, { server_id: sid, action: "UPDATE", record_id: row.id,
-        old_data: row.data, new_data: next, changed_by: uid });
+
+    if (!rows.some(row => row.id === id)) {
+      throw new Error("수정할 컷 기록을 찾을 수 없습니다.");
     }
+
+    const ordered = rows.map(row => ({
+      ...row,
+      data: row.id === id
+        ? { ...row.data, cut_at: timestamp, cut_input_at: now, updated_at: now }
+        : row.data
+    })).sort((a, b) =>
+      new Date(b.data.cut_input_at || b.data.updated_at || b.data.cut_at || 0) -
+      new Date(a.data.cut_input_at || a.data.updated_at || a.data.cut_at || 0)
+    );
+
+    ordered.forEach((row, index) => {
+      if (index < 2) {
+        tx.update(row.ref, {
+          ...(row.id === id ? { cut_at: timestamp, cut_input_at: now } : {}),
+          pending_delete_at: null,
+          updated_at: now
+        });
+      } else if (index === 2) {
+        tx.update(row.ref, {
+          ...(row.id === id ? { cut_at: timestamp, cut_input_at: now } : {}),
+          pending_delete_at: pendingAt,
+          updated_at: now
+        });
+      } else {
+        tx.delete(row.ref);
+      }
+    });
   });
+
   return { ok: true };
 }
 
 export async function cancelOwnCut({ recordId, serverId }) {
   const db = getDb(), uid = window.botamFirebase?.auth?.currentUser?.uid;
-  const sid = 1, id = String(recordId || "");
+  const id = String(recordId || "");
   if (!uid) throw new Error("로그인이 필요합니다.");
   if (!id) throw new Error("취소할 기록을 확인해 주세요.");
+
   const recordRef = doc(db, "cut_records", id);
-  let scheduleBossId = "";
+  const now = new Date().toISOString();
+  const pendingAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
+
   await runTransaction(db, async tx => {
     const snap = await tx.get(recordRef);
     if (!snap.exists()) throw new Error("취소할 컷 기록이 없습니다.");
+
     const row = snap.data();
-    scheduleBossId = String(row.boss_id || "");
     const profileSnap = await tx.get(doc(db, "profiles", uid));
     if (!profileSnap.exists() || profileSnap.data().account_status !== "active") {
       throw new Error("승인된 혈맹원만 컷 기록을 취소할 수 있습니다.");
     }
+
+    const rows = await readBossCutDocs(tx, db, row.boss_id);
+    const remaining = rows
+      .filter(item => item.id !== id)
+      .sort((a, b) =>
+        new Date(b.data.cut_input_at || b.data.updated_at || b.data.cut_at || 0) -
+        new Date(a.data.cut_input_at || a.data.updated_at || a.data.cut_at || 0)
+      );
+
     tx.delete(recordRef);
-    writeCutHistory(tx, db, { server_id: sid, action: "DELETE", record_id: id,
-      old_data: row, changed_by: uid });
+
+    remaining.forEach((item, index) => {
+      if (index < 2) {
+        tx.update(item.ref, { pending_delete_at: null, updated_at: now });
+      } else if (index === 2) {
+        tx.update(item.ref, { pending_delete_at: pendingAt, updated_at: now });
+      } else {
+        tx.delete(item.ref);
+      }
+    });
   });
+
   return { ok: true };
 }
 
-export async function rollbackCut({ bossId, serverId, selectedRecordId }) {
+export async function rollbackCut({ bossId, serverId, selectedRecordId, resetAt = 0 }) {
   const db = getDb(), uid = window.botamFirebase?.auth?.currentUser?.uid;
-  const sid = 1, boss = String(bossId || ""), selected = String(selectedRecordId || "");
+  const boss = String(bossId || ""), selected = String(selectedRecordId || "");
   if (!uid) throw new Error("로그인이 필요합니다.");
   if (!boss || !selected) throw new Error("복구할 기록을 확인해 주세요.");
-  const now = new Date().toISOString(), pendingAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
+
+  const now = new Date().toISOString();
+  const pendingAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
+  const resetTime = Number(resetAt) || 0;
+
   await runTransaction(db, async tx => {
-    const rows = (await readBossCutDocs(tx, db, boss)).filter(row => !row.data.pending_delete_at)
-      .sort((a,b) => new Date(b.data.cut_input_at || b.data.updated_at || b.data.cut_at || 0) - new Date(a.data.cut_input_at || a.data.updated_at || a.data.cut_at || 0));
+    const rows = (await readBossCutDocs(tx, db, boss))
+      .filter(row => new Date(row.data.cut_at || 0).getTime() > resetTime)
+      .sort((a,b) =>
+        new Date(b.data.cut_input_at || b.data.updated_at || b.data.cut_at || 0) -
+        new Date(a.data.cut_input_at || a.data.updated_at || a.data.cut_at || 0)
+      );
+
     const index = rows.findIndex(row => row.id === selected);
-    if (index < 0 || rows.length < 2) throw new Error("복구할 컷 기록을 찾을 수 없습니다.");
+    if (index < 0) throw new Error("복구할 컷 기록을 찾을 수 없습니다.");
+
+    // 선택한 기록과 바로 이전 기록만 활성화하고 나머지는 복구 대기로 보관합니다.
     rows.forEach((row, i) => {
-      const pending = i < index ? pendingAt : null;
-      const next = { ...row.data, pending_delete_at: pending, updated_at: now, updated_by: uid };
-      tx.update(row.ref, { pending_delete_at: pending, updated_at: now, updated_by: uid });
-      writeCutHistory(tx, db, { server_id: sid, action: "UPDATE", record_id: row.id,
-        old_data: row.data, new_data: next, changed_by: uid });
+      const keepActive = i === index || i === index + 1;
+      tx.update(row.ref, {
+        pending_delete_at: keepActive ? null : pendingAt,
+        updated_at: now
+      });
     });
   });
+
   return { ok: true };
 }
 
@@ -231,7 +267,8 @@ export function watchCuts(serverId, callback, onError = console.error) {
   const q = query(collection(getDb(), "cut_records"));
   return onSnapshot(q, snap => {
     const rows = sortCutsByRegistration(
-      snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(row => !row.pending_delete_at)
+      snap.docs.map(d => ({ id: d.id, ...d.data() }))
+        .filter(row => !row.pending_delete_at)
     );
     callback(rows);
   }, onError);
@@ -243,46 +280,6 @@ export function watchProfile(uid, callback, onError = console.error) {
   }, onError);
 }
 
-
-export async function getServerHistory(serverId, maxRows = 300) {
-  const safeLimit = Math.max(1, Math.min(5000, Number(maxRows) || 2000));
-  const snap = await getDocs(query(
-    collection(getDb(), "cut_record_history"),
-    orderBy("created_at", "desc"),
-    limit(safeLimit)
-  ));
-  return snap.docs.map(d => ({ id: d.id, ...d.data() }));
-}
-
-// 페이지 단위 이력 조회: 다음 페이지는 직전 페이지 마지막 문서 뒤에서 시작합니다.
-export async function getServerHistoryPage(serverId, pageSize = 100, cursor = null) {
-  const safeLimit = Math.max(1, Math.min(200, Number(pageSize) || 100));
-  const constraints = [
-    orderBy("created_at", "desc"),
-    ...(cursor ? [startAfter(cursor)] : []),
-    limit(safeLimit)
-  ];
-  const snap = await getDocs(query(collection(getDb(), "cut_record_history"), ...constraints));
-  const lastDoc = snap.docs.length ? snap.docs[snap.docs.length - 1] : null;
-  return {
-    rows: snap.docs.map(d => ({ id: d.id, ...d.data() })),
-    nextCursor: lastDoc,
-    hasMore: snap.docs.length === safeLimit
-  };
-}
-
-// Fetch only the event history for one cut record (used by KOBOT's "who entered it?" query).
-export async function getCutEntryHistory(recordId, maxRows = 50) {
-  const id = String(recordId || "");
-  if (!id) return [];
-  const safeLimit = Math.max(1, Math.min(100, Number(maxRows) || 50));
-  const snap = await getDocs(query(
-    collection(getDb(), "cut_record_history"),
-    where("record_id", "==", id),
-    limit(safeLimit)
-  ));
-  return snap.docs.map(d => ({ id: d.id, ...d.data() }));
-}
 
 export async function getFixedBossSchedule() {
   const snap = await getDocs(collection(getDb(), "fixed_boss_schedule"));
@@ -456,165 +453,144 @@ export const adminSaveFixedBossSchedule = async rows => {
   return { success: true, count: cleanRows.length };
 };
 
-// Permanently purge Firestore data associated with a withdrawn member.
-// Firebase Authentication users cannot be deleted by another client on the Spark plan;
-// the Auth user must be removed separately in Firebase Console.
-async function deleteMatchingDocs(db, collectionName, field, value) {
-  if (value == null || value === "") return 0;
-  let total = 0;
-  while (true) {
-    const snap = await getDocs(query(collection(db, collectionName), where(field, "==", value), limit(400)));
-    if (snap.empty) break;
-    const batch = writeBatch(db);
-    snap.docs.forEach(item => batch.delete(item.ref));
-    await batch.commit();
-    total += snap.size;
-    if (snap.size < 400) break;
-  }
-  return total;
-}
-
-async function deleteMemberDocument(db, collectionName, id) {
-  const ref = doc(db, collectionName, id);
-  const snap = await getDoc(ref);
-  if (snap.exists()) {
-    const batch = writeBatch(db);
-    batch.delete(ref);
-    await batch.commit();
-    return 1;
-  }
-  return 0;
-}
-
-async function purgeMemberFirestoreData(userId, email) {
-  const db = getDb();
-  let deleted = 0;
-  // Delete every cut row created or last edited by this member.
-  deleted += await deleteMatchingDocs(db, "cut_records", "created_by", userId);
-  deleted += await deleteMatchingDocs(db, "cut_records", "updated_by", userId);
-  // Delete history rows where this member performed the action or appears in snapshots.
-  for (const field of [
-    "changed_by", "old_data.created_by", "new_data.created_by",
-    "old_data.updated_by", "new_data.updated_by"
-  ]) {
-    deleted += await deleteMatchingDocs(db, "cut_record_history", field, userId);
-  }
-  deleted += await deleteMatchingDocs(db, "member_activity_log", "user_id", userId);
-  deleted += await deleteMatchingDocs(db, "monthly_participation_summary", "user_id", userId);
-  deleted += await deleteMatchingDocs(db, "account_recovery_requests", "user_id", userId);
-  if (email) deleted += await deleteMatchingDocs(db, "account_recovery_requests", "email", email);
-  deleted += await deleteMemberDocument(db, "presence", userId);
-  deleted += await deleteMemberDocument(db, "user_alert_settings", userId);
-  deleted += await deleteMemberDocument(db, "member_access", userId);
-  deleted += await deleteMemberDocument(db, "public_members", userId);
-  // Remove the profile last so admin authorization remains valid throughout cleanup.
-  deleted += await deleteMemberDocument(db, "profiles", userId);
-  return { success: true, deleted_documents: deleted, auth_deletion_required: true };
-}
-
-// Member administration runs directly against Firestore; rules enforce admin privileges.
+// Member administration. Revoked members lose application access.
 export const adminSetMemberStatus = async (userId, status) => {
   await requireAdminClient();
+
   const id = String(userId || "");
-  if (!id || !["active", "banned", "withdrawn"].includes(status)) {
+  if (!id || !["banned", "withdrawn"].includes(status)) {
     throw new Error("회원 상태 값이 올바르지 않습니다.");
   }
-  const ref = doc(getDb(), "profiles", id);
+
+  const db = getDb();
+  const ref = doc(db, "profiles", id);
   const snap = await getDoc(ref);
+
   if (!snap.exists()) throw new Error("회원을 찾을 수 없습니다.");
-  if (status === "withdrawn") {
-    if (id === window.botamFirebase?.auth?.currentUser?.uid) {
-      throw new Error("현재 로그인한 관리자 계정은 여기서 탈퇴 처리할 수 없습니다.");
-    }
-    return await purgeMemberFirestoreData(id, snap.data().email || "");
+
+  const profile = snap.data();
+  if (profile.role === "admin") {
+    throw new Error("관리자 계정은 처리할 수 없습니다.");
   }
-  const now = new Date().toISOString();
-  const p = snap.data();
-  const batch = writeBatch(getDb());
-  batch.update(ref, { account_status: status, updated_at: now });
-  batch.set(doc(getDb(), "public_members", id), {
-    nickname: p.nickname || "", character_class: p.character_class || "",
-    role: p.role || "member", account_status: status, created_at: p.created_at || null
+
+  const batch = writeBatch(db);
+  const publicRef = doc(db, "public_members", id);
+
+  batch.update(ref, {
+    account_status: status,
+    updated_at: new Date().toISOString()
   });
+
+  batch.delete(publicRef);
+
   await batch.commit();
-  return { success: true };
+
+  return {
+    success: true,
+    status,
+    app_access_removed: status !== "active"
+  };
 };
 
 export const adminSetMemberAccessStatus = async (userId, status) => {
   await requireAdminClient();
+
   const id = String(userId || "");
   if (!id || !["approved", "rejected"].includes(status)) {
     throw new Error("가입 승인 상태가 올바르지 않습니다.");
   }
-  const db = getDb(), profileRef = doc(db, "profiles", id), accessRef = doc(db, "member_access", id);
-  const [profileSnap, accessSnap] = await Promise.all([getDoc(profileRef), getDoc(accessRef)]);
-  if (!profileSnap.exists() || !accessSnap.exists() || accessSnap.data().status !== "pending") {
+
+  const db = getDb();
+  const profileRef = doc(db, "profiles", id);
+  const accessRef = doc(db, "member_access", id);
+
+  const [profileSnap, accessSnap] = await Promise.all([
+    getDoc(profileRef),
+    getDoc(accessRef)
+  ]);
+
+  if (!profileSnap.exists() || !accessSnap.exists()) {
     throw new Error("승인 대기 중인 가입 신청을 찾을 수 없습니다.");
   }
-  const batch = writeBatch(db), now = new Date().toISOString();
+
+  const profile = profileSnap.data();
+  const access = accessSnap.data();
+
+  if (
+    profile.role !== "member" ||
+    profile.account_status !== "pending" ||
+    access.status !== "pending"
+  ) {
+    throw new Error("일반 회원의 승인 대기 신청만 처리할 수 있습니다.");
+  }
+
+  const now = new Date().toISOString();
   const nextAccountStatus = status === "approved" ? "active" : "banned";
-  const p = profileSnap.data();
-  batch.update(profileRef, { account_status: nextAccountStatus, updated_at: now });
-  batch.set(doc(db, "public_members", id), {
-    nickname: p.nickname || "", character_class: p.character_class || "",
-    role: p.role || "member", account_status: nextAccountStatus, created_at: p.created_at || null
+  const batch = writeBatch(db);
+
+  batch.update(profileRef, {
+    account_status: nextAccountStatus,
+    updated_at: now
   });
-  batch.update(accessRef, { status, reviewed_at: now, reviewed_by: window.botamFirebase.auth.currentUser.uid });
+
+  batch.set(doc(db, "public_members", id), {
+    nickname: profile.nickname || "",
+    character_class: profile.character_class || "",
+    role: profile.role || "member",
+    account_status: nextAccountStatus,
+    created_at: profile.created_at || null
+  });
+
+  batch.update(accessRef, {
+    status,
+    reviewed_at: now,
+    reviewed_by: window.botamFirebase.auth.currentUser.uid
+  });
+
   await batch.commit();
+
   return { success: true, status };
 };
-
-
 // Read helpers for the existing main and mini screens.
 export async function getMembers() {
   const uid = window.botamFirebase?.auth?.currentUser?.uid;
   if (!uid) throw new Error("로그인이 필요합니다.");
   const ownProfile = await getProfile(uid);
   if (ownProfile.account_status !== "active") throw new Error("승인된 혈맹원 계정만 이용할 수 있습니다.");
+
   const db = getDb();
+
   if (ownProfile.role === "admin") {
-    const [snap, publicSnap] = await Promise.all([
-      getDocs(collection(db, "profiles")),
-      getDocs(collection(db, "public_members"))
-    ]);
-    // Backfill only missing safe roster rows for existing members. Do not
-    // rewrite every public row during the 30-second roster refresh.
-    const publicIds = new Set(publicSnap.docs.map(d => d.id));
-    const missing = snap.docs.filter(d => !publicIds.has(d.id));
-    if (missing.length) {
-      const batch = writeBatch(db);
-      missing.forEach(d => {
-        const p = d.data();
-        batch.set(doc(db, "public_members", d.id), {
-          nickname: p.nickname || "",
-          character_class: p.character_class || "",
-          role: p.role || "member",
-          account_status: p.account_status || "active",
-          created_at: p.created_at || null
-        });
-      });
-      await batch.commit();
-    }
+    const snap = await getDocs(collection(db, "profiles"));
     return snap.docs.map(d => {
       const p = d.data();
-      return { id: d.id, nickname: p.nickname || "", character_class: p.character_class || "",
-        role: p.role || "member", account_status: p.account_status || "active",
-        created_at: p.created_at || null };
-    }).filter(member => member.account_status !== "withdrawn");
+      return {
+        id: d.id,
+        nickname: p.nickname || "",
+        character_class: p.character_class || "",
+        role: p.role || "member",
+        account_status: p.account_status || "unknown",
+        created_at: p.created_at || null
+      };
+    }).filter(member => member.account_status === "active");
   }
+
   const snap = await getDocs(collection(db, "public_members"));
   return snap.docs.map(d => {
     const p = d.data();
-    return { id: d.id, nickname: p.nickname || "", character_class: p.character_class || "",
-      role: p.role || "member", account_status: p.account_status || "active",
-      created_at: p.created_at || null };
+    return {
+      id: d.id,
+      nickname: p.nickname || "",
+      character_class: p.character_class || "",
+      role: p.role || "member",
+      account_status: p.account_status || "unknown",
+      created_at: p.created_at || null
+    };
   }).filter(member => member.account_status === "active");
 }
-export async function getParticipationSummary() {
-  const snap = await getDocs(collection(getDb(), "monthly_participation_summary"));
-  return snap.docs.map(d => ({ id: d.id, ...d.data() }));
-}
+
 export async function getMemberAccessRequests() {
+  await requireAdminClient();
   const snap = await getDocs(query(collection(getDb(), "member_access"), where("status", "==", "pending")));
   return snap.docs.map(d => ({ id: d.id, ...d.data() }));
 }
@@ -695,7 +671,10 @@ export function watchMembers(callback, onError = console.error) {
       unsubscribe = onSnapshot(collection(getDb(), collectionName), snap => {
         if (stopped) return;
         if (ownProfile.role === "admin") {
-          const missing = snap.docs.filter(d => !publicIds.has(d.id));
+          const missing = snap.docs.filter(d =>
+  !publicIds.has(d.id) &&
+  d.data().account_status === "active"
+);
           if (missing.length) {
             const batch = writeBatch(getDb());
             missing.forEach(d => {
@@ -704,7 +683,7 @@ export function watchMembers(callback, onError = console.error) {
                 nickname: p.nickname || "",
                 character_class: p.character_class || "",
                 role: p.role || "member",
-                account_status: p.account_status || "active",
+                account_status: p.account_status || "unknown",
                 created_at: p.created_at || null
               });
               publicIds.add(d.id);
@@ -721,12 +700,10 @@ export function watchMembers(callback, onError = console.error) {
             nickname: p.nickname || "",
             character_class: p.character_class || "",
             role: p.role || "member",
-            account_status: p.account_status || "active",
+            account_status: p.account_status || "unknown",
             created_at: p.created_at || null
           };
-        }).filter(member => ownProfile.role === "admin"
-          ? member.account_status !== "withdrawn"
-          : member.account_status === "active");
+        }).filter(member => member.account_status === "active");
         callback(rows);
       }, error => {
         if (!stopped) onError(error);
@@ -770,17 +747,7 @@ export function watchAlertSettings(uid, callback, onError = console.error) {
   }, onError);
 }
 
-export function watchServerHistory(serverId, callback, onError = console.error) {
-  // Keep the live history subscription bounded just like getServerHistory.
-  const q = query(
-    collection(getDb(), "cut_record_history"),
-    orderBy("created_at", "desc"),
-    limit(500)
-  );
-  return onSnapshot(q, snap => {
-    callback(snap.docs.map(d => ({ id: d.id, ...d.data() })));
-  }, onError);
-}
+
 
 
 
@@ -822,5 +789,3 @@ export const adminSetBossActive = async (bossId, isActive) => {
   await updateDoc(ref, { is_active: isActive === true, updated_at: new Date().toISOString() });
   return { success: true };
 };
-
-

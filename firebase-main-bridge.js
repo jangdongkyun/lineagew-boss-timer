@@ -5,15 +5,15 @@ import {
 } from "./firebase-auth.js";
 import {
   getProfile, getMainScreenData, getBosses, getCuts, addCut, updateCutTime, cancelOwnCut, rollbackCut,
-  getServerHistory, getServerHistoryPage, getCutEntryHistory, getFixedBossSchedule, getWeeklyLootSchedule,
-  getAlertSettings, getMembers, getParticipationSummary,
+  getFixedBossSchedule, getWeeklyLootSchedule,
+  getAlertSettings, getMembers,
   getMemberAccessRequests, getAccountRecoveryRequests,
   adminSetBossRespawnMultiplier, adminSetSelectedBossMultipliers,
   adminSaveBossBaseTimes, adminResetAllBossTimes, adminSetMemberStatus, adminSaveBoss, adminSetBossActive,
   adminSaveWeeklyLootSchedule, adminSaveFixedBossSchedule, adminSetMemberAccessStatus,
   saveMyProfile, saveMyAlertSettings, watchCuts, watchProfile, watchMembers,
   watchBosses, watchFixedBossSchedule, watchWeeklyLootSchedule,
-  watchAlertSettings, watchServerHistory,
+  watchAlertSettings,
 
 } from "./firebase-data.js";
 
@@ -26,8 +26,8 @@ const api = {
   watchAuth: watchFirebaseAuth,
   changePassword: firebaseChangePassword,
   getProfile, getMainScreenData, getBosses, getCuts, addCut, updateCutTime, cancelOwnCut, rollbackCut,
-  getServerHistory, getServerHistoryPage, getCutEntryHistory, getFixedBossSchedule, getWeeklyLootSchedule,
-  getAlertSettings, getMembers, getParticipationSummary,
+  getFixedBossSchedule, getWeeklyLootSchedule,
+  getAlertSettings, getMembers,
   getMemberAccessRequests, getAccountRecoveryRequests,
   adminSetBossRespawnMultiplier, adminSetSelectedBossMultipliers,
   adminSaveBossBaseTimes, adminResetAllBossTimes, adminSetMemberStatus,
@@ -35,7 +35,7 @@ const api = {
   adminSaveBoss, adminSetBossActive,
   saveMyProfile, saveMyAlertSettings, watchCuts, watchProfile, watchMembers,
   watchBosses, watchFixedBossSchedule, watchWeeklyLootSchedule,
-  watchAlertSettings, watchServerHistory,
+  watchAlertSettings,
 
 };
 window.botamFirebaseAPI = api;

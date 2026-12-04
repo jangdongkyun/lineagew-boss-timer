@@ -893,7 +893,7 @@ body {
     }
 }
 
-    
+
 
 
 /* 메인 화면 종료 확인 팝업 */
@@ -1453,7 +1453,7 @@ input,select{border-radius:8px;padding:9px 10px}
     <label>사용할 닉네임</label>
     <input id="signupNick" placeholder="닉네임">
   </div>
- 
+
    <button class="primary" id="loginBtn">로그인</button>
    <button class="ghost" id="signupBtn">회원가입</button>
   <button
@@ -1464,7 +1464,7 @@ input,select{border-radius:8px;padding:9px 10px}
 >
   로그인 화면으로 돌아가기
 </button>
-   
+
 <div id="message"></div>
   <div class="muted">이미 가입한 계정은 로그인, 처음 이용하는 경우 회원가입을 선택하세요.</div>
 </div>
@@ -1573,7 +1573,7 @@ input,select{border-radius:8px;padding:9px 10px}
 </div>
 
 
-  
+
     <div id="nickBox" role="dialog" aria-modal="true" aria-labelledby="nickModalTitle" style="
       display:none;position:fixed;inset:0;z-index:2147483646;
       background:rgba(0,0,0,.88);padding:16px;box-sizing:border-box;
@@ -1767,8 +1767,8 @@ input,select{border-radius:8px;padding:9px 10px}
       <div class="kobot-reply-line"><span class="reply-label">코봇</span>안녕하세요! 음성 또는 글씨로 대답할 수 있어요.</div>
     </div>
   </div>
-  
-  
+
+
   <div class="stats">
     <div class="stat">등록 보스 <b id="bossCount">0</b></div>
     <div class="stat">현재 시각 <b id="clock">--:--:--</b></div>
@@ -1777,7 +1777,7 @@ input,select{border-radius:8px;padding:9px 10px}
 
 
 
- 
+
 <div id="adminTools">
 
   <div class="admin-modal-header">
@@ -1797,7 +1797,7 @@ input,select{border-radius:8px;padding:9px 10px}
 </div>
   <div class="panel admin-only" id="adminPanel">
     <h2>관리자 · 보스 관리</h2>
-    
+
 
 
     <div class="section-grid">
@@ -1900,8 +1900,8 @@ input,select{border-radius:8px;padding:9px 10px}
        style="margin-top:8px">
     보스별 배율과 기준 시간을 관리할 수 있습니다.
   </div>
-</div>   
-    
+</div>
+
     <div id="adminBossList" style="margin-top:15px"></div>
   </div>
 
@@ -1914,15 +1914,7 @@ input,select{border-radius:8px;padding:9px 10px}
     <div id="adminMemberApprovalList" class="muted">승인 대기 회원을 확인하는 중...</div>
   </div>
 
-  <div class="panel admin-only" id="adminMemberPanel">
-    <h2>관리자 권한 · 가입 회원 관리</h2>
-    <div class="muted" style="margin-bottom:10px">
-      가입일과 계정 상태를 확인하고, 회원을 영구 추방하거나 추방 해제·탈퇴 처리할 수 있습니다.
-    </div>
-    <div id="adminMemberList">회원 정보를 불러오는 중...</div>
 
-
-    </div>
 
   </div><!-- /adminTools -->
 </div>
@@ -1983,7 +1975,7 @@ input,select{border-radius:8px;padding:9px 10px}
       <button type="button" class="ghost" id="fixedBossZoomReset">
         화면 맞춤
       </button>
-      
+
       <button type="button" class="ghost" id="fixedBossViewToggle">
        전체보기
       </button>
@@ -1995,7 +1987,7 @@ input,select{border-radius:8px;padding:9px 10px}
               style="display:none">
         행 추가
       </button>
-      
+
       <button type="button" class="primary" id="fixedBossSaveBtn"
               style="display:none">
         저장
@@ -2052,7 +2044,7 @@ input,select{border-radius:8px;padding:9px 10px}
 </div>
 <!-- 고정보스 시간표 팝업 끝 -->
 
-  
+
 
 <!-- 주간 룻권 시간표: 고정보스 시간표와 독립된 데이터/화면 -->
 <div id="weeklyLootModal" role="dialog" aria-modal="true" aria-labelledby="weeklyLootTitle"
@@ -2216,7 +2208,7 @@ let kobotConversationTime = 0;
 let kobotCurrentSpeechText = "";
 let kobotSpeechCancelledByUser = false;
 let kobotSpeechToken = 0;
-  
+
 
 function kobotLoadReplyMode(){
   try{
@@ -2231,9 +2223,6 @@ function kobotLoadReplyMode(){
   kobotUpdateReplyMode();
 }
 let kobotReplyHistory = [];
-let cutHistoryMode = "boss";
-let historyCuts = [];
-let historyLoadToken = 0;
 
 
 
@@ -2337,8 +2326,8 @@ document.addEventListener("keydown",event=>{
 });
 
 
-  
-  
+
+
   // 관리자 팝업을 body 최상위로 이동
 (function(){
   const adminTools = document.getElementById("adminTools");
@@ -2560,7 +2549,7 @@ document.querySelectorAll("[data-respawn-multiplier]").forEach(btn=>{
     }
   });
 });
-  
+
 
 function renderRespawnMultiplier(){
   const messageEl = $("respawnMultiplierMessage");
@@ -3026,7 +3015,7 @@ $("openBossManagerBtn").addEventListener("click",()=>{
 
 // 최초 화면은 기존 배율 관리 화면
 switchAdminBossView(false);
-  
+
 // 선택 보스 배율 저장 공통 함수
 async function saveSelectedBossMultipliers(updates, confirmText){
   if(!isAdmin()){
@@ -3204,7 +3193,7 @@ $("saveAllRespawnTimes").addEventListener("click",async()=>{
   }
 });
 
-  
+
 function message(text){
   $("message").textContent = text || "";
 }
@@ -3825,7 +3814,7 @@ function choosePreviousCut(choices){
           ${escapeHtml(formatDate(cut.cut_at))}
         </div>
         <div style="font-size:11px;color:#aaa;margin-top:3px">
-          ${escapeHtml(cut.created_by_nickname || "알 수 없음")}
+
         </div>
       `;
 
@@ -3866,12 +3855,12 @@ async function rollbackCut(bossId){
     ? new Date(boss.timer_reset_at).getTime()
     : 0;
 
-  const bossCuts = cuts
-.filter(c =>
-  String(c.boss_id) === String(bossId) &&
-  new Date(c.cut_at).getTime() > resetAt &&
-  !c.pending_delete_at
-)
+  const recoveryRows = await window.botamFirebaseAPI.getCuts(SINGLE_SERVER_ID, 500, true);
+  const bossCuts = (recoveryRows || [])
+    .filter(c =>
+      String(c.boss_id) === String(bossId) &&
+      new Date(c.cut_at).getTime() > resetAt
+    )
     .sort((a,b) =>
       new Date(b.cut_input_at || b.updated_at || b.cut_at || 0) -
       new Date(a.cut_input_at || a.updated_at || a.cut_at || 0)
@@ -3887,12 +3876,11 @@ async function rollbackCut(bossId){
 
   const choiceText = choices.map((c, i) => {
     const time = new Date(c.cut_at).toLocaleString("ko-KR");
-    const author = c.created_by_nickname || "이름 없음";
     const pending = c.pending_delete_at
       ? " [삭제 대기 중]"
       : "";
 
-    return `${i + 1}. ${time} / ${author}${pending}`;
+    return `${i + 1}. ${time}${pending}`;
   }).join("\n");
 
 const answer = await new Promise(resolve => {
@@ -3953,7 +3941,7 @@ const answer = await new Promise(resolve => {
     `;
 
 button.textContent =
-  `${index + 1}번 · ${new Date(choice.cut_at).toLocaleString("ko-KR")} · ${choice.created_by_nickname || "이름 없음"}`;
+  `${index + 1}번 · ${new Date(choice.cut_at).toLocaleString("ko-KR")}`;
 
     button.onclick = () => {
       overlay.remove();
@@ -4007,7 +3995,8 @@ button.textContent =
     await api.rollbackCut({
       bossId:boss.id,
       serverId:SINGLE_SERVER_ID,
-      selectedRecordId:selected.id
+      selectedRecordId:selected.id,
+      resetAt
     });
 
     await loadCuts();
@@ -4153,7 +4142,7 @@ async function loadProfile(){
 
 }
 
-  
+
 async function loadBosses(){
   const api=window.botamFirebaseAPI;
   if(!api?.getBosses) throw new Error("Firebase 보스 목록 기능이 아직 준비되지 않았습니다.");
@@ -4204,49 +4193,46 @@ const classMarkPaths = {
   "무희": "assets/classes/무희.png"
 };
 
-// 혈맹원 전체 목록 표시
+// 정상 회원만 혈맹원 목록에 표시
 function renderClanMembers(){
   const list = $("clanMembersList");
+  if(!list) return;
 
-  if(!members || members.length === 0){
-    list.textContent = "가입된 혈맹원이 없습니다.";
+  const activeMembers = (members || [])
+    .filter(member => (member.account_status || "active") === "active")
+    .sort((a,b)=>(a.nickname || "").localeCompare(b.nickname || "","ko"));
+
+  if(activeMembers.length === 0){
+    list.textContent = "현재 활동 중인 혈맹원이 없습니다.";
     return;
   }
 
-  list.innerHTML = members.map(member=>{
+  list.innerHTML = activeMembers.map(member=>{
     const characterClass = member.character_class || "";
     const markPath = classMarkPaths[characterClass];
 
     return `
-      <div class="row" style="
-        display:flex;
-        width:100%;
-        box-sizing:border-box;
-        padding:9px 6px;
-        border-bottom:1px solid #303b4c;
-        align-items:center;
-        gap:9px;
-      ">
-        ${
-          markPath
-            ? `<img src="${markPath}" alt="${escapeHtml(characterClass)}"
-                style="width:28px;height:28px;object-fit:contain;flex:0 0 28px;">`
-            : ""
-        }
+      <div class="row" style="display:flex;width:100%;box-sizing:border-box;padding:9px 6px;border-bottom:1px solid #303b4c;align-items:center;gap:9px">
+        ${markPath ? `<img src="${markPath}" alt="${escapeHtml(characterClass)}" style="width:28px;height:28px;object-fit:contain;flex:0 0 28px">` : ""}
         <div style="min-width:0;flex:1;overflow:hidden">
-          ${
-            characterClass
-              ? `<b>${escapeHtml(characterClass)}</b> `
-              : ""
-          }
+          ${characterClass ? `<b>${escapeHtml(characterClass)}</b> ` : ""}
           <span>${escapeHtml(member.nickname || "혈맹원")}</span>
         </div>
+        ${isAdmin() && member.role !== "admin" ? `<button type="button" class="danger" data-clan-member-action="banned" data-user-id="${escapeHtml(member.id)}">추방</button>` : ""}
       </div>
     `;
   }).join("");
+
+  if(isAdmin()){
+    list.querySelectorAll("[data-clan-member-action='banned']").forEach(button=>{
+      button.addEventListener("click",async()=>{
+        await setMemberStatus(button.dataset.userId,"banned");
+      });
+    });
+  }
 }
 
-  
+
 // 계정 복구 요청 목록 불러오기
 
 async function loadAdminPendingTasks(){
@@ -4303,7 +4289,7 @@ await Promise.all([
     });
   }
 }
-  
+
 // 보스카드 더보기 설정: 처음 5마리, 버튼을 누를 때마다 5마리 추가
 const BOSS_CARD_BATCH_SIZE = 5;
 let bossCardVisibleCount = (()=>{
@@ -4472,7 +4458,7 @@ card.innerHTML = `
     rowCut(b.id);
   }
 });
-      
+
       card.querySelector("[data-rollback]").addEventListener("click",()=>{
         rollbackCut(b.id);
       });
@@ -5531,7 +5517,7 @@ body {
   }
 }
 
-  
+
 .boss-card .boss-actions{grid-template-columns:minmax(0,1.05fr) minmax(0,1.15fr);}
 /* 보스카드: 출현시각과 예정 카운트를 두 줄로 분리 */
 .boss-card .boss-time-info{
@@ -6002,504 +5988,107 @@ async function savePersonalAlertSettings(){
 }
 
 
-// =========================================
-// 컷 히스토리 화면 생성
-// =========================================
-function ensureCutHistoryUI(){
-
-  if($("cutHistoryModal")) return;
-
-  const modal = document.createElement("div");
-  modal.id = "cutHistoryModal";
-
-  modal.style.cssText = `
-    display:none;
-    position:fixed;
-    inset:0;
-    z-index:99999;
-    background:rgba(0,0,0,.95);
-    overflow-y:auto;
-    padding:15px;
-    box-sizing:border-box;
-  `;
-
-  modal.innerHTML = `
-    <div style="
-      max-width:900px;
-      margin:10px auto;
-      padding:16px;
-      background:#101a2b;
-      border:1px solid #806b3e;
-      border-radius:14px;
-      color:#fff;
-    ">
-
-      <div style="
-        display:flex;
-        justify-content:space-between;
-        align-items:center;
-        gap:8px;
-        margin-bottom:15px;
-      ">
-        <b style="font-size:19px;color:#e8c879">
-          📜 컷 히스토리
-        </b>
-
-        <button id="closeCutHistoryBtn"
-          class="danger" type="button">
-          닫기 ✕
-        </button>
-      </div>
-
-      <div style="
-        display:grid;
-        grid-template-columns:repeat(3,1fr);
-        gap:7px;
-        margin-bottom:12px;
-      ">
-        <button id="historyBossMode"
-          class="ghost" type="button">
-          보스별 기록
-        </button>
-
-        <button id="historyRecentMode"
-          class="ghost" type="button">
-          최근 컷 순서
-        </button>
-      </div>
-
-      <div id="cutHistoryDescription"
-        style="
-          color:#c5b995;
-          font-size:12px;
-          margin-bottom:12px;
-        ">
-      </div>
-
-      <div id="cutHistoryContent"></div>
-
-    </div>
-  `;
-
-  document.body.appendChild(modal);
-
-  modal.addEventListener("click",e=>{
-    if(e.target === modal){
-      closeCutHistory();
-    }
-  });
-
-  $("closeCutHistoryBtn").addEventListener("click",()=>{
-    closeCutHistory();
-  });
-
-  $("historyBossMode").addEventListener("click",()=>{
-    cutHistoryMode = "boss";
-    renderHistory();
-  });
-
-  $("historyRecentMode").addEventListener("click",()=>{
-    cutHistoryMode = "recent";
-    renderHistory();
-  });
-
-
-}
-
-  
-  
-let historyPageCursor = null;
-let historyHasMore = false;
-let historyEvents = [];
-
-async function loadHistoryCuts(reset = true){
-  const requestToken = ++historyLoadToken;
-  const content = $("cutHistoryContent");
-  if(reset){
-    historyPageCursor = null;
-    historyHasMore = false;
-    historyEvents = [];
-    if(content) content.innerHTML = '<div style="padding:25px;text-align:center;color:#aaa">최근 컷 기록을 불러오는 중입니다.</div>';
-  }
-
-  const api=window.botamFirebaseAPI;
-  if(!api?.getServerHistoryPage) throw new Error("Firebase 페이지 단위 컷 이력 기능이 아직 준비되지 않았습니다.");
-  const page=await api.getServerHistoryPage(1,100,historyPageCursor);
-  if(requestToken !== historyLoadToken) return;
-  historyEvents.push(...(page.rows||[]));
-  historyPageCursor=page.nextCursor||null;
-  historyHasMore=page.hasMore===true;
-
-  // 최신순 이벤트를 누적해 각 컷의 최종 상태를 복원합니다.
-  const latestByRecord = new Map();
-  for(const event of historyEvents){
-    const recordId=String(event.record_id || event.new_data?.id || event.old_data?.id || "");
-    if(!recordId || latestByRecord.has(recordId)) continue;
-    if(event.action === "DELETE"){
-      latestByRecord.set(recordId,null);
-      continue;
-    }
-    const snapshot=event.new_data || event.old_data;
-    if(snapshot && snapshot.cut_at) latestByRecord.set(recordId,{...snapshot,id:recordId});
-  }
-
-  const rebuilt=[...latestByRecord.values()].filter(Boolean);
-  const directRows=historyEvents.filter(row=>row.cut_at && !row.action);
-  const combined=[...rebuilt,...directRows];
-  const uniqueRows=[...new Map(combined.map(row=>[String(row.id || row.record_id),row])).values()];
-  const historySince=Date.now()-30*24*60*60*1000;
-  historyCuts=uniqueRows.filter(row=>new Date(row.cut_at).getTime()>=historySince)
-    .sort((a,b)=>new Date(b.cut_at).getTime()-new Date(a.cut_at).getTime());
-}
-
-async function openCutHistory(){
-  ensureCutHistoryUI();
-
-  cutHistoryMode = "boss";
-  openBackPopup("cutHistoryModal");
-  $("cutHistoryModal").style.display = "block";
-
-  try{
-    await loadHistoryCuts(true);
-    renderHistory();
-  }catch(error){
-    console.error("컷 히스토리 조회 실패:",error);
-    $("cutHistoryDescription").textContent = "컷 기록을 불러오지 못했습니다.";
-    $("cutHistoryContent").innerHTML = '<div style="padding:25px;text-align:center;color:#ff9999">컷 기록 조회 실패: '+escapeHtml(error.message || String(error))+'</div>';
-  }
-}
-
-function closeCutHistory(){
-  const modal = $("cutHistoryModal");
-  if(modal) closeBackPopup("cutHistoryModal");
-}
-
-// 컷 히스토리 버튼 이벤트 위임
-// 화면 재구성/초기화 순서와 관계없이 버튼 클릭 시 항상 연결되도록 document에서 처리
-if(!document.documentElement.dataset.cutHistoryDelegated){
-  document.documentElement.dataset.cutHistoryDelegated = "true";
-  document.addEventListener("click", function(event){
-    const button = event.target && event.target.closest
-      ? event.target.closest("#openCutHistoryBtn")
-      : null;
-    if(!button) return;
-    event.preventDefault();
-    event.stopPropagation();
-    openCutHistory().catch(error=>{
-      console.error("컷 히스토리 창 열기 실패:", error);
-      alert("컷 히스토리 창을 열지 못했습니다: " + (error.message || String(error)));
-    });
-  }, true);
-}
-
-
-function renderHistory(){
-  ensureCutHistoryUI();
-
-  const content = $("cutHistoryContent");
-  const description = $("cutHistoryDescription");
-
-  if(!content) return;
-
-  const modes = [
-    ["historyBossMode","boss"],
-    ["historyRecentMode","recent"],
-  ];
-
-  modes.forEach(([id,mode])=>{
-    const btn = $(id);
-    if(!btn) return;
-
-    btn.style.background =
-      cutHistoryMode === mode ? "#806b3e" : "#26364d";
-    btn.style.color = "#fff";
-  });
-
-  // 컷 시간 기준 최신순 정렬
-  const historySinceMs = Date.now()-30*24*60*60*1000;
-  const newestFirst = [...historyCuts]
-    .filter(c=>new Date(c.cut_at).getTime()>=historySinceMs)
-    .sort((a,b)=>new Date(b.cut_at).getTime()-new Date(a.cut_at).getTime());
-
-  // ---------------------------------
-  // 2. 컷 기록이 없는 경우
-  // ---------------------------------
-  if(!historyCuts.length){
-    description.textContent = "등록된 컷 기록이 없습니다.";
-    content.innerHTML = `
-      <div style="padding:30px;text-align:center;color:#aaa">
-        기록이 없습니다.
-      </div>
-    `;
-    return;
-  }
-
-  // ---------------------------------
-  // 3. 보스별 보기: ㄱㄴㄷ 순서, 최근 3개
-  // ---------------------------------
-  if(cutHistoryMode === "boss"){
-    description.textContent =
-      "보스 이름 ㄱㄴㄷ 순서 · 보스별 최근 컷 기록 3개";
-
-    const sortedBosses = [...bosses].sort((a,b)=>
-      a.name.localeCompare(b.name,"ko")
-    );
-
-    let html = "";
-
-    sortedBosses.forEach(b=>{
-      const bossCuts = newestFirst
-        .filter(c=>String(c.boss_id)===String(b.id))
-        .slice(0,3);
-
-      if(!bossCuts.length) return;
-
-      html += `
-        <div style="
-          margin-bottom:14px;
-          border:1px solid rgba(218,185,110,.35);
-          border-radius:10px;
-          overflow:hidden;
-        ">
-          <div style="
-            background:rgba(218,185,110,.13);
-            padding:10px;
-            color:#f0d58d;
-            font-weight:900;
-          ">
-            ${escapeHtml(b.name)}
-            <span style="font-size:11px;color:#aaa">
-              최근 ${bossCuts.length}회
-            </span>
-          </div>
-
-          <div style="overflow-x:auto">
-            <table style="
-              width:100%;
-              border-collapse:collapse;
-              font-size:12px;
-              text-align:center;
-            ">
-              <thead>
-                <tr style="background:rgba(255,255,255,.05)">
-                  <th style="padding:9px 5px">순서</th>
-                  <th style="padding:9px 5px">컷 입력 시각</th>
-                  <th style="padding:9px 5px">등록자</th>
-                  <th style="padding:9px 5px">관리</th>
-                </tr>
-              </thead>
-              <tbody>
-                ${bossCuts.map((c,i)=>`
-                  <tr style="border-top:1px solid rgba(255,255,255,.08)">
-                    <td style="padding:9px 5px">${i+1}</td>
-                    <td style="padding:9px 5px">
-                      ${formatDate(c.cut_at)}
-                      ${c.pending_delete_at ? `
-                        <div style="color:#ffb347;font-size:10px">
-                          삭제 대기 중
-                        </div>
-                      ` : ""}
-                    </td>
-                    <td style="padding:9px 5px">
-                      ${escapeHtml(c.created_by_nickname || "알 수 없음")}
-                    </td>
-                    <td style="padding:9px 5px">
-                      <button class="ghost"
-                        data-history-edit="${escapeHtml(c.id)}"
-                        
-                        style="padding:5px 8px;font-size:11px">
-                        수정
-                      </button>
-                    </td>
-                  </tr>
-                `).join("")}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      `;
-    });
-
-    content.innerHTML = html || `
-      <div style="padding:25px;text-align:center;color:#aaa">
-        보스별 컷 기록이 없습니다.
-      </div>
-    `;
-  }
-
-  // ---------------------------------
-  // 4. 최근 컷 순서: 전체 최신 26개
-  // ---------------------------------
-  else{
-    description.textContent =
-      "전체 보스 컷 입력 기록 · 최근순 최대 26개";
-
-    const recentCuts = newestFirst.slice(0,26);
-
-    const bossMap = new Map(
-      bosses.map(b=>[String(b.id),b.name])
-    );
-
-    content.innerHTML = `
-      <div style="
-        margin-bottom:10px;
-        color:#e8c879;
-        font-weight:900;
-        font-size:13px;
-      ">
-        전체 컷 기록 ${recentCuts.length} / 26회
-      </div>
-
-      <div style="overflow-x:auto">
-        <table style="
-          width:100%;
-          border-collapse:collapse;
-          font-size:12px;
-          text-align:center;
-        ">
-          <thead>
-            <tr style="background:rgba(218,185,110,.15)">
-              <th style="padding:10px 5px">순위</th>
-              <th style="padding:10px 5px">보스 이름</th>
-              <th style="padding:10px 5px">컷 입력 시각</th>
-              <th style="padding:10px 5px">등록자</th>
-              <th style="padding:10px 5px">관리</th>
-            </tr>
-          </thead>
-
-          <tbody>
-            ${recentCuts.map((c,i)=>`
-              <tr style="
-                border-top:1px solid rgba(255,255,255,.09);
-                ${i===0 ? "background:rgba(218,185,110,.10)" : ""}
-              ">
-                <td style="
-                  padding:11px 5px;
-                  color:${i===0 ? "#f3d47f" : "#aaa"};
-                  font-weight:900;
-                ">
-                  ${i+1}
-                </td>
-
-                <td style="padding:11px 5px;font-weight:900">
-                  ${escapeHtml(
-                    bossMap.get(String(c.boss_id)) || "삭제된 보스"
-                  )}
-                </td>
-
-                <td style="padding:11px 5px">
-                  ${formatDate(c.cut_at)}
-                  ${c.pending_delete_at ? `
-                    <div style="color:#ffb347;font-size:10px">
-                      삭제 대기 중
-                    </div>
-                  ` : ""}
-                </td>
-
-                <td style="padding:11px 5px">
-                  ${escapeHtml(c.created_by_nickname || "알 수 없음")}
-                </td>
-
-                <td style="padding:11px 5px">
-                  <button class="ghost"
-                    data-history-edit="${escapeHtml(c.id)}"
-                    
-                    style="padding:5px 8px;font-size:11px">
-                    수정
-                  </button>
-                </td>
-              </tr>
-            `).join("")}
-          </tbody>
-        </table>
-      </div>
-    `;
-  }
-
-  // 컷 수정 버튼 연결
-  content.querySelectorAll("[data-history-edit]").forEach(btn=>{
-    btn.addEventListener("click",()=>{
-      const cutId = btn.dataset.historyEdit;
-      closeCutHistory();
-      editCut(cutId);
-    });
-  });
-
-  if(historyHasMore){
-    content.insertAdjacentHTML("beforeend", `
-      <div style="padding:14px;text-align:center">
-        <button id="loadMoreCutHistoryBtn" class="ghost" style="min-width:160px;padding:10px 18px">
-          이전 기록 더보기 (100개씩)
-        </button>
-      </div>
-    `);
-    $("loadMoreCutHistoryBtn")?.addEventListener("click",async()=>{
-      const button=$("loadMoreCutHistoryBtn");
-      if(button) button.disabled=true;
-      try{
-        await loadHistoryCuts(false);
-        renderHistory();
-      }catch(error){
-        console.error("추가 컷 이력 조회 실패:",error);
-        alert("추가 이력을 불러오지 못했습니다: "+(error.message||String(error)));
-        renderHistory();
-      }
-    });
-  }
-}
-
-
 // 접속 상태 데이터는 내부 관리 기능을 위해 유지하지만 화면에는 표시하지 않습니다.
 async function setMemberStatus(memberId,status){
   if(!isAdmin()) return alert("관리자만 사용할 수 있습니다.");
+  if(!["banned","withdrawn"].includes(status)){
+    return alert("탈퇴 또는 추방만 처리할 수 있습니다.");
+  }
+
   const target = members.find(m=>String(m.id)===String(memberId));
   if(!target) return alert("회원을 찾을 수 없습니다.");
-  const label = status==="banned" ? "영구 추방" : status==="active" ? "추방 해제" : "탈퇴 및 기록 삭제";
-  const prompt = status==="withdrawn"
-    ? `${target.nickname || "해당 회원"} 회원의 Firestore 개인정보, 컷 기록, 컷 이력, 활동 로그, 알림 설정을 영구 삭제합니다. 삭제 후 복구할 수 없습니다. Firebase Authentication 계정은 무료 Spark 구성상 별도로 삭제해야 같은 이메일로 재가입할 수 있습니다. 계속할까요?`
-    : `${target.nickname || "해당 회원"} 회원을 ${label}할까요?`;
-  if(!confirm(prompt)) return;
+  if(target.role === "admin") return alert("관리자 계정은 처리할 수 없습니다.");
+
+  const label = status === "banned" ? "추방" : "탈퇴";
+  const message =
+    `${target.nickname || "해당 회원"} 회원을 ${label} 처리할까요?\n\n` +
+    "처리 후 보탐봇의 회원 목록과 기능 이용 대상에서 제외됩니다.\n" +
+    "기존 컷 기록은 유지됩니다.\n\n계속할까요?";
+
+  if(!confirm(message)) return;
+
   try{
     const api=window.botamFirebaseAPI;
-    if(!api?.adminSetMemberStatus) throw new Error("Firebase 관리자 기능이 아직 준비되지 않았습니다.");
-    const result = await api.adminSetMemberStatus(memberId,status);
+    if(!api?.adminSetMemberStatus){
+      throw new Error("Firebase 관리자 기능이 아직 준비되지 않았습니다.");
+    }
+
+    await api.adminSetMemberStatus(memberId,status);
     await loadMembers();
     renderAdminMembers();
-    if(status==="withdrawn"){
-      alert(`Firestore 회원 기록 삭제 완료: ${Number(result?.deleted_documents || 0)}개 문서. 마지막으로 Firebase Console > Authentication > Users에서 해당 이메일 계정을 삭제해야 동일 이메일 재가입이 가능합니다.`);
-    }
+    alert(`${label} 처리가 완료되었습니다.`);
   }catch(e){
     alert(`${label} 실패: ${e.message || e}`);
   }
 }
-
 function renderAdminMembers(){
   const panel = $("adminMemberPanel");
   if(!panel) return;
   panel.style.display = isAdmin() ? "block" : "none";
   if(!isAdmin()) return;
-  const list = $("adminMemberList");
-  const sorted = [...members].sort((a,b)=>(a.nickname || "").localeCompare(b.nickname || "","ko"));
-  list.innerHTML = sorted.length ? sorted.map(m=>{
+
+  const activeList = $("adminMemberList");
+  const inactiveList = $("adminInactiveMemberList");
+  if(!activeList) return;
+  if(inactiveList){
+    inactiveList.innerHTML = "";
+    inactiveList.style.display = "none";
+  }
+
+  const sorted = [...(members || [])].sort((a,b)=>
+    (a.nickname || "").localeCompare(b.nickname || "","ko")
+  );
+
+  function memberRow(m, inactive){
     const status = m.account_status || "active";
-    const statusLabel = status==="banned" ? "영구 추방" : status==="withdrawn" ? "탈퇴" : "정상";
-    const statusClass = status==="banned" ? "banned" : status==="withdrawn" ? "withdrawn" : "";
-    const created = m.created_at ? new Date(m.created_at).toLocaleDateString("ko-KR") : "정보 없음";
+    const characterClass = m.character_class || "";
+    const markPath = classMarkPaths[characterClass] || "";
+    const isAdminMember = m.role === "admin";
+
+    let statusLabel = isAdminMember ? "관리자" :
+      status === "banned" ? "추방" :
+      status === "withdrawn" ? "탈퇴" : "정상";
+    let statusClass = status === "banned" ? "banned" :
+      status === "withdrawn" ? "withdrawn" : "";
+
     let actions = "";
-    if(status==="active"){
-      actions = `<button class="danger" data-member-status="banned" data-member-id="${escapeHtml(m.id)}">영구 추방</button><button class="ghost" data-member-status="withdrawn" data-member-id="${escapeHtml(m.id)}">탈퇴 처리</button>`;
-    }else if(status==="banned"){
-      actions = `<button class="good" data-member-status="active" data-member-id="${escapeHtml(m.id)}">추방 해제</button><button class="ghost" data-member-status="withdrawn" data-member-id="${escapeHtml(m.id)}">탈퇴 처리</button>`;
-    }else{
-      actions = `<span class="muted">탈퇴 처리된 계정</span>`;
+    if(!isAdminMember){
+      actions = `
+        <button class="ghost" data-member-status="withdrawn"
+          data-member-id="${escapeHtml(m.id)}">탈퇴</button>
+        <button class="danger" data-member-status="banned"
+          data-member-id="${escapeHtml(m.id)}">추방</button>`;;
     }
-    return `<div class="member-admin-item"><div><b>${escapeHtml(m.nickname || "닉네임 없음")}</b> <span class="member-state ${statusClass}">${statusLabel}</span><div class="member-admin-meta">가입일: ${escapeHtml(created)} · ${m.role==="admin" ? "관리자" : "일반 회원"}</div></div><div class="member-admin-actions">${actions}</div></div>`;
-  }).join("") : '<div class="muted">가입 회원이 없습니다.</div>';
-  list.querySelectorAll("[data-member-status]").forEach(btn=>{
-    btn.addEventListener("click",()=>setMemberStatus(btn.dataset.memberId,btn.dataset.memberStatus));
+
+    return `
+      <div class="member-admin-item">
+        <div style="display:flex;align-items:center;gap:9px;min-width:0;">
+          ${markPath ? `<img src="${markPath}" alt="${escapeHtml(characterClass)}"
+            style="width:34px;height:34px;object-fit:contain;flex-shrink:0;">` : ""}
+          <div style="min-width:0;">
+            <b>${escapeHtml(characterClass || "직업 미설정")}</b>
+            <span>${escapeHtml(m.nickname || "닉네임 없음")}</span>
+            <span class="member-state ${statusClass}">${statusLabel}</span>
+          </div>
+        </div>
+        <div class="member-admin-actions">${actions}</div>
+      </div>`;
+  }
+
+  const activeMembers = sorted.filter(m =>
+    (m.account_status || "active") === "active"
+  );
+
+  activeList.innerHTML = activeMembers.length
+    ? activeMembers.map(m=>memberRow(m,false)).join("")
+    : '<div class="muted">정상 회원이 없습니다.</div>';
+
+panel.querySelectorAll("[data-member-status]").forEach(btn=>{
+    btn.addEventListener("click",()=>{
+      setMemberStatus(btn.dataset.memberId,btn.dataset.memberStatus);
+    });
   });
 }
-
 function renderAdmin(){
 const adminSettingsBtn = $("adminSettingsBtn");
 const adminPanel = $("adminPanel");
@@ -6787,7 +6376,7 @@ $("cancelNickTopBtn").addEventListener("click",()=>{
 });
 $("nickBox").addEventListener("click",event=>{
   if(event.target === $("nickBox")) closeBackPopup("nickBox");
-});  
+});
 
  // 혈맹원 조회 화면 열기
 $("clanMembersBtn").addEventListener("click",async()=>{
@@ -7370,7 +6959,7 @@ function kobotIsNegativeConfirmation(text){
   );
 }
 
-  
+
 function kobotRequestCutConfirmation(boss,cutAt){
   if(!boss || !cutAt) return;
   const timeText = new Date(cutAt).toLocaleTimeString("ko-KR",{hour:"2-digit",minute:"2-digit",hour12:false});
@@ -7464,7 +7053,8 @@ async function kobotRollbackLastCut(boss){
     await api.rollbackCut({
       bossId: boss.id,
       serverId: SINGLE_SERVER_ID,
-      selectedRecordId: latest.id
+      selectedRecordId: previous.id,
+      resetAt
     });
 
     await loadCuts();
@@ -7520,9 +7110,6 @@ function kobotFormatDateTime(value){
 function kobotIsQueryIntent(compact){
   return /(언제|몇시|몇분|누가|누구|입력했|기록했|컷했|출현|나와|나오지|예정|다음보스|가장빨리|제일빨리|임박|현황|상태|몇마리|몇개|오늘|어제|내가|접속|온라인|참여율|참여현황|도움말|사용법|명령어)/.test(compact);
 }
-function kobotIsPersonQuery(compact){
-  return /(누가|누구|입력했|기록했|마지막으로|최근기록|최근입력|작성자)/.test(compact);
-}
 async function kobotRefreshQueryCuts(){
   const api=window.botamFirebaseAPI;
   if(!api?.getCuts) throw new Error("Firebase 컷 기록 기능이 준비되지 않았습니다.");
@@ -7535,29 +7122,6 @@ async function kobotAnswerBossQuery(boss,compact){
   }
   await kobotRefreshQueryCuts();
   const record=latestCut(boss.id);
-  if(kobotIsPersonQuery(compact)){
-    if(!record){
-      kobotSpeakAnswer(boss.name+"은 아직 등록된 컷 기록이 없습니다.");
-      return;
-    }
-    let enteredAt=null;
-    try{
-      const api=window.botamFirebaseAPI;
-      const data=api?.getCutEntryHistory ? await api.getCutEntryHistory(record.id,50) : [];
-      if(Array.isArray(data)){
-        const event=data.find(row=>
-          String(row.new_data?.id)===String(record.id) &&
-          String(row.new_data?.boss_id)===String(boss.id) &&
-          row.action==="INSERT"
-        );
-        if(event) enteredAt=event.changed_at;
-      }
-    }catch(e){console.warn("코봇 기록 입력 시각 조회 실패:",e);}
-    const nickname=record.created_by_nickname || "기록자 정보 없음";
-    const when=enteredAt ? kobotFormatDateTime(enteredAt) : "입력 시각은 확인되지 않습니다";
-    kobotSpeakAnswer(boss.name+"의 가장 최근 컷 기록은 "+nickname+"님이 "+when+" 입력했습니다.");
-    return;
-  }
   if(/(컷시간|컷시각|몇시에컷|몇시컷|언제컷|실제컷)/.test(compact)){
     if(!record){
       kobotSpeakAnswer(boss.name+"은 현재 서버에 등록된 컷 기록이 없습니다.");
@@ -7584,25 +7148,6 @@ async function kobotAnswerNextBoss(){
   const first=list[0],remain=first.time-Date.now();
   kobotSpeakAnswer("다음 출현 보스는 "+first.boss.name+"입니다. "+
     (remain<=0 ? "현재 출현 시간입니다." : kobotFormatDateTime(first.time)+" 출현 예정이며 "+formatDuration(remain)+" 남았습니다."));
-}
-function kobotAnswerLocalStats(compact){
-  const now=new Date(),start=new Date(now);start.setHours(0,0,0,0);
-  const end=new Date(start);end.setDate(end.getDate()+1);
-  if(/(내가|오늘).*(컷|기록|몇번|몇개|몇회)/.test(compact)){
-    const own=(cuts||[]).filter(c=>String(c.created_by)===String(user?.id) && !c.pending_delete_at &&
-      new Date(c.cut_at)>=start && new Date(c.cut_at)<end);
-    kobotSpeakAnswer("오늘 본인이 등록한 컷 기록은 "+own.length+"건입니다.");
-    return true;
-  }
-  if(/(참여율|참여현황|오늘누가활동|오늘컷참여)/.test(compact)){
-    const tally=new Map();
-    (cuts||[]).filter(c=>!c.pending_delete_at && new Date(c.cut_at)>=start && new Date(c.cut_at)<end)
-      .forEach(c=>{const n=c.created_by_nickname||"닉네임 없음";tally.set(n,(tally.get(n)||0)+1);});
-    const top=[...tally.entries()].sort((a,b)=>b[1]-a[1]).slice(0,3);
-    kobotSpeakAnswer(top.length ? "오늘 컷 기록이 많은 회원은 "+top.map(x=>x[0]+"님 "+x[1]+"건").join(", ")+"입니다." : "오늘 등록된 컷 기록이 없습니다.");
-    return true;
-  }
-  return false;
 }
 async function kobotHandleReadCommand(compact,boss){
   if(/(몇번서버|현재서버|서버뭐)/.test(compact)){
@@ -7633,15 +7178,11 @@ async function kobotHandleReadCommand(compact,boss){
     return true;
   }
   if(/(도움말|사용법|명령어)/.test(compact)){
-    kobotSpeakAnswer("보스 이름과 컷이라고 말하면 컷 입력을 시작합니다. 보스 이름과 언제 나와라고 물으면 출현 시간을 안내하고, 누가 컷했어라고 물으면 최근 기록자를 안내합니다. 다음 보스 뭐야라고 물어도 됩니다.");
+    kobotSpeakAnswer("보스 이름과 컷이라고 말하면 컷 입력을 시작합니다. 보스 이름과 언제 나와라고 물으면 출현 시간을 안내합니다. 다음 보스 뭐야라고 물어도 됩니다.");
     return true;
   }
   if(/(다음보스|가장빨리|제일빨리|임박)/.test(compact)){
     await kobotAnswerNextBoss();return true;
-  }
-  if(/(내가|오늘|참여율|참여현황)/.test(compact)){
-    await kobotRefreshQueryCuts();
-    if(kobotAnswerLocalStats(compact)) return true;
   }
   if(boss && kobotIsQueryIntent(compact)){
     await kobotAnswerBossQuery(boss,compact);return true;
@@ -8025,7 +7566,7 @@ async function enterApp(currentUser, initialProfile=null){
   kobotReplyHistory = [];
   const replyLog = $("kobotReplyLog");
   if(replyLog) replyLog.innerHTML = "";
-  
+
   $("auth").style.display = "none";
   $("app").style.display = "block";
 
@@ -8065,7 +7606,7 @@ async function leaveApp(){
   onlineExpanded = false;
   $("app").style.display = "none";
   $("auth").style.display = "block";
-  
+
 }
 
 ["email","password"].forEach(id=>{
@@ -8158,7 +7699,7 @@ if(box.style.display === "none"){
     $("signupBtn").textContent="회원가입";
     $("signupCancelBtn").style.display="none";
     $("signupNick").value="";
-    message("회원가입이 완료되었습니다. 이제 바로 로그인할 수 있습니다.");
+    message("회원가입 신청이 완료되었습니다. 관리자 승인 후 로그인할 수 있습니다.");
   }catch(error){
     console.error("[보탐봇] 회원가입 실패:",error);
     message("회원가입 실패: "+(error.message||error));
@@ -8274,7 +7815,7 @@ document.addEventListener("visibilitychange",()=>{
   }
 });
 
-  
+
 /* 1초마다 타이머와 정렬 갱신 */
 setInterval(()=>{
   if(user){
@@ -8316,8 +7857,8 @@ let fixedBossShowAllDays = false;
 
 // 요일 변경 감지용
 let fixedBossLastRenderedDay = new Date().getDay();
-  
-  
+
+
 
 function fixedBossUpdateHighlight(){
   const tbody = document.getElementById("fixedBossTbody");
@@ -8528,7 +8069,7 @@ function fixedBossUpdateHighlight(){
 }
 
 
-  
+
 // 고정보스 시간표 확대·축소 및 화면 이동
 let fixedBossZoom = 1;
 
@@ -8848,7 +8389,7 @@ function fixedBossRender(){
     }
   }
 
-  
+
 if(permission){
   if(admin && fixedBossEditMode){
     permission.textContent =
@@ -8914,7 +8455,7 @@ if(!showAllDays){
     headerCells[today + 1].style.width = "73.33%";
   }
 }
-  
+
   fixedBossRows.forEach((row,rowIndex) => {
     if(!Array.isArray(row.merges)) row.merges = [];
     if(!Array.isArray(row.days)) row.days = ["","","","","","",""];
@@ -9166,13 +8707,13 @@ if(merged){
 }else{
 
 
- 
+
   const bossNames = String(row.days[day] || "")
     .split(/\r?\n/)
     .map(name => name.trim())
     .filter(Boolean);
 
- 
+
   // 병합된 칸도 보스 이름을 통합 칸 중앙에 표시
 const nameContainer = td;
 
@@ -9218,8 +8759,8 @@ const nameContainer = td;
 } // fixedBossRender 함수 종료
 
 
-        
-        
+
+
 
 function fixedBossEnsureBlankRow(){
   if(!fixedBossRows.length){
@@ -9333,7 +8874,7 @@ const fixedBossAddRowBtn = document.getElementById("fixedBossAddRowBtn");
 const fixedBossSaveBtn = document.getElementById("fixedBossSaveBtn");
 const fixedBossEditBtn = document.getElementById("fixedBossEditBtn");
 const fixedBossCancelBtn = document.getElementById("fixedBossCancelBtn");
-  
+
 // 시간표 열기
 if(fixedBossOpenBtn && fixedBossModal){
   fixedBossOpenBtn.addEventListener("click",async()=>{
@@ -9347,7 +8888,7 @@ if(fixedBossOpenBtn && fixedBossModal){
 
     await fixedBossLoad();
 
-    
+
 // 시간표가 화면에 표시된 뒤 너비 자동 맞춤 및 현재 칸 중앙 이동
 requestAnimationFrame(()=>{
   fixedBossFitToScreen();
@@ -9413,8 +8954,8 @@ if(fixedBossViewToggle){
     });
   });
 }
-  
-  
+
+
   // 시간표 닫기
 if(fixedBossCloseBtn && fixedBossModal){
   fixedBossCloseBtn.addEventListener("click",()=>{
@@ -9460,7 +9001,7 @@ if(fixedBossCancelBtn){
     fixedBossRender();
   });
 }
-  
+
 // 행 추가
 if(fixedBossAddRowBtn){
   fixedBossAddRowBtn.addEventListener("click",()=>{
@@ -9472,7 +9013,7 @@ if(fixedBossAddRowBtn){
 }
 
 
-  
+
 // 시간표 저장
 if(fixedBossSaveBtn){
   fixedBossSaveBtn.addEventListener("click",fixedBossSave);
