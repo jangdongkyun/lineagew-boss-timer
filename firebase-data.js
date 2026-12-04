@@ -88,12 +88,9 @@ async function readBossCutDocs(tx, db, bossId) {
 
 
 export async function addCut({ bossId, serverId, cutAt }) {
-  const db = getDb(), uid = window.botamFirebase?.auth?.currentUser?.uid;
+  const db = getDb();
   const sid = 1, boss = String(bossId || ""), timestamp = cutTimestamp(cutAt);
-  if (!uid) throw new Error("로그인이 필요합니다.");
   if (!boss) throw new Error("보스 이름을 확인해 주세요.");
-  const profile = await getProfile(uid);
-  if (profile.account_status !== "active") throw new Error("승인된 혈맹원만 컷을 등록할 수 있습니다.");
   const bossRef = doc(db, "bosses", boss), recordRef = doc(collection(db, "cut_records"));
   const bossSnap = await getDoc(bossRef);
   if (!bossSnap.exists() || bossSnap.data().is_active === false) throw new Error("활성 보스를 찾을 수 없습니다.");
