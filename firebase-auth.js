@@ -2,48 +2,16 @@
 // Firebase-only email/password authentication for the standalone migration app.
 import {
   signInWithEmailAndPassword,
-  createUserWithEmailAndPassword,
   signOut,
   onAuthStateChanged,
   updatePassword
 } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
 import { getProfile } from "./firebase-data.js";
-import { doc, setDoc } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 
 function getAuth() {
   const auth = window.botamFirebase?.auth;
   if (!auth) throw new Error("Firebase 인증이 아직 초기화되지 않았습니다.");
   return auth;
-}
-
-export async function firebaseSignUp(email, password, nickname) {
-  const normalizedEmail = String(email || "").trim().toLowerCase();
-  const cleanNickname = String(nickname || "").trim();
-  if (!normalizedEmail || !password || String(password).length < 6 || !cleanNickname) {
-    throw new Error("이메일, 6자 이상 비밀번호, 닉네임을 확인해 주세요.");
-  }
-  const credential = await createUserWithEmailAndPassword(getAuth(), normalizedEmail, password);
-  try {
-    const db = window.botamFirebase?.db;
-    if (!db) throw new Error("Firebase 데이터베이스가 아직 초기화되지 않았습니다.");
-    const now = new Date().toISOString();
-    await setDoc(doc(db, "profiles", credential.user.uid), {
-      id: credential.user.uid,
-      email: normalizedEmail,
-      nickname: cleanNickname,
-      role: "member",
-      account_status: "active",
-      last_server_id: 1,
-      created_at: now,
-      updated_at: now
-    });
-    await signOut(getAuth());
-    return { email: normalizedEmail, status: "active" };
-  } catch (error) {
-    // Avoid leaving an Auth-only account if the Firestore registration fails.
-    try { await (await import("https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js")).deleteUser(credential.user); } catch (_) {}
-    throw error;
-  }
 }
 
 export async function firebaseSignIn(email, password) {
