@@ -35,9 +35,11 @@ service cloud.firestore {
     }
 
     match /cut_records/{recordId} {
-      // 공개 이용자는 보스 ID를 문서 ID로 사용해 최신 컷 시각 한 건만 저장합니다.
+      // Active members may register/update one latest cut per existing active boss.
+      // This matches firebase-data.js: addCut() and updateCutTime().
       allow read: if true;
-      allow create, update: if request.resource.data.keys().hasOnly([
+      allow create, update: if activeMember()
+        && request.resource.data.keys().hasOnly([
           'boss_id', 'cut_at', 'cut_input_at', 'updated_at'
         ])
         && request.resource.data.keys().hasAll([
@@ -50,9 +52,9 @@ service cloud.firestore {
         && request.resource.data.updated_at is string
         && exists(/databases/$(database)/documents/bosses/$(request.resource.data.boss_id))
         && get(/databases/$(database)/documents/bosses/$(request.resource.data.boss_id)).data.get('is_active', true) == true;
-      // 일반 이용자는 컷 기록을 삭제할 수 없습니다. 관리자만 누적 데이터 정리 가능.
       allow delete: if admin();
     }
+
     match /cut_record_history/{historyId} {
       allow read: if admin();
       allow create, update: if false;
