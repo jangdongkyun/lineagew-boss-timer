@@ -283,6 +283,8 @@ export const adminSaveBossBaseTimes = async updates => {
     }};
   }));
   await commitBossUpdates(db, rows);
+  // Keep the warm-standby boss timers aligned after a successful Firebase write.
+  mirrorBestEffort("mirrorFirebaseBosses");
   return rows.length;
 };
 
