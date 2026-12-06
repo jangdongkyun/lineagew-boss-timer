@@ -52,41 +52,47 @@ export async function getMainScreenData(uid) {
 }
 
 export async function getBosses() {
-  const { data, error } = await supabase.from("bosses").select("*").order("name", { ascending: true }).limit(250);
-  fail(error);
-  return activeBosses(data);
+  const [{ data: bosses, error: bossError }, { data: mappings, error: mapError }] = await Promise.all([
+    supabase.from("bosses").select("*").order("name", { ascending: true }).limit(250),
+    supabase.from("botam_firebase_boss_map").select("firebase_boss_id,supabase_boss_id").limit(250)
+  ]);
+  fail(bossError); fail(mapError);
+  const idByUuid = new Map((mappings || []).map(row => [String(row.supabase_boss_id), String(row.firebase_boss_id)]));
+  return activeBosses(bosses).map(row => ({ ...row, id: idByUuid.get(String(row.id)) || String(row.id) }));
 }
 
 export async function getCuts(maxRows = 500) {
   const limit = Math.max(1, Math.min(250, Number(maxRows) || 150));
-  const { data, error } = await supabase.from(LIVE_CUT_TABLE)
-    .select("boss_id,cut_at,cut_input_at,updated_at")
-    .order("cut_at", { ascending: false }).limit(limit);
-  fail(error);
-  return (data || []).map(mapCut);
+  const [{ data: cuts, error: cutError }, { data: mappings, error: mapError }] = await Promise.all([
+    supabase.from(LIVE_CUT_TABLE).select("boss_id,cut_at,cut_input_at,updated_at").order("cut_at", { ascending: false }).limit(limit),
+    supabase.from("botam_firebase_boss_map").select("firebase_boss_id,supabase_boss_id").limit(250)
+  ]);
+  fail(cutError); fail(mapError);
+  const idByUuid = new Map((mappings || []).map(row => [String(row.supabase_boss_id), String(row.firebase_boss_id)]));
+  return (cuts || []).map(row => ({
+    id: idByUuid.get(String(row.boss_id)) || String(row.boss_id),
+    boss_id: idByUuid.get(String(row.boss_id)) || String(row.boss_id),
+    cut_at: row.cut_at, cut_input_at: row.cut_input_at, updated_at: row.updated_at
+  }));
 }
 
 export async function addCut({ bossId, cutAt }) {
-  const boss = String(bossId || "");
-  if (!boss) throw new Error("보스 이름을 확인해 주세요.");
-  const timestamp = cutTimestamp(cutAt);
-  const now = new Date().toISOString();
-  const row = { boss_id: boss, cut_at: timestamp, cut_input_at: now, updated_at: now };
-  const { data, error } = await supabase.from(LIVE_CUT_TABLE)
-    .upsert(row, { onConflict: "boss_id" })
-    .select("boss_id,cut_at,cut_input_at,updated_at").single();
+  const id = String(bossId || "");
+  if (!id) throw new Error("보스 이름을 확인해 주세요.");
+  const { error } = await supabase.rpc("botam_mirror_firebase_cut", {
+    p_firebase_boss_id: id, p_cut_at: cutTimestamp(cutAt)
+  });
   fail(error);
-  return { ok: true, ...mapCut(data) };
+  return { ok: true, id, boss_id: id, cut_at: cutTimestamp(cutAt) };
 }
 
 export async function updateCutTime({ recordId, cutAt }) {
   await requireAdmin();
   const id = String(recordId || "");
   if (!id) throw new Error("수정할 보스를 확인해 주세요.");
-  const now = new Date().toISOString();
-  const { error } = await supabase.from(LIVE_CUT_TABLE)
-    .update({ cut_at: cutTimestamp(cutAt), cut_input_at: now, updated_at: now })
-    .eq("boss_id", id);
+  const { error } = await supabase.rpc("botam_update_firebase_cut", {
+    p_firebase_boss_id: id, p_cut_at: cutTimestamp(cutAt)
+  });
   fail(error);
   return { ok: true };
 }
@@ -157,8 +163,14 @@ export async function getAlertSettings(uid) {
 }
 
 async function updateBossRows(rows) {
+  const { data: mappings, error: mapError } = await supabase.from("botam_firebase_boss_map")
+    .select("firebase_boss_id,supabase_boss_id").limit(250);
+  fail(mapError);
+  const uuidById = new Map((mappings || []).map(row => [String(row.firebase_boss_id), String(row.supabase_boss_id)]));
   for (const row of rows) {
-    const { error } = await supabase.from("bosses").update(row.patch).eq("id", row.id);
+    const uuid = uuidById.get(String(row.id));
+    if (!uuid) throw new Error("Firebase 보스 ID 매핑이 없습니다: " + row.id);
+    const { error } = await supabase.from("bosses").update(row.patch).eq("id", uuid);
     fail(error);
   }
 }
@@ -248,23 +260,24 @@ export const adminSaveBoss = async payload => {
     is_active: true,
     updated_at: new Date().toISOString()
   };
-  const bossId = String(payload?.bossId || "");
-  if (bossId) {
-    const { error } = await supabase.from("bosses").update(row).eq("id", bossId);
-    fail(error);
-    return { id: bossId };
-  }
-  const { data, error } = await supabase.from("bosses").insert(row).select("id").single();
+  const firebaseId = String(payload?.bossId || crypto.randomUUID());
+  const { error } = await supabase.rpc("botam_upsert_firebase_boss", {
+    p_boss: { ...row, firebase_boss_id: firebaseId }
+  });
   fail(error);
-  return { id: data.id };
+  return { id: firebaseId };
 };
 
 export const adminSetBossActive = async (bossId, isActive) => {
   await requireAdmin();
   if (!bossId) throw new Error("보스 ID가 없습니다.");
+  const { data: mapping, error: mapError } = await supabase.from("botam_firebase_boss_map")
+    .select("supabase_boss_id").eq("firebase_boss_id", String(bossId)).maybeSingle();
+  fail(mapError);
+  if (!mapping) throw new Error("Firebase 보스 ID 매핑이 없습니다.");
   const { error } = await supabase.from("bosses")
     .update({ is_active: isActive === true, updated_at: new Date().toISOString() })
-    .eq("id", String(bossId));
+    .eq("id", mapping.supabase_boss_id);
   fail(error);
   return { success: true };
 };
