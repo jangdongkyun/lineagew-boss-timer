@@ -52,6 +52,141 @@ create policy botam_live_cuts_public_update
     )
   );
 
+-- Stable mapping from Firebase document IDs to Supabase UUIDs.
+create table if not exists public.botam_firebase_boss_map (
+  firebase_boss_id text primary key,
+  supabase_boss_id uuid not null references public.bosses(id) on delete cascade,
+  synced_at timestamptz not null default now()
+);
+alter table public.botam_firebase_boss_map enable row level security;
+revoke all on public.botam_firebase_boss_map from anon, authenticated;
+
+-- Public cut writes from the Firebase-primary app are mirrored through this
+-- narrowly scoped RPC. Callers cannot choose arbitrary Supabase boss IDs.
+create or replace function public.botam_mirror_firebase_cut(
+  p_firebase_boss_id text,
+  p_cut_at timestamptz
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = public
+as $
+declare
+  mapped_boss_id uuid;
+begin
+  select m.supabase_boss_id into mapped_boss_id
+  from public.botam_firebase_boss_map m
+  join public.bosses b on b.id = m.supabase_boss_id
+  where m.firebase_boss_id = p_firebase_boss_id and b.is_active = true;
+
+  if mapped_boss_id is null then
+    raise exception 'Firebase 보스 ID 매핑을 찾을 수 없습니다.';
+  end if;
+
+  insert into public.botam_live_cuts (boss_id, cut_at, cut_input_at, updated_at)
+  values (mapped_boss_id, p_cut_at, now(), now())
+  on conflict (boss_id) do update set
+    cut_at = excluded.cut_at,
+    cut_input_at = excluded.cut_input_at,
+    updated_at = excluded.updated_at;
+
+  return true;
+end;
+$;
+revoke all on function public.botam_mirror_firebase_cut(text, timestamptz) from public;
+grant execute on function public.botam_mirror_firebase_cut(text, timestamptz) to anon, authenticated;
+
+-- Admin-only one-shot/maintenance sync for boss definitions and Firebase IDs.
+create or replace function public.botam_sync_firebase_bosses(p_bosses jsonb)
+returns integer
+language plpgsql
+security definer
+set search_path = public
+as $
+declare
+  item jsonb;
+  mapped_id uuid;
+  affected integer := 0;
+begin
+  if auth.uid() is null or not public.is_admin() then
+    raise exception '관리자만 보스 데이터를 동기화할 수 있습니다.';
+  end if;
+  if jsonb_typeof(p_bosses) <> 'array' or jsonb_array_length(p_bosses) > 250 then
+    raise exception '보스 데이터가 올바르지 않습니다.';
+  end if;
+
+  for item in select value from jsonb_array_elements(p_bosses)
+  loop
+    if nullif(trim(item->>'firebase_boss_id'), '') is null
+       or nullif(trim(item->>'name'), '') is null then
+      raise exception '보스 ID 또는 이름이 비어 있습니다.';
+    end if;
+
+    insert into public.bosses (
+      name, aliases, respawn_hours, base_respawn_hours, respawn_multiplier,
+      initial_spawn_at, timer_reset_at, is_active, updated_at
+    ) values (
+      left(trim(item->>'name'), 80),
+      coalesce(array(select jsonb_array_elements_text(coalesce(item->'aliases','[]'::jsonb))), '{}'),
+      (item->>'respawn_hours')::numeric,
+      nullif(item->>'base_respawn_hours','')::numeric,
+      coalesce(nullif(item->>'respawn_multiplier','')::numeric, 1),
+      nullif(item->>'initial_spawn_at','')::timestamptz,
+      nullif(item->>'timer_reset_at','')::timestamptz,
+      coalesce((item->>'is_active')::boolean, true),
+      now()
+    )
+    on conflict (name) do update set
+      aliases = excluded.aliases,
+      respawn_hours = excluded.respawn_hours,
+      base_respawn_hours = excluded.base_respawn_hours,
+      respawn_multiplier = excluded.respawn_multiplier,
+      initial_spawn_at = excluded.initial_spawn_at,
+      timer_reset_at = excluded.timer_reset_at,
+      is_active = excluded.is_active,
+      updated_at = now()
+    returning id into mapped_id;
+
+    insert into public.botam_firebase_boss_map(firebase_boss_id, supabase_boss_id, synced_at)
+    values (item->>'firebase_boss_id', mapped_id, now())
+    on conflict (firebase_boss_id) do update set
+      supabase_boss_id = excluded.supabase_boss_id,
+      synced_at = excluded.synced_at;
+
+    affected := affected + 1;
+  end loop;
+  return affected;
+end;
+$;
+revoke all on function public.botam_sync_firebase_bosses(jsonb) from public, anon;
+grant execute on function public.botam_sync_firebase_bosses(jsonb) to authenticated;
+
+create or replace function public.botam_sync_fixed_schedule(p_schedule jsonb)
+returns boolean
+language plpgsql
+security definer
+set search_path = public
+as $
+begin
+  if auth.uid() is null or not public.is_admin() then
+    raise exception '관리자만 고정보스 시간표를 동기화할 수 있습니다.';
+  end if;
+  if jsonb_typeof(p_schedule) <> 'array' or jsonb_array_length(p_schedule) > 200 then
+    raise exception '고정보스 시간표가 올바르지 않습니다.';
+  end if;
+  insert into public.fixed_boss_schedule(id, schedule, updated_at, updated_by)
+  values (1, p_schedule, now(), auth.uid())
+  on conflict (id) do update set
+    schedule = excluded.schedule,
+    updated_at = excluded.updated_at,
+    updated_by = excluded.updated_by;
+  return true;
+end;
+$;
+revoke all on function public.botam_sync_fixed_schedule(jsonb) from public, anon;
+grant execute on function public.botam_sync_fixed_schedule(jsonb) to authenticated;
+
 -- Atomic replacement prevents a partially emptied weekly schedule if a write fails.
 create or replace function public.botam_replace_weekly_loot_schedule(p_rows jsonb)
 returns integer
