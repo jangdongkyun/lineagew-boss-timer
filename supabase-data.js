@@ -335,7 +335,9 @@ export async function saveMyAlertSettings(uid, settings) {
   if (!uid || uid !== data.session?.user?.id) throw new Error("본인 알림 설정만 수정할 수 있습니다.");
   const allowedKeys = [
     "voice_enabled", "push_enabled", "voice_alert_5m", "voice_alert_3m", "voice_alert_1m",
-    "voice_alert_30s", "voice_alert_10s", "voice_alert_spawn", "boss_settings",
+    "voice_alert_30s", "voice_alert_10s", "voice_alert_spawn",
+    "push_alert_5m", "push_alert_3m", "push_alert_1m", "push_alert_30s", "push_alert_10s", "push_alert_spawn",
+    "push_boss_settings", "push_quiet_hours_enabled", "push_quiet_hours_start", "push_quiet_hours_end", "boss_settings",
     "voice_quiet_hours_enabled", "voice_quiet_hours_start", "voice_quiet_hours_end",
     "timezone", "voice_name"
   ];
@@ -347,7 +349,23 @@ export async function saveMyAlertSettings(uid, settings) {
 }
 
 export function watchBosses(callback, onError = console.error) {
-  return watchTable("bosses", rows => callback(activeBosses(rows)), onError);
+  let active = true;
+  let stop = null;
+  const refresh = async () => {
+    try {
+      const rows = await getBosses();
+      if (active) callback(rows);
+    } catch (error) {
+      if (active) onError(error);
+    }
+  };
+  stop = supabase.channel("botam-bosses")
+    .on("postgres_changes", { event: "*", schema: "public", table: "bosses" }, refresh)
+    .subscribe(status => {
+      if (status === "SUBSCRIBED") refresh();
+      if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") onError(new Error("보스 실시간 연결이 끊겼습니다."));
+    });
+  return () => { active = false; if (stop) supabase.removeChannel(stop); };
 }
 export function watchFixedBossSchedule(callback, onError = console.error) {
   return watchTable("fixed_boss_schedule", rows => callback(rows.map(row => ({ ...row, id: String(row.id) }))), onError);
