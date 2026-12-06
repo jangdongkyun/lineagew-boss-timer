@@ -71,7 +71,7 @@ returns boolean
 language plpgsql
 security definer
 set search_path = public
-as $
+as $fn$
 declare
   mapped_boss_id uuid;
 begin
@@ -93,7 +93,7 @@ begin
 
   return true;
 end;
-$;
+$fn$;
 revoke all on function public.botam_mirror_firebase_cut(text, timestamptz) from public;
 grant execute on function public.botam_mirror_firebase_cut(text, timestamptz) to anon, authenticated;
 
@@ -103,7 +103,7 @@ returns integer
 language plpgsql
 security definer
 set search_path = public
-as $
+as $fn$
 declare
   item jsonb;
   mapped_id uuid;
@@ -160,7 +160,7 @@ begin
   end loop;
   return affected;
 end;
-$;
+$fn$;
 revoke all on function public.botam_sync_firebase_bosses(jsonb) from public, anon;
 grant execute on function public.botam_sync_firebase_bosses(jsonb) to authenticated;
 
@@ -169,7 +169,7 @@ returns integer
 language plpgsql
 security definer
 set search_path = public
-as $
+as $fn$
 declare
   item jsonb;
   mapped_boss_id uuid;
@@ -205,7 +205,7 @@ begin
   end loop;
   return affected;
 end;
-$;
+$fn$;
 revoke all on function public.botam_replace_live_cuts(jsonb) from public, anon;
 grant execute on function public.botam_replace_live_cuts(jsonb) to authenticated;
 
@@ -214,7 +214,7 @@ returns boolean
 language plpgsql
 security definer
 set search_path = public
-as $
+as $fn$
 begin
   if auth.uid() is null or not public.is_admin() then
     raise exception '관리자만 고정보스 시간표를 동기화할 수 있습니다.';
@@ -230,7 +230,7 @@ begin
     updated_by = excluded.updated_by;
   return true;
 end;
-$;
+$fn$;
 revoke all on function public.botam_sync_fixed_schedule(jsonb) from public, anon;
 grant execute on function public.botam_sync_fixed_schedule(jsonb) to authenticated;
 
