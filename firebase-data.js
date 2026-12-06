@@ -4,6 +4,13 @@ import {
   collection, doc, getDoc, getDocs, onSnapshot, setDoc, updateDoc, writeBatch
 } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 
+function mirrorBestEffort(method, ...args) {
+  // Firebase remains authoritative. Mirror failures must never block a successful Firebase write.
+  import("./supabase-mirror.js")
+    .then(module => module[method]?.(...args))
+    .catch(error => console.warn("[보탐봇] Supabase 대체 서버 동기화 보류:", error?.message || error));
+}
+
 function getDb() {
   const db = window.botamFirebase?.db;
   if (!db) throw new Error("Firebase가 아직 초기화되지 않았습니다.");
@@ -122,6 +129,7 @@ export async function updateCutTime({ recordId, cutAt }) {
     cut_input_at: new Date().toISOString(),
     updated_at: new Date().toISOString()
   });
+  mirrorBestEffort("mirrorFirebaseCut", id, timestamp);
   return { ok: true };
 }
 
@@ -140,6 +148,7 @@ export async function addCut({ bossId, cutAt }) {
     updated_at: now
   };
   await setDoc(doc(db, "cut_records", boss), row);
+  mirrorBestEffort("mirrorFirebaseCut", boss, timestamp);
   return { ok: true, id: boss, ...row };
 }
 
@@ -230,6 +239,7 @@ export const adminSetBossRespawnMultiplier = async value => {
     }});
   }
   await commitBossUpdates(db, updates);
+  mirrorBestEffort("mirrorFirebaseBosses");
   return updates.length;
 };
 
@@ -253,6 +263,7 @@ export const adminSetSelectedBossMultipliers = async updates => {
     }};
   }));
   await commitBossUpdates(db, rows);
+  mirrorBestEffort("mirrorFirebaseBosses");
   return rows.length;
 };
 
@@ -306,6 +317,7 @@ export const adminSaveWeeklyLootSchedule = async rows => {
   old.docs.forEach(item => batch.delete(item.ref));
   cleanRows.forEach(row => batch.set(doc(col), { ...row, updated_by: uid }));
   await batch.commit();
+  mirrorBestEffort("mirrorFirebaseSchedules");
   return { count: cleanRows.length };
 };
 
@@ -329,6 +341,7 @@ export const adminSaveFixedBossSchedule = async rows => {
   await setDoc(doc(getDb(), "fixed_boss_schedule", "1"), {
     id: 1, schedule: cleanRows, updated_at: new Date().toISOString(), updated_by: uid
   });
+  mirrorBestEffort("mirrorFirebaseSchedules");
   return { success: true, count: cleanRows.length };
 };
 
@@ -415,10 +428,12 @@ export const adminSaveBoss = async payload => {
     const ref = doc(db, "bosses", bossId);
     if (!(await getDoc(ref)).exists()) throw new Error("수정할 보스를 찾을 수 없습니다.");
     await updateDoc(ref, data);
+    mirrorBestEffort("mirrorFirebaseBosses");
     return { id: bossId };
   }
   const ref = doc(collection(db, "bosses"));
   await setDoc(ref, { ...data, created_at: new Date().toISOString() });
+  mirrorBestEffort("mirrorFirebaseBosses");
   return { id: ref.id };
 };
 
@@ -428,5 +443,6 @@ export const adminSetBossActive = async (bossId, isActive) => {
   const ref = doc(getDb(), "bosses", String(bossId));
   if (!(await getDoc(ref)).exists()) throw new Error("보스를 찾을 수 없습니다.");
   await updateDoc(ref, { is_active: isActive === true, updated_at: new Date().toISOString() });
+  mirrorBestEffort("mirrorFirebaseBosses");
   return { success: true };
 };
