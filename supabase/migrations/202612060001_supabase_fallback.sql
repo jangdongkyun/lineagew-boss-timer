@@ -162,6 +162,51 @@ $;
 revoke all on function public.botam_sync_firebase_bosses(jsonb) from public, anon;
 grant execute on function public.botam_sync_firebase_bosses(jsonb) to authenticated;
 
+create or replace function public.botam_replace_live_cuts(p_cuts jsonb)
+returns integer
+language plpgsql
+security definer
+set search_path = public
+as $
+declare
+  item jsonb;
+  mapped_boss_id uuid;
+  affected integer := 0;
+begin
+  if auth.uid() is null or not public.is_admin() then
+    raise exception '관리자만 컷 데이터를 초기 동기화할 수 있습니다.';
+  end if;
+  if jsonb_typeof(p_cuts) <> 'array' or jsonb_array_length(p_cuts) > 250 then
+    raise exception '컷 데이터가 올바르지 않습니다.';
+  end if;
+
+  delete from public.botam_live_cuts;
+  for item in select value from jsonb_array_elements(p_cuts) as cuts(value)
+  loop
+    select m.supabase_boss_id into mapped_boss_id
+    from public.botam_firebase_boss_map m
+    join public.bosses b on b.id = m.supabase_boss_id
+    where m.firebase_boss_id = item->>'firebase_boss_id' and b.is_active = true;
+
+    if mapped_boss_id is null then
+      raise exception 'Firebase 보스 ID 매핑을 찾을 수 없습니다: %', item->>'firebase_boss_id';
+    end if;
+
+    insert into public.botam_live_cuts (boss_id, cut_at, cut_input_at, updated_at)
+    values (
+      mapped_boss_id,
+      (item->>'cut_at')::timestamptz,
+      coalesce(nullif(item->>'cut_input_at','')::timestamptz, (item->>'cut_at')::timestamptz),
+      now()
+    );
+    affected := affected + 1;
+  end loop;
+  return affected;
+end;
+$;
+revoke all on function public.botam_replace_live_cuts(jsonb) from public, anon;
+grant execute on function public.botam_replace_live_cuts(jsonb) to authenticated;
+
 create or replace function public.botam_sync_fixed_schedule(p_schedule jsonb)
 returns boolean
 language plpgsql
