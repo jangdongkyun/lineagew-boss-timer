@@ -230,6 +230,45 @@ export const adminResetAllBossTimes = async () => {
   return data?.length || 0;
 };
 
+export const adminSaveBoss = async payload => {
+  await requireAdmin();
+  const name = String(payload?.name || "").trim();
+  const base = Number(payload?.base_respawn_hours);
+  const multiplier = validMultiplier(payload?.respawn_multiplier || 1);
+  if (!name || name.length > 80 || !Number.isFinite(base) || base <= 0 || base > 10000) {
+    throw new Error("보스 이름 또는 재출현 시간이 올바르지 않습니다.");
+  }
+  const row = {
+    name,
+    aliases: Array.isArray(payload?.aliases) ? payload.aliases.map(x => String(x).trim()).filter(Boolean).slice(0, 30) : [],
+    base_respawn_hours: base,
+    respawn_hours: Number((base * multiplier).toFixed(2)),
+    respawn_multiplier: multiplier,
+    initial_spawn_at: payload?.initial_spawn_at || null,
+    is_active: true,
+    updated_at: new Date().toISOString()
+  };
+  const bossId = String(payload?.bossId || "");
+  if (bossId) {
+    const { error } = await supabase.from("bosses").update(row).eq("id", bossId);
+    fail(error);
+    return { id: bossId };
+  }
+  const { data, error } = await supabase.from("bosses").insert(row).select("id").single();
+  fail(error);
+  return { id: data.id };
+};
+
+export const adminSetBossActive = async (bossId, isActive) => {
+  await requireAdmin();
+  if (!bossId) throw new Error("보스 ID가 없습니다.");
+  const { error } = await supabase.from("bosses")
+    .update({ is_active: isActive === true, updated_at: new Date().toISOString() })
+    .eq("id", String(bossId));
+  fail(error);
+  return { success: true };
+};
+
 export const adminSaveWeeklyLootSchedule = async rows => {
   const uid = await requireAdmin();
   if (!Array.isArray(rows) || rows.length > 200) throw new Error("시간표 항목이 올바르지 않습니다.");
