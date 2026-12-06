@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0b0e14">
+<title>보탐봇 Supabase 전환 준비</title>
+<style>
+:root{color-scheme:dark;font-family:system-ui,"Malgun Gothic",sans-serif;background:#0b0e14;color:#edf2fa}
+body{max-width:760px;margin:0 auto;padding:20px}
+main{background:#151b26;border:1px solid #303b4d;border-radius:14px;padding:18px}
+h1{font-size:20px;color:#e6bd68}p,li{line-height:1.6;color:#c5cfdd;font-size:14px}
+label{display:block;margin:12px 0 5px;font-size:13px;color:#e6bd68}
+input{width:100%;box-sizing:border-box;padding:12px;border-radius:9px;border:1px solid #46536a;background:#0d131d;color:white}
+button{width:100%;padding:13px;margin-top:16px;border:0;border-radius:9px;background:#8a672d;color:white;font-weight:800}
+button:disabled{opacity:.5}
+#status{white-space:pre-wrap;margin-top:16px;padding:12px;background:#0d131d;border-radius:9px;font-size:13px;line-height:1.6}
+.warning{color:#ffd28b}
+</style>
+</head>
+<body>
+<main>
+<h1>보탐봇 · Supabase 전환 준비 도구</h1>
+<p class="warning">이 도구는 별도 대체 브랜치 전용입니다. Firebase 운영 데이터는 읽기만 하며 수정·삭제하지 않습니다. Supabase에는 보스·현재 컷·시간표를 복사합니다.</p>
+<ol>
+<li>먼저 Supabase SQL 마이그레이션을 대체 프로젝트에 적용해야 합니다.</li>
+<li>Firebase 관리자 계정과 Supabase 관리자 계정이 각각 필요합니다.</li>
+<li>완료 후 대체 화면에서 컷 등록과 실시간 갱신을 검증해야 합니다.</li>
+</ol>
+<label>Firebase 관리자 이메일</label>
+<input id="fbEmail" type="email" autocomplete="username">
+<label>Firebase 관리자 비밀번호</label>
+<input id="fbPassword" type="password" autocomplete="current-password">
+<label>Supabase 관리자 이메일</label>
+<input id="sbEmail" type="email" autocomplete="username">
+<label>Supabase 관리자 비밀번호</label>
+<input id="sbPassword" type="password" autocomplete="current-password">
+<button id="run">Firebase 데이터를 Supabase로 복사</button>
+<div id="status">대기 중 — 실행 전에는 어떤 데이터도 변경되지 않습니다.</div>
+</main>
+<script type="module">
+import { firebaseConfig, firebaseApp } from "./firebase-config.js";
+import { supabase } from "./supabase-config.js";
+import { getAuth, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
+import { getFirestore, collection, getDocs } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
+
+const $ = id => document.getElementById(id);
+const status = text => $("status").textContent = text;
+const auth = getAuth(firebaseApp);
+const db = getFirestore(firebaseApp);
+
+$("run").addEventListener("click", async () => {
+  const button = $("run");
+  if (button.disabled) return;
+  const fbEmail = $("fbEmail").value.trim(), fbPassword = $("fbPassword").value;
+  const sbEmail = $("sbEmail").value.trim(), sbPassword = $("sbPassword").value;
+  if (!fbEmail || !fbPassword || !sbEmail || !sbPassword) {
+    status("Firebase와 Supabase 관리자 이메일·비밀번호를 모두 입력해 주세요.");
+    return;
+  }
+  if (!confirm("Firebase 데이터를 읽어 Supabase 대체 DB에 복사할까요?\nFirebase 데이터는 변경하지 않습니다.")) return;
+  button.disabled = true;
+  try {
+    status("1/6 관리자 계정 확인 중...");
+    await signInWithEmailAndPassword(auth, fbEmail, fbPassword);
+    const { data: sbSession, error: sbAuthError } = await supabase.auth.signInWithPassword({ email: sbEmail, password: sbPassword });
+    if (sbAuthError) throw sbAuthError;
+    if (!sbSession.user) throw new Error("Supabase 관리자 로그인을 확인할 수 없습니다.");
+
+    status("2/6 Firebase 보스와 컷 기록 읽는 중...");
+    const [bossSnap, cutSnap, fixedSnap, weeklySnap] = await Promise.all([
+      getDocs(collection(db, "bosses")),
+      getDocs(collection(db, "cut_records")),
+      getDocs(collection(db, "fixed_boss_schedule")),
+      getDocs(collection(db, "weekly_loot_schedule"))
+    ]);
+    const bosses = bossSnap.docs.map(doc => {
+      const row = doc.data();
+      return {
+        firebase_boss_id: doc.id, name: row.name, aliases: row.aliases || [],
+        respawn_hours: Number(row.respawn_hours), base_respawn_hours: row.base_respawn_hours ?? null,
+        respawn_multiplier: row.respawn_multiplier || 1, initial_spawn_at: row.initial_spawn_at || null,
+        timer_reset_at: row.timer_reset_at || null, is_active: row.is_active !== false
+      };
+    });
+    const cuts = cutSnap.docs
+      .filter(doc => String(doc.id) === String(doc.data().boss_id || ""))
+      .map(doc => {
+        const row = doc.data();
+        return {
+          firebase_boss_id: String(row.boss_id),
+          cut_at: row.cut_at,
+          cut_input_at: row.cut_input_at || row.updated_at || row.cut_at
+        };
+      });
+    const fixedDoc = fixedSnap.docs.find(doc => doc.id === "1") || fixedSnap.docs[0];
+    const fixedRows = Array.isArray(fixedDoc?.data()?.schedule) ? fixedDoc.data().schedule : [];
+    const weeklyRows = weeklySnap.docs.map(doc => {
+      const row = doc.data();
+      return {
+        day_of_week: Number(row.day_of_week), boss_name: String(row.boss_name || "").trim(),
+        spawn_time: String(row.spawn_time || "").slice(0,5),
+        sort_order: Number(row.sort_order || 0)
+      };
+    });
+    if (!bosses.length) throw new Error("Firebase 보스 목록이 비어 있어 복사를 중단했습니다.");
+    if (cuts.some(row => !row.firebase_boss_id || !row.cut_at)) throw new Error("컷 기록에 보스 ID 또는 컷 시각이 없는 항목이 있어 중단했습니다.");
+
+    status("3/6 보스 ID 매핑 및 보스 정보 저장 중... (" + bosses.length + "개)");
+    const { data: bossCount, error: bossError } = await supabase.rpc("botam_sync_firebase_bosses", { p_bosses: bosses });
+    if (bossError) throw bossError;
+
+    status("4/6 최신 컷 기록 복사 중... (" + cuts.length + "개)");
+    const { data: cutCount, error: cutError } = await supabase.rpc("botam_replace_live_cuts", { p_cuts: cuts });
+    if (cutError) throw cutError;
+
+    status("5/6 고정보스·주간룻권 시간표 복사 중...");
+    const { error: fixedError } = await supabase.rpc("botam_sync_fixed_schedule", { p_schedule: fixedRows });
+    if (fixedError) throw fixedError;
+    const { data: weeklyCount, error: weeklyError } = await supabase.rpc("botam_replace_weekly_loot_schedule", { p_rows: weeklyRows });
+    if (weeklyError) throw weeklyError;
+
+    status("6/6 완료\n보스: " + bossCount + "개\n최신 컷: " + cutCount + "개\n고정보스 시간표: " + fixedRows.length + "개\n주간룻권: " + weeklyCount + "개\n\nFirebase 원본은 변경하지 않았습니다. 이제 supabase.html에서 로그인·컷 등록·실시간 갱신을 검증하세요.");
+  } catch (error) {
+    console.error(error);
+    status("복사 실패: " + (error?.message || error) + "\nFirebase 원본 데이터는 수정하지 않았습니다.");
+  } finally {
+    button.disabled = false;
+  }
+});
+</script>
+</body>
+</html>
