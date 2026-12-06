@@ -31,9 +31,9 @@ drop policy if exists botam_live_cuts_public_read on public.botam_live_cuts;
 create policy botam_live_cuts_public_read
   on public.botam_live_cuts for select to anon, authenticated using (true);
 
-/-- Direct table writes are intentionally disabled. All cut writes go through narrowly scoped RPCs.
+-- Direct table writes are intentionally disabled. All cut writes go through narrowly scoped RPCs.
 
--- Stable mapping/s from Firebase document IDs to Supabase UUIDs.
+-- Stable mapping from Firebase document IDs to Supabase UUIDs.
 create table if not exists public.botam_firebase_boss_map (
   firebase_boss_id text primary key,
   supabase_boss_id uuid not null references public.bosses(id) on delete cascade,
