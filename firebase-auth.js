@@ -28,6 +28,13 @@ export async function firebaseSignIn(email, password) {
       await signOut(getAuth());
       throw new Error("이용할 수 없는 계정입니다.");
     }
+    // Best-effort: warm the Supabase failover admin session using the same credentials.
+    try {
+      const { mirrorAdminSignIn } = await import("./supabase-mirror.js");
+      await mirrorAdminSignIn(normalizedEmail, password);
+    } catch (mirrorError) {
+      console.warn("[보탐봇] Supabase 대체 서버 관리자 동기화 로그인 보류:", mirrorError?.message || mirrorError);
+    }
     return { user: credential.user, profile };
   } catch (error) {
     if (getAuth().currentUser?.uid === credential.user.uid) {
@@ -39,6 +46,12 @@ export async function firebaseSignIn(email, password) {
 
 export async function firebaseSignOut() {
   await signOut(getAuth());
+  try {
+    const { mirrorAdminSignOut } = await import("./supabase-mirror.js");
+    await mirrorAdminSignOut();
+  } catch (error) {
+    console.warn("[보탐봇] Supabase 대체 서버 로그아웃 동기화 보류:", error?.message || error);
+  }
 }
 
 export function watchFirebaseAuth(callback, onError = console.error) {
