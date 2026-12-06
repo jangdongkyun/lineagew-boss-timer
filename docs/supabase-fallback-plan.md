@@ -1,95 +1,70 @@
-# Supabase fallback preparation
+# Supabase failover build for 보탐봇
 
-Status: preparation branch only. This branch is intentionally not deployed and does not change the Firebase production site or the existing Supabase project.
+Status: isolated fallback implementation in branch `supabase-fallback-prep`. Nothing in this branch is deployed to the Firebase production site, and no SQL migration has been applied to the Supabase project.
 
-## Goal
+## Operating design
 
-Keep a Supabase implementation ready to replace the Firebase implementation if Firebase becomes unavailable or blocked. The fallback must behave like the Firebase build, not like an older Supabase-era version of the app.
+- Firebase remains the live primary backend.
+- Supabase is a warm standby, kept current by low-volume, event-driven mirroring.
+- The public app remains Firebase-backed until an intentional failover.
+- The alternate entry point is `supabase.html`.
+- The one-time initial sync utility is `supabase-migrate.html`.
+- No automatic client-side backend switching and no dual-write to the legacy Supabase `cut_records` table.
 
-The intended operating model is **manual deployment switch**, not automatic client-side failover:
-- Firebase remains the active backend and deployment.
-- Supabase is prepared and tested independently.
-- If Firebase is unavailable, deploy the Supabase build / switch the hosting target to the verified Supabase build.
-- Do not dual-write to both databases during normal operation. Dual-write risks divergent boss timers and duplicate cut records.
+## What is implemented in this branch
 
-## Current source of truth
+- `supabase-config.js`: Supabase client using the project's browser-safe publishable key.
+- `supabase-auth.js`: Supabase Auth adapter matching the Firebase bridge's admin sign-in/sign-out/password API.
+- `supabase-data.js`: Supabase data adapter with the same browser API contract as the Firebase build.
+- `supabase-main-bridge.js`: exposes the shared `window.botamFirebaseAPI` interface so the existing UI can run unchanged.
+- `supabase.html`: alternate copy of the current UI; it loads the Supabase bridge and does not initialize Firebase.
+- `supabase-mirror.js`: one-way Firebase-to-Supabase warm mirror.
+- `supabase-migrate.html`: admin-only initial snapshot sync for bosses, current cuts, and both schedules.
+- `supabase/migrations/202612060001_supabase_fallback.sql`: idempotent schema/policy/RPC migration to prepare the standby tables.
 
-The Firebase implementation on `main` is the behavior reference:
-- `firebase-auth.js`
-- `firebase-data.js`
-- `firebase-main-bridge.js`
-- `firestore.rules`
-- `firestore.indexes.json`
+## Data behavior
 
-The Supabase fallback must expose the same browser API contract as `firebase-main-bridge.js`, so the UI can remain unchanged apart from selecting the backend bridge.
+The fallback follows the current Firebase-style timer model:
+- One live cut row per boss, stored in `botam_live_cuts`.
+- One server only; the legacy Supabase multi-server `cut_records` table is not used.
+- A cut upsert replaces the boss's previous live cut.
+- The legacy history, activity, participation, presence, and push-delivery tables are not queried by the timer UI.
+- Boss list and schedule reads are bounded.
+- Live cut updates use Supabase Realtime; there is no database polling timer.
 
-## Required browser API parity
+The mapping table `botam_firebase_boss_map` connects Firebase document IDs to the UUID IDs already used by Supabase `bosses`. The initial sync maps by exact boss name (the Supabase name column is unique), updates the timer configuration, deactivates unmatched legacy boss rows, and then copies current cuts and schedules. It does not delete legacy Supabase history tables.
 
-The Supabase bridge must publish `window.botamFirebaseAPI` with the same method names and payload/result shapes as the Firebase bridge:
+## Warm mirroring
 
-- Auth: `signIn`, `signOut`, `watchAuth`, `changePassword`
-- Reads: `getProfile`, `getMainScreenData`, `getBosses`, `getCuts`, `getFixedBossSchedule`, `getWeeklyLootSchedule`, `getAlertSettings`
-- Writes/admin: `addCut`, `updateCutTime`, `adminSetBossRespawnMultiplier`, `adminSetSelectedBossMultipliers`, `adminSaveBossBaseTimes`, `adminResetAllBossTimes`, `adminSaveBoss`, `adminSetBossActive`, `adminSaveWeeklyLootSchedule`, `adminSaveFixedBossSchedule`, `saveMyProfile`, `saveMyAlertSettings`
-- Realtime: `watchCuts`, `watchProfile`, `watchBosses`, `watchFixedBossSchedule`, `watchWeeklyLootSchedule`, `watchAlertSettings`
+After the SQL migration and initial sync:
+- Successful Firebase cut writes are mirrored through one narrow Supabase RPC. Mirror failure is logged but never blocks the successful Firebase write.
+- When an administrator signs into Firebase, the branch also attempts a best-effort Supabase admin sign-in using the same email/password.
+- If that Supabase sign-in succeeds, boss configuration, reset, fixed schedule, and weekly schedule changes are mirrored.
+- If the Supabase account/password is missing or different, Firebase continues normally, but admin changes will not mirror until the Supabase admin credentials are reconciled.
+- This does not create a one-second polling loop. Reads/writes occur only on initial sync or actual user/admin changes.
 
-Keep the existing UI event name and ready-event behavior compatible, or update the UI once in a backend-neutral way. Do not make UI code call Firebase or Supabase SDK methods directly.
+## Important identity limitation
 
-## Data mapping to verify before implementation
+Firebase Authentication password hashes cannot be exported and imported as Supabase passwords. The standby project already has Supabase Auth users/profiles, but the admin account must be verified in Supabase Auth. If its password differs from Firebase, set/reset the Supabase password before relying on warm mirroring. Member profile IDs and personal alert settings are not automatically remapped by this first fallback pass; the timer's public cut flow, boss configuration, and schedules are the priority parity scope.
 
-Existing Supabase project: `jswekbrsjkylrwhgvvre` (Seoul region). The current project already contains these relevant tables:
-- `profiles`
-- `bosses`
-- `cut_records`
-- `fixed_boss_schedule`
-- `weekly_loot_schedule` (verify exact schema; do not assume)
-- `user_alert_settings`
+## Required activation steps
 
-Important differences that must be handled explicitly:
-- Firebase profile IDs are document IDs; Supabase profiles use UUID `id` referencing `auth.users`.
-- Firebase boss IDs may be document/string IDs; Supabase `bosses.id` is UUID. Use a stable mapping table or stable external key; never match only by boss display name.
-- Firebase cut records are stored by boss document ID and the current Firebase data layer keeps one canonical record per boss. Supabase `cut_records` currently has UUID row IDs, `boss_id`, and `server_id`. The fallback must reproduce the Firebase build's exact active-record, reset, and server semantics; do not simply expose all legacy rows.
-- Firebase fixed/weekly schedules are document collections; Supabase schedule tables may store JSON or rows. Convert at the adapter boundary so the UI receives the Firebase-shaped objects.
-- The existing Supabase schema contains legacy history, participation, push, and activity tables. Do not reactivate or write those features merely because the tables exist.
+1. Apply the SQL file in Supabase as a reviewed migration. This creates the isolated live-cut table, RLS policies, narrow RPCs, ID map, and Realtime publication entry.
+2. Open `supabase-migrate.html` from the staged branch and sign in with a Supabase administrator account.
+3. Run the initial sync. It reads public Firebase boss/cut/schedule documents and writes a consistent snapshot to Supabase.
+4. Check that the reported boss/cut/schedule counts match the current Firebase app.
+5. Open `supabase.html` and test public cut registration, reset/timer display, admin login, boss edits, schedules, and a second-device realtime update.
+6. Confirm a new Firebase cut appears in Supabase `botam_live_cuts` and a boss/schedule admin edit appears in the Supabase tables.
+7. Only after the tests pass, decide whether to publish the alternate page as the failover link. Keep the Firebase deployment untouched for rollback.
 
-## Low-usage and reliability requirements
+## Failover procedure
 
-The fallback must not recreate the old high-frequency workload:
-- No one-second database polling, cron polling, or repeated full-table reads.
-- Initial page load: fetch only the data required for the visible screen, once.
-- Live updates: subscribe to the smallest required Postgres Changes / Realtime channels and update local state from events.
-- Reconnect: perform one bounded resync after a dropped connection, then resume subscriptions.
-- Do not subscribe to large history or activity tables for the main timer screen.
-- Do not write presence heartbeats every second.
-- Avoid read-before-write when the write can be validated safely by database constraints/RLS or a single RPC.
-- Keep the current Firebase behavior's cut-record retention and reset semantics; enforce them transactionally in Postgres if needed.
-- Add query limits and indexes for every filtered/sorted read.
+1. Announce a short maintenance window and stop new writes if possible.
+2. Confirm the Supabase mirror's last successful cut and schedule state.
+3. Switch the public link/hosting route from the Firebase page to `supabase.html`.
+4. Confirm public cut registration and Realtime from two devices.
+5. Keep Firebase and its data intact. Do not delete the Firebase project or old Supabase tables.
 
-## Security requirements
+## Not yet production-ready
 
-- Enable RLS on every exposed table used by the browser.
-- Match Firebase rules: public/anonymous actions must be no broader than the Firebase rules; admin-only writes must be checked server-side by RLS or a narrowly scoped RPC.
-- Never put a Supabase service-role/secret key in browser code.
-- Do not trust editable user metadata for role checks. Use a protected profile/authorization source.
-- Test both allowed and denied operations with anon, ordinary member, and admin sessions.
-
-## Switch procedure (after implementation and tests)
-
-1. Freeze writes briefly or announce a short maintenance window.
-2. Take a fresh Firebase export and Supabase backup.
-3. Apply the tested Supabase schema/data migration and verify record counts and timer values.
-4. Set the Supabase public URL and publishable key in the Supabase build.
-5. Deploy the Supabase build to the alternate hosting target first.
-6. Run smoke tests: page load, admin login, boss list, cut registration, reset, schedule display/edit, profile/settings, realtime update from a second device, and permission-denial tests.
-7. Only after all checks pass, switch the public link / hosting target.
-8. Keep Firebase data and deployment intact for rollback. Do not delete or overwrite either backend during the switch.
-
-## Completion gate
-
-This preparation is **not yet a working fallback** until:
-- the Supabase adapter implements every API method listed above;
-- schema/RLS/RPCs match Firebase semantics;
-- Firebase-to-Supabase migration is repeatable and verified;
-- automated contract tests pass against both adapters;
-- the alternate deployment passes the smoke tests.
-
-No production deployment or database mutation is part of this preparation branch.
+The code and migration are staged, but the Supabase SQL migration has not been applied and no end-to-end runtime test has been run. Do not switch production traffic until the activation steps above pass. The current mirror reports failures to the browser console; an operational mirror-health indicator and automated contract tests are still desirable before declaring full failover readiness.
