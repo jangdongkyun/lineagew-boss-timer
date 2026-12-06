@@ -44,6 +44,7 @@ The public page does not need a Supabase Auth session to register a cut. Adminis
 ## Low-usage design
 
 - No database cron job is created by this fallback migration.
+- The existing Supabase project has one daily cleanup cron for legacy `cut_records` and `cut_record_history`; its function does not touch the new `botam_live_cuts` fallback table. It is not a high-frequency polling job.
 - Firebase remains the primary source. The branch includes best-effort one-way mirroring after successful cut, boss, and schedule writes; mirror errors never block Firebase writes.
 - Cut mirroring uses a narrow public RPC keyed by the stable Firebase boss ID. Boss and schedule snapshots require an authenticated Supabase admin session.
 - No 1-second database polling or heartbeat is used.
