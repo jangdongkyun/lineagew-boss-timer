@@ -78,7 +78,7 @@ begin
     (item->>'spawn_time')::time,
     coalesce((item->>'sort_order')::integer, 0),
     now()
-  from jsonb_array_elements(p_rows) as item;
+  from jsonb_array_elements(p_rows) as rows(item);
 
   get diagnostics affected = row_count;
   return affected;
