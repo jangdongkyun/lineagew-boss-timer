@@ -270,22 +270,18 @@ export const adminSetBossActive = async (bossId, isActive) => {
 };
 
 export const adminSaveWeeklyLootSchedule = async rows => {
-  const uid = await requireAdmin();
+  await requireAdmin();
   if (!Array.isArray(rows) || rows.length > 200) throw new Error("시간표 항목이 올바르지 않습니다.");
   const cleanRows = rows.map(row => {
     const day = Number(row?.day_of_week), time = String(row?.spawn_time || ""), name = String(row?.boss_name || "").trim();
     if (!Number.isInteger(day) || day < 0 || day > 6 || !name ||
-        !/^(([01]\d|2[0-3]):[0-5]\d|24:00)$/.test(time)) throw new Error("요일, 보스 이름 또는 출현 시각이 올바르지 않습니다.");
+        !/^(([01]\\d|2[0-3]):[0-5]\\d|24:00)$/.test(time)) throw new Error("요일, 보스 이름 또는 출현 시각이 올바르지 않습니다.");
     return { day_of_week: day, boss_name: name.slice(0, 80), spawn_time: time + (time.length === 5 ? ":00" : ""),
-      sort_order: Number(row?.sort_order || 0), updated_at: new Date().toISOString() };
+      sort_order: Number(row?.sort_order || 0) };
   });
-  const { error: deleteError } = await supabase.from("weekly_loot_schedule").delete().gte("day_of_week", 0);
-  fail(deleteError);
-  if (cleanRows.length) {
-    const { error } = await supabase.from("weekly_loot_schedule").insert(cleanRows);
-    fail(error);
-  }
-  return { count: cleanRows.length };
+  const { data, error } = await supabase.rpc("botam_replace_weekly_loot_schedule", { p_rows: cleanRows });
+  fail(error);
+  return { count: Number(data || 0) };
 };
 
 export const adminSaveFixedBossSchedule = async rows => {
