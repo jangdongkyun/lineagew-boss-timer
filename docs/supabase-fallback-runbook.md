@@ -15,11 +15,11 @@ This is a dormant disaster-recovery build. Firebase remains the only production 
 
 ## Safe preparation status
 
-The source files are committed to branch `supabase-fallback-prep` only. No production branch merge, Pages deployment, Supabase migration, or Supabase data write was performed as part of preparation.
+The source files are committed to branch `supabase-fallback-prep` only. No production branch merge or Pages deployment has occurred. The additive Supabase schema/RLS/RPC migration has already been applied, but the Firebase initial snapshot has not been copied; the Firebase boss mapping and live-cut tables are currently empty.
 
 ## First-time setup
 
-1. Review the migration SQL and apply it to the Supabase project only during a planned test window. It creates a separate `botam_live_cuts` table and mapping table; it does not delete or rewrite legacy `cut_records` or history tables.
+1. The additive migration is already applied. Review the current schema, RLS policies, RPC grants, and Realtime publication before proceeding; do not reapply the migration unnecessarily. The new `botam_live_cuts` and mapping tables are separate from legacy `cut_records` and history tables.
 2. Ensure a Supabase Auth user exists for the fallback administrator and that its `profiles` row has `role='admin'` and `account_status='active'`.
 3. Open `supabase-migrate.html` on the staging branch / preview host and sign in with the Supabase administrator. The utility reads Firebase bosses, canonical latest cut records, fixed schedule, and weekly schedule, then calls narrowly scoped Supabase RPCs.
 4. Verify the reported counts. Firebase remains unchanged.
@@ -71,4 +71,4 @@ Do not enable automatic dual-write. During a real Firebase outage:
 4. Deploy the verified `supabase.html` build to the chosen host and direct users to it.
 5. Keep Firebase deployment and data untouched for rollback / later reconciliation.
 
-This branch is not production-ready until the migration is applied in a non-production test, bootstrap completes, all tests pass, and an alternate deployment is smoke-tested.
+This branch is not production-ready until the initial Firebase bootstrap completes, all permission and two-device tests pass, usage is checked, and an alternate deployment is smoke-tested.
