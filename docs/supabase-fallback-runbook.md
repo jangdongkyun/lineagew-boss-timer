@@ -10,7 +10,8 @@ This is a dormant disaster-recovery build. Firebase remains the only production 
 - `supabase-data.js`: data adapter matching the UI's Firebase-shaped API.
 - `supabase-main-bridge.js`: exposes `window.botamFirebaseAPI` so the existing UI can run without Firebase-specific calls.
 - `supabase/migrations/202612060001_supabase_fallback.sql`: additive schema and RPC migration.
-- `supabase-bootstrap.html`: guarded one-time copy from Firebase into Supabase.
+- `supabase-migrate.html`: administrator-gated initial sync tool for Firebase into Supabase.
+- `supabase-mirror.js`: one-way, low-frequency mirror that keeps the fallback warm while Firebase remains primary.
 
 ## Safe preparation status
 
@@ -20,7 +21,7 @@ The source files are committed to branch `supabase-fallback-prep` only. No produ
 
 1. Review the migration SQL and apply it to the Supabase project only during a planned test window. It creates a separate `botam_live_cuts` table and mapping table; it does not delete or rewrite legacy `cut_records` or history tables.
 2. Ensure a Supabase Auth user exists for the fallback administrator and that its `profiles` row has `role='admin'` and `account_status='active'`.
-3. Open `supabase-bootstrap.html` on the staging branch / preview host. Sign in with the current Firebase administrator and the Supabase administrator. The utility reads Firebase bosses, canonical latest cut records, fixed schedule, and weekly schedule, then calls narrowly scoped Supabase RPCs.
+3. Open `supabase-migrate.html` on the staging branch / preview host and sign in with the Supabase administrator. The utility reads Firebase bosses, canonical latest cut records, fixed schedule, and weekly schedule, then calls narrowly scoped Supabase RPCs.
 4. Verify the reported counts. Firebase remains unchanged.
 5. Open `supabase.html` on the same preview host. Verify public cut registration, administrator sign-in, cut edit, reset, boss editing, multipliers, both schedules, profile/settings, and realtime updates from a second device.
 6. Run the permission checks below before considering a production cutover.
@@ -43,6 +44,8 @@ The public page does not need a Supabase Auth session to register a cut. Adminis
 ## Low-usage design
 
 - No database cron job is created by this fallback migration.
+- Firebase remains the primary source. The branch includes best-effort one-way mirroring after successful cut, boss, and schedule writes; mirror errors never block Firebase writes.
+- Cut mirroring uses a narrow public RPC keyed by the stable Firebase boss ID. Boss and schedule snapshots require an authenticated Supabase admin session.
 - No 1-second database polling or heartbeat is used.
 - The UI's one-second timer interval only recalculates visible countdown text locally.
 - Initial reads are bounded and limited to the current screen data.
