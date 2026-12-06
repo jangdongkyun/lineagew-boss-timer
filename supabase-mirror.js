@@ -4,6 +4,11 @@ import { firebaseApp } from "./firebase-config.js";
 import { getFirestore, collection, getDocs } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 
 const db = getFirestore(firebaseApp);
+function toIso(value) {
+  if (!value) return null;
+  const date = typeof value.toDate === "function" ? value.toDate() : new Date(value);
+  return Number.isFinite(date.getTime()) ? date.toISOString() : null;
+}
 function check(error) { if (error) throw new Error(error.message || "Supabase mirror failed"); }
 
 export async function mirrorAdminSignIn(email, password) {
@@ -45,8 +50,8 @@ export async function mirrorFirebaseBosses() {
       respawn_hours: Number(row.respawn_hours),
       base_respawn_hours: row.base_respawn_hours == null ? null : Number(row.base_respawn_hours),
       respawn_multiplier: Number(row.respawn_multiplier || 1),
-      initial_spawn_at: row.initial_spawn_at || null,
-      timer_reset_at: row.timer_reset_at || null,
+      initial_spawn_at: toIso(row.initial_spawn_at),
+      timer_reset_at: toIso(row.timer_reset_at),
       is_active: row.is_active !== false
     };
   });
@@ -90,11 +95,11 @@ export async function mirrorFirebaseCutsSnapshot() {
   const snapshot = await getDocs(collection(db, "cut_records"));
   const rows = snapshot.docs
     .map(item => ({ id: item.id, ...item.data() }))
-    .filter(row => row.boss_id && row.id === String(row.boss_id))
+    .filter(row => row.boss_id && row.id === String(row.boss_id) && toIso(row.cut_at))
     .map(row => ({
       firebase_boss_id: String(row.boss_id),
-      cut_at: new Date(row.cut_at).toISOString(),
-      cut_input_at: new Date(row.cut_input_at || row.updated_at || row.cut_at).toISOString()
+      cut_at: toIso(row.cut_at),
+      cut_input_at: toIso(row.cut_input_at || row.updated_at || row.cut_at)
     }));
   const { data, error } = await supabase.rpc("botam_replace_live_cuts", { p_cuts: rows });
   check(error);
