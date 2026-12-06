@@ -40,6 +40,7 @@ After the SQL migration and initial sync:
 - Successful Firebase cut writes are mirrored through one narrow Supabase RPC. Mirror failure is logged but never blocks the successful Firebase write.
 - When an administrator signs into Firebase, the branch also attempts a best-effort Supabase admin sign-in using the same email/password.
 - If that Supabase sign-in succeeds, boss configuration, reset, fixed schedule, and weekly schedule changes are mirrored.
+- After this branch is deployed, an administrator who already had an old Firebase session should sign out and sign back in once so the Supabase admin mirror session is established.
 - If the Supabase account/password is missing or different, Firebase continues normally, but admin changes will not mirror until the Supabase admin credentials are reconciled.
 - This does not create a one-second polling loop. Reads/writes occur only on initial sync or actual user/admin changes.
 
@@ -50,7 +51,7 @@ Firebase Authentication password hashes cannot be exported and imported as Supab
 ## Required activation steps
 
 1. Apply the SQL file in Supabase as a reviewed migration. This creates the isolated live-cut table, RLS policies, narrow RPCs, ID map, and Realtime publication entry.
-2. Open `supabase-migrate.html` from the staged branch and sign in with a Supabase administrator account.
+2. Open `supabase-migrate.html` from the staged branch and sign in with a Supabase administrator account. Confirm that the Supabase admin account accepts the same credentials used for Firebase admin login.
 3. Run the initial sync. It reads public Firebase boss/cut/schedule documents and writes a consistent snapshot to Supabase.
 4. Check that the reported boss/cut/schedule counts match the current Firebase app.
 5. Open `supabase.html` and test public cut registration, reset/timer display, admin login, boss edits, schedules, and a second-device realtime update.
