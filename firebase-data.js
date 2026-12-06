@@ -296,6 +296,7 @@ export const adminResetAllBossTimes = async () => {
     updated_at: now
   }}));
   await commitBossUpdates(db, updates);
+  mirrorBestEffort("mirrorFirebaseBosses");
   return updates.length;
 };
 
