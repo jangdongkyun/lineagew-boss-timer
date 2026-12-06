@@ -116,6 +116,8 @@ begin
     raise exception '보스 데이터가 올바르지 않습니다.';
   end if;
 
+  update public.bosses set is_active = false, updated_at = now();
+
   for item in select value from jsonb_array_elements(p_bosses)
   loop
     if nullif(trim(item->>'firebase_boss_id'), '') is null
