@@ -4045,6 +4045,7 @@ function shouldShowScheduledDeviceAlert(settings){
     ("Notification" in window) && Notification.permission === "granted" &&
     ("serviceWorker" in navigator));
 }
+const scheduledAlertInFlight = new Set();
 async function showScheduledDeviceAlert(title, body, key){
   try{
     const registration = await navigator.serviceWorker.ready;
@@ -4055,18 +4056,35 @@ async function showScheduledDeviceAlert(title, body, key){
       requireInteraction: false,
       data: { url: "./" }
     });
+    return true;
   }catch(error){
     console.warn("Chrome 기기 알림 표시 실패:", error);
+    return false;
   }
 }
 function dispatchScheduledBossAlert(key, voiceText, priority, notificationBody, settings, voiceCategoryAllowed=true){
-  if(hasVoiceAlerted(key)) return;
+  const voiceKey = key + ":voice";
+  const deviceKey = key + ":device";
   const playVoice = voiceCategoryAllowed && shouldPlayScheduledVoice(settings);
   const showDeviceAlert = shouldShowScheduledDeviceAlert(settings);
-  if(!playVoice && !showDeviceAlert) return;
-  markVoiceAlerted(key);
-  if(playVoice) speak(voiceText, priority);
-  if(showDeviceAlert) showScheduledDeviceAlert("보탐봇 보스 알림", notificationBody, key);
+
+  if(playVoice && !hasVoiceAlerted(voiceKey)){
+    try{
+      speak(voiceText, priority);
+      markVoiceAlerted(voiceKey);
+    }catch(error){
+      console.warn("보탐봇 음성 알림 실행 실패:", error);
+    }
+  }
+
+  if(showDeviceAlert && !hasVoiceAlerted(deviceKey) && !scheduledAlertInFlight.has(deviceKey)){
+    scheduledAlertInFlight.add(deviceKey);
+    showScheduledDeviceAlert("보탐봇 보스 알림", notificationBody, key)
+      .then(success=>{
+        if(success) markVoiceAlerted(deviceKey);
+      })
+      .finally(()=>scheduledAlertInFlight.delete(deviceKey));
+  }
 }
 
 function checkVoice(boss, at, ms) {
@@ -4081,13 +4099,13 @@ function checkVoice(boss, at, ms) {
   // 필드보스의 다음 출현 시각은 최신 컷 등록 시각 + 재출현 주기로 계산합니다.
   // 음성 알림과 Chrome 기기 알림은 같은 계산 결과로 3분 전/출현만 발송합니다.
   const threeMinuteKey = `${user.id}-${boss.id}-${at}-180000`;
-  if (ms > 0 && ms <= 180000 && ms > 170000) {
+  if (ms > 0 && ms <= 180000 && ms > 150000) {
     dispatchScheduledBossAlert(threeMinuteKey,
       `${boss.name}, 3분 전입니다.`, 2,
       `필드 보스 ${boss.name}, 3분 전입니다.`, settings, voiceCategoryAllowed);
   }
   const spawnKey = `${user.id}-${boss.id}-${at}-spawn`;
-  if (ms <= 0 && ms >= -5000) {
+  if (ms <= 0 && ms >= -60000) {
     dispatchScheduledBossAlert(spawnKey,
       `${boss.name}, 출현 시간입니다.`, 2,
       `필드 보스 ${boss.name}, 출현 시간입니다.`, settings, voiceCategoryAllowed);
@@ -4114,12 +4132,12 @@ function checkWeeklyLootVoice(nowMs=Date.now()){
     const isEndOfDay=p[0]===0&&p[1]===0;
     const at=new Date(baseDate.getFullYear(),baseDate.getMonth(),baseDate.getDate(),isEndOfDay?23:p[0],isEndOfDay?59:p[1],isEndOfDay?59:0,0).getTime();
     const ms=at-nowMs;
-    if(ms>0&&ms<=180000&&ms>170000){
+    if(ms>0&&ms<=180000&&ms>150000){
       const key=user.id+"-weekly-"+r.id+"-"+at+"-180000";
       dispatchScheduledBossAlert(key,"주간 룻권 보스 "+r.boss_name+", 3분 전입니다.",3,
         "주간 룻권 보스 "+r.boss_name+", 3분 전입니다.",settings,voiceCategoryAllowed);
     }
-    if(ms<=0&&ms>=-5000){
+    if(ms<=0&&ms>=-60000){
       const key=user.id+"-weekly-"+r.id+"-"+at+"-spawn";
       dispatchScheduledBossAlert(key,"주간 룻권 보스 "+r.boss_name+", 출현 시간입니다.",3,
         "주간 룻권 보스 "+r.boss_name+", 출현 시간입니다.",settings,voiceCategoryAllowed);
@@ -4149,12 +4167,12 @@ function checkFixedBossVoice(nowMs=Date.now()){
     const isEndOfDay=h===0&&min===0;
     const atDate=new Date(now.getFullYear(),now.getMonth(),now.getDate(),h===24?0:(isEndOfDay?23:h),isEndOfDay?59:min,isEndOfDay?59:0,0);
     const at=atDate.getTime(),ms=at-nowMs,alertName="고정보스 "+selectedNames.join(", ");
-    if(ms>0&&ms<=180000&&ms>170000){
+    if(ms>0&&ms<=180000&&ms>150000){
       const key=user.id+"-"+rowIndex+"-"+scheduleDayIndex+"-"+at+"-3m";
       dispatchScheduledBossAlert(key,alertName+", 3분 전입니다.",1,
         alertName+", 3분 전입니다.",settings,voiceCategoryAllowed);
     }
-    if(ms<=0&&ms>=-5000){
+    if(ms<=0&&ms>=-60000){
       const key=user.id+"-"+rowIndex+"-"+scheduleDayIndex+"-"+at+"-spawn";
       dispatchScheduledBossAlert(key,alertName+", 출현 시간입니다.",1,
         alertName+", 출현 시간입니다.",settings,voiceCategoryAllowed);
@@ -6884,6 +6902,14 @@ setInterval(()=>{
     updateTimers();
   }
 },1000);
+
+// 백그라운드에서 복귀하거나 화면이 다시 활성화되면 놓친 알림을 즉시 재확인합니다.
+document.addEventListener("visibilitychange",()=>{
+  if(!document.hidden && user) updateTimers();
+});
+window.addEventListener("focus",()=>{
+  if(user) updateTimers();
+});
 
 /* Firebase 인증 상태는 아래 watchAuth에서 복구합니다. */
 
