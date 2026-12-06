@@ -1,6 +1,6 @@
 # Supabase failover build for 보탐봇
 
-Status: isolated fallback implementation in branch `supabase-fallback-prep`. Nothing in this branch is deployed to the Firebase production site, and no SQL migration has been applied to the Supabase project.
+Status: isolated fallback implementation in branch `supabase-fallback-prep`. Nothing in this branch is deployed to the Firebase production site. The additive SQL migration has been applied to the Supabase project, but the initial Firebase snapshot has not been synchronized and the fallback has not passed end-to-end tests.
 
 ## Operating design
 
@@ -50,7 +50,7 @@ Firebase Authentication password hashes cannot be exported and imported as Supab
 
 ## Required activation steps
 
-1. Apply the SQL file in Supabase as a reviewed migration. This creates the isolated live-cut table, RLS policies, narrow RPCs, ID map, and Realtime publication entry.
+1. The additive SQL migration is already applied. Before any initial data sync, re-check the migration's RLS policies, RPC permissions, and Realtime publication against the current project state; do not apply it again unnecessarily.
 2. Open `supabase-migrate.html` from the staged branch and sign in with a Supabase administrator account. Confirm that the Supabase admin account accepts the same credentials used for Firebase admin login.
 3. Run the initial sync. It reads public Firebase boss/cut/schedule documents and writes a consistent snapshot to Supabase.
 4. Check that the reported boss/cut/schedule counts match the current Firebase app.
@@ -68,4 +68,4 @@ Firebase Authentication password hashes cannot be exported and imported as Supab
 
 ## Not yet production-ready
 
-The code and migration are staged, but the Supabase SQL migration has not been applied and no end-to-end runtime test has been run. Do not switch production traffic until the activation steps above pass. The current mirror reports failures to the browser console; an operational mirror-health indicator and automated contract tests are still desirable before declaring full failover readiness.
+The code is staged and the additive SQL migration is already applied. The Firebase-to-Supabase initial snapshot is still pending: the current mapping table and `botam_live_cuts` table are empty. No end-to-end runtime test has been run. Do not switch production traffic until the activation steps above pass. The current mirror reports failures to the browser console; an operational mirror-health indicator and automated contract tests are still desirable before declaring full failover readiness.
