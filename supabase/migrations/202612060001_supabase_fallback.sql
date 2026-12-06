@@ -59,7 +59,10 @@ create table if not exists public.botam_firebase_boss_map (
   synced_at timestamptz not null default now()
 );
 alter table public.botam_firebase_boss_map enable row level security;
-revoke all on public.botam_firebase_boss_map from anon, authenticated;
+grant select on public.botam_firebase_boss_map to anon, authenticated;
+drop policy if exists botam_public_boss_map_read on public.botam_firebase_boss_map;
+create policy botam_public_boss_map_read on public.botam_firebase_boss_map
+  for select to anon, authenticated using (true);
 
 -- Public cut writes from the Firebase-primary app are mirrored through this
 -- narrowly scoped RPC. Callers cannot choose arbitrary Supabase boss IDs.
@@ -233,6 +236,84 @@ end;
 $fn$;
 revoke all on function public.botam_sync_fixed_schedule(jsonb) from public, anon;
 grant execute on function public.botam_sync_fixed_schedule(jsonb) to authenticated;
+
+
+create or replace function public.botam_update_firebase_cut(
+  p_firebase_boss_id text,
+  p_cut_at timestamptz
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = public
+as $fn$
+declare mapped_boss_id uuid;
+begin
+  if auth.uid() is null or not public.is_admin() then
+    raise exception '관리자만 컷 시각을 수정할 수 있습니다.';
+  end if;
+  select supabase_boss_id into mapped_boss_id
+  from public.botam_firebase_boss_map
+  where firebase_boss_id = p_firebase_boss_id;
+  if mapped_boss_id is null then raise exception '보스 ID 매핑을 찾을 수 없습니다.'; end if;
+  update public.botam_live_cuts
+  set cut_at = p_cut_at, cut_input_at = now(), updated_at = now()
+  where boss_id = mapped_boss_id;
+  if not found then
+    insert into public.botam_live_cuts(boss_id,cut_at,cut_input_at,updated_at)
+    values(mapped_boss_id,p_cut_at,now(),now());
+  end if;
+  return true;
+end;
+$fn$;
+revoke all on function public.botam_update_firebase_cut(text,timestamptz) from public, anon;
+grant execute on function public.botam_update_firebase_cut(text,timestamptz) to authenticated;
+
+create or replace function public.botam_upsert_firebase_boss(p_boss jsonb)
+returns text
+language plpgsql
+security definer
+set search_path = public
+as $fn$
+declare
+  fb_id text;
+  mapped_id uuid;
+begin
+  if auth.uid() is null or not public.is_admin() then
+    raise exception '관리자만 보스를 저장할 수 있습니다.';
+  end if;
+  fb_id := nullif(trim(p_boss->>'firebase_boss_id'),'');
+  if fb_id is null or nullif(trim(p_boss->>'name'),'') is null then
+    raise exception '보스 ID 또는 이름이 없습니다.';
+  end if;
+  select supabase_boss_id into mapped_id from public.botam_firebase_boss_map where firebase_boss_id=fb_id;
+  if mapped_id is null then
+    insert into public.bosses(name,aliases,respawn_hours,base_respawn_hours,respawn_multiplier,initial_spawn_at,is_active,updated_at)
+    values(left(trim(p_boss->>'name'),80),
+      coalesce(array(select jsonb_array_elements_text(coalesce(p_boss->'aliases','[]'::jsonb))),'{}'),
+      (p_boss->>'respawn_hours')::numeric,
+      nullif(p_boss->>'base_respawn_hours','')::numeric,
+      coalesce(nullif(p_boss->>'respawn_multiplier','')::numeric,1),
+      nullif(p_boss->>'initial_spawn_at','')::timestamptz,
+      coalesce((p_boss->>'is_active')::boolean,true),now())
+    returning id into mapped_id;
+    insert into public.botam_firebase_boss_map(firebase_boss_id,supabase_boss_id) values(fb_id,mapped_id);
+  else
+    update public.bosses set
+      name=left(trim(p_boss->>'name'),80),
+      aliases=coalesce(array(select jsonb_array_elements_text(coalesce(p_boss->'aliases','[]'::jsonb))),'{}'),
+      respawn_hours=(p_boss->>'respawn_hours')::numeric,
+      base_respawn_hours=nullif(p_boss->>'base_respawn_hours','')::numeric,
+      respawn_multiplier=coalesce(nullif(p_boss->>'respawn_multiplier','')::numeric,1),
+      initial_spawn_at=nullif(p_boss->>'initial_spawn_at','')::timestamptz,
+      is_active=coalesce((p_boss->>'is_active')::boolean,true),updated_at=now()
+    where id=mapped_id;
+  end if;
+  return fb_id;
+end;
+$fn$;
+revoke all on function public.botam_upsert_firebase_boss(jsonb) from public, anon;
+grant execute on function public.botam_upsert_firebase_boss(jsonb) to authenticated;
 
 -- Atomic replacement prevents a partially emptied weekly schedule if a write fails.
 create or replace function public.botam_replace_weekly_loot_schedule(p_rows jsonb)
