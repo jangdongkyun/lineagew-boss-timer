@@ -13,7 +13,7 @@ alter table public.botam_live_cuts enable row level security;
 
 grant usage on schema public to anon, authenticated;
 grant select on public.bosses, public.fixed_boss_schedule, public.weekly_loot_schedule to anon, authenticated;
-grant select, insert, update on public.botam_live_cuts to anon, authenticated;
+grant select on public.botam_live_cuts to anon, authenticated;
 
 drop policy if exists botam_public_boss_read on public.bosses;
 create policy botam_public_boss_read
@@ -31,28 +31,9 @@ drop policy if exists botam_live_cuts_public_read on public.botam_live_cuts;
 create policy botam_live_cuts_public_read
   on public.botam_live_cuts for select to anon, authenticated using (true);
 
-drop policy if exists botam_live_cuts_public_insert on public.botam_live_cuts;
-create policy botam_live_cuts_public_insert
-  on public.botam_live_cuts for insert to anon, authenticated
-  with check (
-    exists (
-      select 1 from public.bosses b
-      where b.id = boss_id and b.is_active = true
-    )
-  );
+/-- Direct table writes are intentionally disabled. All cut writes go through narrowly scoped RPCs.
 
-drop policy if exists botam_live_cuts_public_update on public.botam_live_cuts;
-create policy botam_live_cuts_public_update
-  on public.botam_live_cuts for update to anon, authenticated
-  using (true)
-  with check (
-    exists (
-      select 1 from public.bosses b
-      where b.id = boss_id and b.is_active = true
-    )
-  );
-
--- Stable mapping from Firebase document IDs to Supabase UUIDs.
+-- Stable mapping/s from Firebase document IDs to Supabase UUIDs.
 create table if not exists public.botam_firebase_boss_map (
   firebase_boss_id text primary key,
   supabase_boss_id uuid not null references public.bosses(id) on delete cascade,
