@@ -352,19 +352,28 @@ revoke all on function public.botam_replace_weekly_loot_schedule(jsonb) from pub
 grant execute on function public.botam_replace_weekly_loot_schedule(jsonb) to authenticated;
 
 -- Realtime is event-driven. No cron, polling loop, or per-second database reads.
-do $$
+do $
+declare t text;
 begin
-  if not exists (
-    select 1
-    from pg_publication_tables
-    where pubname = 'supabase_realtime'
-      and schemaname = 'public'
-      and tablename = 'botam_live_cuts'
-  ) then
-    alter publication supabase_realtime add table public.botam_live_cuts;
-  end if;
+  foreach t in array array[
+    'botam_live_cuts',
+    'bosses',
+    'fixed_boss_schedule',
+    'weekly_loot_schedule',
+    'profiles',
+    'user_alert_settings'
+  ] loop
+    if not exists (
+      select 1 from pg_publication_tables
+      where pubname = 'supabase_realtime'
+        and schemaname = 'public'
+        and tablename = t
+    ) then
+      execute format('alter publication supabase_realtime add table public.%I', t);
+    end if;
+  end loop;
 end
-$$;
+$;
 
 create index if not exists botam_live_cuts_cut_at_idx
   on public.botam_live_cuts (cut_at desc);
