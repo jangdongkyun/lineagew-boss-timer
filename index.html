@@ -3127,16 +3127,20 @@ function latestCut(bossId){
     ? new Date(boss.timer_reset_at).getTime()
     : 0;
 
+  // 가장 최근에 입력된 컷을 우선합니다.
+  // cut_input_at이 없는 구형 데이터만 updated_at, cut_at 순서로 보완합니다.
+  const inputTime = cut => {
+    const value = cut?.cut_input_at || cut?.updated_at || cut?.cut_at;
+    const time = new Date(value || 0).getTime();
+    return Number.isFinite(time) ? time : 0;
+  };
+
   return cuts
     .filter(c =>
       String(c.boss_id) === String(bossId) &&
-      new Date(c.cut_input_at || c.updated_at || c.cut_at).getTime() > resetAt
+      inputTime(c) > resetAt
     )
-    // 보스별 최신 컷 문서 한 건을 사용합니다.
-    .sort((a,b)=>
-      new Date(b.cut_input_at || b.updated_at || b.cut_at || 0) -
-      new Date(a.cut_input_at || a.updated_at || a.cut_at || 0)
-    )[0] || null;
+    .sort((a,b) => inputTime(b) - inputTime(a))[0] || null;
 }
 
 /* 리셋 이후의 컷 또는 리셋 이후에 설정된 최초 출현 시각만 타이머 기준으로 사용 */
