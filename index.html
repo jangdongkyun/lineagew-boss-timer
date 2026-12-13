@@ -3143,8 +3143,12 @@ function latestCut(bossId){
 function getBossTimerBase(boss){
   const last = latestCut(boss.id);
   if(last){
-    const cutAt = new Date(last.cut_at).getTime();
-    if(Number.isFinite(cutAt)) return cutAt;
+    let cutAt = new Date(last.cut_at || last.cut_input_at || last.updated_at).getTime();
+    if(Number.isFinite(cutAt)){
+      // 컷 시각은 과거 기록이어야 합니다. 날짜 없는 시각 입력이 미래로 저장된 경우 전날로 보정합니다.
+      if(cutAt > Date.now()) cutAt -= 24 * 60 * 60 * 1000;
+      return cutAt;
+    }
   }
 
   const resetAt = boss?.timer_reset_at
@@ -3159,45 +3163,43 @@ function getBossTimerBase(boss){
   return NaN;
 }
 
-/* 최근 컷 또는 리셋 이후 최초 출현 시각을 기준으로 다음 주기를 계산 */
-function nextAt(boss){
+/* 미등록 회차와 다음 출현 시각을 같은 기준으로 계산합니다. */
+function getBossCycleState(boss, now = Date.now()){
   const base = getBossTimerBase(boss);
-
-  if(!Number.isFinite(base)) return null;
-
   const interval = Number(boss.respawn_hours) * 3600000;
-  if(!Number.isFinite(interval) || interval <= 0) return null;
 
-  const now = Date.now();
-  const fiveMinutes = 5 * 60 * 1000;
-
-  /*
-    예정 시각이 5분 이상 지났으면 다음 주기로 넘깁니다.
-    출현 직후 5분 동안은 출현 상태를 유지합니다.
-  */
-  let next = base + interval;
-  while(next < now - fiveMinutes){
-    next += interval;
+  if(!Number.isFinite(base) || !Number.isFinite(interval) || interval <= 0){
+    return { nextAt: null, missedCount: 0 };
   }
-  return next;
+
+  const fiveMinutes = 5 * 60 * 1000;
+  const elapsed = now - base;
+
+  // 최초 출현 예정 시각이 아직 미래인 경우에는 미등록 회차로 계산하지 않습니다.
+  if(elapsed < 0){
+    return { nextAt: base + interval, missedCount: 0 };
+  }
+
+  // 5분의 출현 유지 구간을 반영해 다음 회차 번호를 직접 계산합니다.
+  const nextCycle = Math.max(1, Math.ceil((elapsed - fiveMinutes) / interval));
+  const nextAt = base + nextCycle * interval;
+
+  const firstMissElapsed = interval + fiveMinutes;
+  const missedCount = elapsed < firstMissElapsed
+    ? 0
+    : Math.floor((elapsed - firstMissElapsed) / interval) + 1;
+
+  return { nextAt, missedCount };
 }
-/* 보스별 미등록 누적 횟수 계산 */
+
+/* 다음 리스폰 시각 */
+function nextAt(boss){
+  return getBossCycleState(boss).nextAt;
+}
+
+/* 보스별 미등록 누적 횟수 */
 function missedCount(boss){
-  const base = getBossTimerBase(boss);
-
-  if(!Number.isFinite(base)) return 0;
-
-  const interval = Number(boss.respawn_hours) * 3600000;
-
-  if(!Number.isFinite(interval) || interval <= 0) return 0;
-
-  const firstMissTime = base + interval + 5 * 60 * 1000;
-
-  const now = Date.now();
-
-  if(now < firstMissTime) return 0;
-
-  return Math.floor((now - firstMissTime) / interval) + 1;
+  return getBossCycleState(boss).missedCount;
 }
 function getSortedBosses(){
   // 다음 리스폰 대기시간이 짧은 보스부터 항상 위에 표시합니다.
