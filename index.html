@@ -3170,7 +3170,26 @@ function getBossTimerBase(boss){
 /* 미등록 회차와 다음 출현 시각을 같은 기준으로 계산합니다. */
 function getBossCycleState(boss, now = Date.now()){
   const base = getBossTimerBase(boss);
-  const interval = Number(boss.respawn_hours) * 3600000;
+
+  // 보스 설정의 기준 시간과 현재 배율을 계산의 원본으로 사용합니다.
+  // respawn_hours는 저장된 표시용 값일 수 있으므로 우선순위를 낮춥니다.
+  const storedHours = Number(boss?.respawn_hours);
+  const multiplier = Number(boss?.respawn_multiplier || 1);
+  const storedBaseHours = Number(boss?.base_respawn_hours);
+
+  // 기준 시간이 저장된 신형 자료는 기준시간×배율을 사용합니다.
+  // 구형 자료에 기준 시간이 없으면 실제 적용시간을 배율로 나눠 기준시간을 복원합니다.
+  const baseHours = Number.isFinite(storedBaseHours) && storedBaseHours > 0
+    ? storedBaseHours
+    : (Number.isFinite(storedHours) && storedHours > 0 &&
+       Number.isFinite(multiplier) && multiplier > 0
+        ? storedHours / multiplier
+        : NaN);
+  const configuredHours = Number.isFinite(baseHours) && baseHours > 0 &&
+    Number.isFinite(multiplier) && multiplier > 0
+      ? Number((baseHours * multiplier).toFixed(2))
+      : NaN;
+  const interval = configuredHours * 3600000;
 
   if(!Number.isFinite(base) || !Number.isFinite(interval) || interval <= 0){
     return { nextAt: null, missedCount: 0 };
