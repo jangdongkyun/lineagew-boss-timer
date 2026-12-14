@@ -1,0 +1,46 @@
+{
+  "hosting": {
+    "site": "botam-lineagew-supabase-preview-2026",
+    "public": ".",
+    "ignore": [
+      "firebase.json",
+      "firebase.supabase-preview.json",
+      ".firebaserc",
+      "**/.*",
+      "**/node_modules/**",
+      "**/*service-account*.json",
+      "**/export-data*.json",
+      "**/*.log",
+      ".github/**",
+      "docs/**",
+      "pc-chat-capture/**",
+      "tests/**",
+      "supabase/**",
+      "**/*.md",
+      "**/*.py",
+      "**/*.sql",
+      "**/requirements.txt",
+      "**/package.json"
+    ],
+    "headers": [
+      {
+        "source": "**/*.html",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "no-cache, no-store, must-revalidate"
+          }
+        ]
+      },
+      {
+        "source": "**/*.js",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "no-cache, no-store, must-revalidate"
+          }
+        ]
+      }
+    ]
+  }
+}
