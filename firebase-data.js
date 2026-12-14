@@ -3,6 +3,10 @@
 import {
   collection, doc, getDoc, getDocs, onSnapshot, setDoc, updateDoc, writeBatch
 } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
+import {
+  mirrorCutToSupabase, mirrorBossChangesToSupabase,
+  mirrorFixedScheduleToSupabase, mirrorWeeklyScheduleToSupabase
+} from "./supabase-shadow.js";
 
 function getDb() {
   const db = window.botamFirebase?.db;
@@ -117,10 +121,14 @@ export async function updateCutTime({ recordId, cutAt }) {
   const id = String(recordId || "");
   const timestamp = cutTimestamp(cutAt);
   if (!id) throw new Error("수정할 보스를 확인해 주세요.");
+  const now = new Date().toISOString();
   await updateDoc(doc(getDb(), "cut_records", id), {
     cut_at: timestamp,
-    cut_input_at: new Date().toISOString(),
-    updated_at: new Date().toISOString()
+    cut_input_at: now,
+    updated_at: now
+  });
+  await mirrorCutToSupabase({ bossId: id, cutAt: timestamp, cutInputAt: now }).catch(error => {
+    console.warn("[보탐봇] Firebase 저장은 완료됐지만 Supabase 컷 복제에 실패했습니다.", error);
   });
   return { ok: true };
 }
@@ -140,6 +148,9 @@ export async function addCut({ bossId, cutAt }) {
     updated_at: now
   };
   await setDoc(doc(db, "cut_records", boss), row);
+  await mirrorCutToSupabase({ bossId: boss, cutAt: timestamp, cutInputAt: now }).catch(error => {
+    console.warn("[보탐봇] Firebase 저장은 완료됐지만 Supabase 컷 복제에 실패했습니다.", error);
+  });
   return { ok: true, id: boss, ...row };
 }
 
@@ -210,6 +221,9 @@ async function commitBossUpdates(db, updates) {
     updates.slice(offset, offset + chunkSize).forEach(item => batch.update(item.ref, item.data));
     await batch.commit();
   }
+  await mirrorBossChangesToSupabase(updates.map(item => ({ id: item.ref.id, ...item.data }))).catch(error => {
+    console.warn("[보탐봇] Firebase 보스 설정 저장은 완료됐지만 Supabase 복제에 실패했습니다.", error);
+  });
 }
 
 // Boss and schedule administration uses Firestore directly. Security rules independently
@@ -306,6 +320,9 @@ export const adminSaveWeeklyLootSchedule = async rows => {
   old.docs.forEach(item => batch.delete(item.ref));
   cleanRows.forEach(row => batch.set(doc(col), { ...row, updated_by: uid }));
   await batch.commit();
+  await mirrorWeeklyScheduleToSupabase(cleanRows).catch(error => {
+    console.warn("[보탐봇] Firebase 주간 시간표 저장은 완료됐지만 Supabase 복제에 실패했습니다.", error);
+  });
   return { count: cleanRows.length };
 };
 
@@ -328,6 +345,9 @@ export const adminSaveFixedBossSchedule = async rows => {
   });
   await setDoc(doc(getDb(), "fixed_boss_schedule", "1"), {
     id: 1, schedule: cleanRows, updated_at: new Date().toISOString(), updated_by: uid
+  });
+  await mirrorFixedScheduleToSupabase(cleanRows).catch(error => {
+    console.warn("[보탐봇] Firebase 고정보스 시간표 저장은 완료됐지만 Supabase 복제에 실패했습니다.", error);
   });
   return { success: true, count: cleanRows.length };
 };
@@ -415,10 +435,17 @@ export const adminSaveBoss = async payload => {
     const ref = doc(db, "bosses", bossId);
     if (!(await getDoc(ref)).exists()) throw new Error("수정할 보스를 찾을 수 없습니다.");
     await updateDoc(ref, data);
+    await mirrorBossChangesToSupabase([{ id: bossId, ...data }]).catch(error => {
+      console.warn("[보탐봇] Firebase 보스 저장은 완료됐지만 Supabase 복제에 실패했습니다.", error);
+    });
     return { id: bossId };
   }
   const ref = doc(collection(db, "bosses"));
-  await setDoc(ref, { ...data, created_at: new Date().toISOString() });
+  const created = { ...data, created_at: new Date().toISOString() };
+  await setDoc(ref, created);
+  await mirrorBossChangesToSupabase([{ id: ref.id, ...created }]).catch(error => {
+    console.warn("[보탐봇] Firebase 보스 등록은 완료됐지만 Supabase 복제에 실패했습니다.", error);
+  });
   return { id: ref.id };
 };
 
@@ -426,7 +453,12 @@ export const adminSetBossActive = async (bossId, isActive) => {
   await requireAdminClient();
   if (!bossId) throw new Error("보스 ID가 없습니다.");
   const ref = doc(getDb(), "bosses", String(bossId));
-  if (!(await getDoc(ref)).exists()) throw new Error("보스를 찾을 수 없습니다.");
-  await updateDoc(ref, { is_active: isActive === true, updated_at: new Date().toISOString() });
+  const snap = await getDoc(ref);
+  if (!snap.exists()) throw new Error("보스를 찾을 수 없습니다.");
+  const changes = { is_active: isActive === true, updated_at: new Date().toISOString() };
+  await updateDoc(ref, changes);
+  await mirrorBossChangesToSupabase([{ id: String(bossId), ...snap.data(), ...changes }]).catch(error => {
+    console.warn("[보탐봇] Firebase 보스 상태 저장은 완료됐지만 Supabase 복제에 실패했습니다.", error);
+  });
   return { success: true };
 };
