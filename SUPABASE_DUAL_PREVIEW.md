@@ -42,4 +42,6 @@ firebase.cmd deploy --config firebase.supabase-preview.json --project lineagew-b
 5. Supabase 복제 실패 시에도 Firebase 원본 기능이 정상 유지되는지 확인.
 
 ## 현재 제한
-이 버전은 Firebase → Supabase 보조 복제 단계입니다. Supabase 단독 읽기/운영 전환(failover)은 아직 켜지지 않았습니다. 기존 Firebase가 중단되어도 자동으로 Supabase로 전환한다고 가정하면 안 됩니다.
+- 이 버전은 Firebase → Supabase 보조 복제 단계입니다. Supabase 단독 읽기/운영 전환(failover)은 아직 켜지지 않았습니다. 기존 Firebase가 중단되어도 자동으로 Supabase로 전환한다고 가정하면 안 됩니다.
+- 앱 종료 상태의 관리자 전용 출현 푸시는 아직 이 미리보기 버전에 연결하지 않았습니다. 기존 `boss-push`는 여러 이용자/여러 알림 시점을 처리하는 기존 함수이므로 덮어쓰지 않았습니다. 관리자 한 명에게 출현 시각만 보내는 방식과 일회성 예약 실행을 별도로 검증한 뒤 연결해야 합니다.
+- 확인 당시 Supabase Cron에는 하루 1회 정리 작업만 있었고, 분 단위 폴링 작업은 추가하지 않았습니다.
