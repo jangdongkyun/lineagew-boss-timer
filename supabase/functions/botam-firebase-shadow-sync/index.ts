@@ -12,7 +12,7 @@ const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: corsHeaders });
 
 function normalizeName(value: unknown) {
-  return String(value || "").normalize("NFKC").replace(/\\s+/g, "").toLocaleLowerCase("ko-KR");
+  return String(value || "").normalize("NFKC").replace(/\s+/g, "").toLocaleLowerCase("ko-KR");
 }
 
 function isoOrNull(value: unknown): string | null {
@@ -186,7 +186,7 @@ async function syncWeeklySchedule(supabase: ReturnType<typeof getSupabase>, rows
   }));
   for (const row of clean) {
     if (!Number.isInteger(row.day_of_week) || row.day_of_week < 0 || row.day_of_week > 6 ||
-        !row.boss_name || !/^(([01]\\d|2[0-3]):[0-5]\\d|24:00)$/.test(row.spawn_time)) {
+        !row.boss_name || !/^(([01]\d|2[0-3]):[0-5]\d|24:00)$/.test(row.spawn_time)) {
       throw new Error("주간 시간표 항목이 올바르지 않습니다.");
     }
   }
