@@ -17,7 +17,15 @@ function normalizeName(value: unknown) {
 
 function isoOrNull(value: unknown): string | null {
   if (value == null || value === "") return null;
-  const date = new Date(value as string | number);
+  let date: Date;
+  if (typeof value === "object" && value !== null && "seconds" in value) {
+    const stamp = value as { seconds?: number; nanoseconds?: number };
+    date = new Date(Number(stamp.seconds || 0) * 1000 + Number(stamp.nanoseconds || 0) / 1e6);
+  } else if (typeof value === "object" && value !== null && "toDate" in value && typeof (value as any).toDate === "function") {
+    date = (value as any).toDate();
+  } else {
+    date = new Date(value as string | number);
+  }
   return Number.isFinite(date.getTime()) ? date.toISOString() : null;
 }
 
@@ -218,6 +226,12 @@ Deno.serve(async (req: Request) => {
         .from("botam_firebase_boss_map").select("supabase_boss_id").eq("firebase_boss_id", firebaseBossId).maybeSingle();
       if (mapError) throw mapError;
       if (!mapping?.supabase_boss_id) return json({ ok: false, error: "보스 연결 정보가 아직 준비되지 않았습니다." }, 409);
+      const { data: mappedBoss, error: bossError } = await supabase
+        .from("bosses").select("is_active").eq("id", mapping.supabase_boss_id).maybeSingle();
+      if (bossError) throw bossError;
+      if (!mappedBoss || mappedBoss.is_active !== true) {
+        return json({ ok: false, error: "비활성 보스에는 컷을 복제할 수 없습니다." }, 409);
+      }
       const { error } = await supabase.from("botam_live_cuts").upsert({
         boss_id: mapping.supabase_boss_id, cut_at: cutAt, cut_input_at: cutInputAt, updated_at: new Date().toISOString()
       }, { onConflict: "boss_id" });
