@@ -1,4 +1,5 @@
 import "./firebase-config.js";
+import { bootstrapSupabaseMirrorFromFirebase } from "./supabase-shadow.js";
 import {
   firebaseSignIn, firebaseSignOut, watchFirebaseAuth,
   firebaseChangePassword
@@ -18,10 +19,23 @@ import {
 
 await window.botamFirebaseReady;
 
+let supabaseBootstrapPromise = null;
+function watchAuth(callback, onError = console.error) {
+  return watchFirebaseAuth(state => {
+    callback(state);
+    if (state.user && state.profile?.role === "admin" && !supabaseBootstrapPromise) {
+      supabaseBootstrapPromise = bootstrapSupabaseMirrorFromFirebase().catch(error => {
+        console.warn("[보탐봇] Firebase 관리자 로그인 후 Supabase 최초 복제에 실패했습니다.", error);
+        supabaseBootstrapPromise = null;
+      });
+    }
+  }, onError);
+}
+
 const api = {
   signIn: firebaseSignIn,
   signOut: firebaseSignOut,
-  watchAuth: watchFirebaseAuth,
+  watchAuth,
   changePassword: firebaseChangePassword,
   getProfile, getMainScreenData, getBosses, getCuts, addCut, updateCutTime,
   getFixedBossSchedule, getWeeklyLootSchedule,
