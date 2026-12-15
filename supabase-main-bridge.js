@@ -9,7 +9,7 @@ import {
   adminSaveWeeklyLootSchedule, adminSaveFixedBossSchedule,
   saveMyProfile, saveMyAlertSettings, watchCuts, watchProfile,
   watchBosses, watchFixedBossSchedule, watchWeeklyLootSchedule, watchAlertSettings,
-  getVapidPublicKey, registerAdminPushDevice, disableAdminPushDevice, testAdminPushDevice
+  getVapidPublicKey, getAdminPushDeviceStatus, registerAdminPushDevice, disableAdminPushDevice, testAdminPushDevice
 } from "./supabase-data.js";
 
 
@@ -26,7 +26,7 @@ const api = {
   adminSaveBoss, adminSetBossActive,
   saveMyProfile, saveMyAlertSettings, watchCuts, watchProfile,
   watchBosses, watchFixedBossSchedule, watchWeeklyLootSchedule, watchAlertSettings,
-  getVapidPublicKey, registerAdminPushDevice, disableAdminPushDevice, testAdminPushDevice
+  getVapidPublicKey, getAdminPushDeviceStatus, registerAdminPushDevice, disableAdminPushDevice, testAdminPushDevice
 };
 window.botamFirebaseAPI = api;
 window.dispatchEvent(new CustomEvent("botam-firebase-api-ready", { detail: api }));
