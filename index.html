@@ -3342,10 +3342,17 @@ function missedCount(boss){
   return state ? state.missedCount : getBossCycleState(boss).missedCount;
 }
 function getSortedBosses(){
+  const now = Date.now();
+  const spawnWindowMs = 5 * 60 * 1000;
   return [...(bosses || [])].sort((a,b)=>{
     const aAt = nextAt(a), bAt = nextAt(b);
     const aTime = aAt == null ? Infinity : Number(aAt);
     const bTime = bAt == null ? Infinity : Number(bAt);
+    const aSpawn = aTime <= now && now - aTime <= spawnWindowMs;
+    const bSpawn = bTime <= now && now - bTime <= spawnWindowMs;
+
+    // 출현 후 5분 이내 보스를 최상단에 두고, 동시 출현은 출현 시각순으로 표시합니다.
+    if(aSpawn !== bSpawn) return aSpawn ? -1 : 1;
     return aTime - bTime;
   });
 }
@@ -3663,10 +3670,11 @@ async function finalizeCutRegistration(boss){
 }
 
 async function registerCut(boss,cutAt,options={}){
-  const api=window.botamFirebaseAPI;
-  if(!api?.addCut) throw new Error("Firebase 컷 등록 기능이 아직 준비되지 않았습니다.");
+  // 공개 이용자도 Supabase RPC로 컷을 등록합니다. 브리지 로딩 경합을 방지합니다.
+  const api=await firebaseApiReady;
+  if(!api?.addCut) throw new Error("Supabase 컷 등록 기능이 아직 준비되지 않았습니다.");
   const inserted=await api.addCut({bossId:boss.id,cutAt});
-  if(!inserted?.id) throw new Error("Firebase에서 저장된 컷 기록 번호를 확인하지 못했습니다.");
+  if(!inserted?.id) throw new Error("Supabase에서 저장된 컷 기록 번호를 확인하지 못했습니다.");
 
   // 컷 저장 성공 응답을 화면 상태에 바로 반영합니다. 저장 직후 전체 컷 목록을 다시 읽지 않습니다.
   const savedAt = inserted.cut_input_at || new Date().toISOString();
@@ -4061,6 +4069,17 @@ card.innerHTML = `
 function updateTimers(){
   const now = Date.now();
   const sorted = getSortedBosses();
+  const list = $("bossList");
+
+  // 출현 5분 우선순위가 바뀌는 순간에도 화면 순서를 갱신합니다.
+  if(list){
+    sorted.forEach((boss,index)=>{
+      const card = list.querySelector(`[data-boss-card="${boss.id}"]`);
+      const current = list.children[index];
+      if(card && current !== card) list.insertBefore(card,current || null);
+    });
+    applyBossCardPagination(sorted);
+  }
 
   sorted.forEach(b=>{
     // 출현 시각은 컷/설정 변경 시 계산해 캐시에 보관하고, 여기서는 남은 시간만 표시합니다.
