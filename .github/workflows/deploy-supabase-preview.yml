@@ -1,0 +1,47 @@
+name: Deploy Supabase-only Firebase Hosting preview
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feature/supabase-only-cut-scheduler
+
+permissions:
+  contents: read
+
+jobs:
+  deploy-preview:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check Firebase deploy credential
+        id: credential
+        env:
+          FIREBASE_TOKEN: ${{ secrets.FIREBASE_TOKEN }}
+        run: |
+          if [ -n "$FIREBASE_TOKEN" ]; then
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "available=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Skip when FIREBASE_TOKEN is not configured
+        if: steps.credential.outputs.available != 'true'
+        run: |
+          echo "FIREBASE_TOKEN repository secret is not configured. No hosting site was changed."
+          echo "To deploy this preview, add the Firebase CLI token as FIREBASE_TOKEN and rerun this workflow." >> "$GITHUB_STEP_SUMMARY"
+      - name: Install Firebase CLI
+        if: steps.credential.outputs.available == 'true'
+        run: npm install --global firebase-tools@15.38.0
+      - name: Deploy isolated preview channel
+        if: steps.credential.outputs.available == 'true'
+        env:
+          FIREBASE_TOKEN: ${{ secrets.FIREBASE_TOKEN }}
+        run: |
+          firebase hosting:channel:deploy supabase-only \
+            --config firebase.supabase-preview.json \
+            --project lineagew-boss-timer-seoul \
+            --expires 30d \
+            --token "$FIREBASE_TOKEN"
