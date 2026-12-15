@@ -31,9 +31,9 @@ jobs:
           node --input-type=module <<'NODE'
           import fs from 'node:fs';
           const html = fs.readFileSync('index.html', 'utf8');
-          const blocks = [...html.matchAll(/<script(?:\\s[^>]*)?>([\\s\\S]*?)<\\/script>/gi)]
+          const blocks = [...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)]
             .map(match => match[1]).filter(source => source.trim());
-          fs.writeFileSync('/tmp/botam-inline.js', blocks.join('\\n'));
+          fs.writeFileSync('/tmp/botam-inline.js', blocks.join('\n'));
           NODE
           node --check /tmp/botam-inline.js
       - name: Run Supabase-only contract test
