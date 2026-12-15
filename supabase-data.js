@@ -49,7 +49,6 @@ function sortCuts(rows) {
 }
 function stopChannel(channel) {
   let stopped = false;
-  supabase.removeChannel(channel).catch(() => {});
   return () => {
     if (stopped) return;
     stopped = true;
