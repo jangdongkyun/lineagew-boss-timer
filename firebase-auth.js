@@ -33,6 +33,9 @@ export async function firebaseSignIn(email, password) {
     try { await supabaseSignOut(); } catch (_) {}
   }
   if (supabaseSession?.user) {
+    if (getAuth().currentUser) {
+      try { await signOut(getAuth()); } catch (_) {}
+    }
     try {
       const profile = validateAdminProfile(await getProfile(supabaseSession.user.id));
       const user = { ...supabaseSession.user, uid: supabaseSession.user.id, authProvider: "supabase" };
@@ -105,7 +108,8 @@ export function watchFirebaseAuth(callback, onError = console.error) {
   };
 
   const { data: { subscription } } = onSupabaseAuthStateChange((_event, session) => {
-    handleSupabaseSession(session).catch(onError);
+    // Supabase Auth listeners run under an internal lock; defer follow-up API calls.
+    setTimeout(() => handleSupabaseSession(session).catch(onError), 0);
   });
   getSupabaseSession().then(session => handleSupabaseSession(session)).catch(error => {
     onError(error);
