@@ -2,7 +2,6 @@
 // These browser configuration values are public by design. Never place Admin SDK keys here.
 import { initializeApp, getApps } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js";
 import { getAuth, setPersistence, browserLocalPersistence } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
-import { getFirestore } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 export const firebaseConfig = {
   apiKey: "AIzaSyAv9lAmiBhEVt_RMvAgKdtMrXPyFKJOusI",
   authDomain: "lineagew-boss-timer-seoul.firebaseapp.com",
@@ -12,8 +11,7 @@ export const firebaseConfig = {
 };
 export const firebaseApp = getApps().length ? getApps()[0] : initializeApp(firebaseConfig);
 const firebaseAuth = getAuth(firebaseApp);
-const firebaseDb = getFirestore(firebaseApp);
-window.botamFirebase = Object.freeze({ app: firebaseApp, auth: firebaseAuth, db: firebaseDb, projectId: firebaseConfig.projectId, migrationStage: "push-removed" });
+window.botamFirebase = Object.freeze({ app: firebaseApp, auth: firebaseAuth, projectId: firebaseConfig.projectId, migrationStage: "supabase-data" });
 // Keep Firebase login across main/mini page navigation and PWA restarts.
 const authPersistenceReady = setPersistence(firebaseAuth, browserLocalPersistence).catch(error => {
   console.warn("[보탐봇] 로컬 로그인 저장 설정 실패:", error);
