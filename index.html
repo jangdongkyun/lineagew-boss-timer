@@ -2256,6 +2256,32 @@ function normalizeBossAlertTimings(settings){
   };
 }
 
+async function syncAdminPushDeviceState(){
+  if(!user || user.isPublic || !myAlertSettings) return;
+  try{
+    if(!("serviceWorker" in navigator) || !("PushManager" in window) ||
+       !("Notification" in window) || Notification.permission !== "granted"){
+      myAlertSettings={...myAlertSettings,push_enabled:false};
+      applyPushMasterState();
+      return;
+    }
+    const registration=await navigator.serviceWorker.ready;
+    const subscription=await registration.pushManager.getSubscription();
+    if(!subscription){
+      myAlertSettings={...myAlertSettings,push_enabled:false};
+      applyPushMasterState();
+      return;
+    }
+    const api=window.botamFirebaseAPI;
+    const status=await api.getAdminPushDeviceStatus(subscription.endpoint);
+    myAlertSettings={...myAlertSettings,push_enabled:status?.enabled===true};
+  }catch(error){
+    console.warn("관리자 푸시 기기 상태 확인 실패:",error);
+    myAlertSettings={...myAlertSettings,push_enabled:false};
+  }
+  applyPushMasterState();
+}
+
 async function loadMyAlertSettings() {
   if (!user) return;
 
@@ -2334,8 +2360,9 @@ async function loadMyAlertSettings() {
     return;
   }
 
-  // 기존 설정이 있으면 그대로 사용
+  // 기존 설정이 있으면 사용하되, 관리자 푸시는 이 브라우저의 실제 구독 상태와 대조합니다.
   myAlertSettings = normalizeBossAlertTimings({ ...data, push_enabled: data.push_enabled === true });
+  if(!user.isPublic) await syncAdminPushDeviceState();
   applyVoiceMasterState();
 
 }
