@@ -4156,7 +4156,9 @@ function shouldPlayScheduledVoice(settings){
     !isVoiceQuietHours(settings) && ("speechSynthesis" in window));
 }
 function shouldShowScheduledDeviceAlert(settings){
-  return !!(user && settings?.push_enabled === true &&
+  // 일반 이용자는 앱이 열린 동안만 로컬 Chrome 알림을 사용합니다.
+  // 관리자는 서버 예약 푸시가 담당하므로 로컬 알림과 중복 발송하지 않습니다.
+  return !!(user?.isPublic && settings?.push_enabled === true &&
     ("Notification" in window) && Notification.permission === "granted" &&
     ("serviceWorker" in navigator));
 }
@@ -8258,7 +8260,7 @@ fixedBossUpdateHighlight();
 // PWA 실행 및 기존 푸시 알림이 같은 서비스 워커를 사용하도록 등록합니다.
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("./sw.js?v=20261203-local-alert1", { updateViaCache: "none" })
+    navigator.serviceWorker.register("./sw.js?v=20261215-supabase-push1", { updateViaCache: "none" })
       .catch(error => console.warn("서비스 워커 등록 실패:", error));
   });
 }
