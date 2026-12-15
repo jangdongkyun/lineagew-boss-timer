@@ -43,6 +43,20 @@ async function verifyFirebaseAdmin(req: Request): Promise<string> {
   const authorization = req.headers.get("Authorization") || "";
   if (!authorization.startsWith("Bearer ")) throw new Error("관리자 로그인이 필요합니다.");
   const token = authorization.slice(7).trim();
+
+  // Prefer Supabase Auth. Firebase tokens remain accepted as a transition fallback.
+  const { data: supabaseAuth, error: supabaseAuthError } = await db.auth.getUser(token);
+  if (!supabaseAuthError && supabaseAuth?.user?.id) {
+    const supabaseUid = String(supabaseAuth.user.id);
+    const { data: supabaseProfile, error: profileError } = await db.from("profiles")
+      .select("id,role,account_status").eq("id", supabaseUid).maybeSingle();
+    if (profileError) throw profileError;
+    if (!supabaseProfile || supabaseProfile.role !== "admin" || supabaseProfile.account_status !== "active") {
+      throw new Error("관리자만 푸시 기기를 등록할 수 있습니다.");
+    }
+    return supabaseUid;
+  }
+
   const claims = decodeJwtPayload(token);
   const uid = String(claims.sub || "");
   if (!uid || claims.aud !== FIREBASE_PROJECT_ID ||
