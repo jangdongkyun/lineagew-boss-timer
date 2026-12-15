@@ -126,6 +126,23 @@ async function disableAdminDevice(req: Request, body: Record<string, any>) {
   return json({ ok: true, disabled: true });
 }
 
+async function getAdminDeviceStatus(req: Request, body: Record<string, any>) {
+  const uid = await verifyFirebaseAdmin(req);
+  const endpoint = String(body.endpoint || "");
+  if (!endpoint) return json({ ok: true, enabled: false });
+  const [{ data: subscription, error: subscriptionError }, { data: settings, error: settingsError }] = await Promise.all([
+    db.from("push_subscriptions").select("enabled")
+      .eq("user_id", uid).eq("endpoint", endpoint).order("created_at", { ascending: false }).limit(1).maybeSingle(),
+    db.from("user_alert_settings").select("push_enabled,push_alert_spawn").eq("user_id", uid).maybeSingle()
+  ]);
+  if (subscriptionError) throw subscriptionError;
+  if (settingsError) throw settingsError;
+  return json({
+    ok: true,
+    enabled: subscription?.enabled === true && settings?.push_enabled === true && settings?.push_alert_spawn !== false
+  });
+}
+
 async function sendTestPush(req: Request, body: Record<string, any>) {
   const uid = await verifyFirebaseAdmin(req);
   const endpoint = String(body.endpoint || "");
@@ -264,6 +281,7 @@ Deno.serve(async (req: Request) => {
       return json({ ok: true, publicKey: String(keys.publicKey || "") });
     }
     if (action === "register_admin_device") return await registerAdminDevice(req, body);
+    if (action === "admin_device_status") return await getAdminDeviceStatus(req, body);
     if (action === "disable_admin_device") return await disableAdminDevice(req, body);
     if (action === "test_admin_device") return await sendTestPush(req, body);
     if (req.headers.get("x-cron-secret") !== cronSecret || !cronSecret) {
