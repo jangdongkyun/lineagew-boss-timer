@@ -283,6 +283,9 @@ export async function getVapidPublicKey() {
   if (!data?.ok || !data.publicKey) throw new Error("푸시 공개 키를 불러오지 못했습니다.");
   return data.publicKey;
 }
+export async function getAdminPushDeviceStatus(endpoint) {
+  return await pushCall("admin_device_status", { endpoint }, true);
+}
 export async function registerAdminPushDevice(subscription) {
   return await pushCall("register_admin_device", { subscription }, true);
 }
