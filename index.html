@@ -3312,22 +3312,17 @@ function getBossCycleState(boss, now = Date.now()){
     return { nextAt: null, missedCount: 0 };
   }
 
-  const fiveMinutes = 5 * 60 * 1000;
   const elapsed = now - base;
 
-  // 최초 출현 예정 시각이 아직 미래인 경우에는 미등록 회차로 계산하지 않습니다.
-  if(elapsed < 0){
+  // 첫 주기 안이거나 출현 시각에 정확히 도달한 경우에는 해당 회차를 유지합니다.
+  if(elapsed <= interval){
     return { nextAt: base + interval, missedCount: 0 };
   }
 
-  // 5분의 출현 유지 구간을 반영해 다음 회차 번호를 직접 계산합니다.
-  const nextCycle = Math.max(1, Math.ceil((elapsed - fiveMinutes) / interval));
-  const nextAt = base + nextCycle * interval;
-
-  const firstMissElapsed = interval + fiveMinutes;
-  const missedCount = elapsed < firstMissElapsed
-    ? 0
-    : Math.floor((elapsed - firstMissElapsed) / interval) + 1;
+  // 주기를 초과한 회차는 미등록으로 누적하고, 현재 시각 이후의 다음 주기를 표시합니다.
+  const elapsedCycles = Math.ceil(elapsed / interval);
+  const nextAt = base + elapsedCycles * interval;
+  const missedCount = Math.max(0, elapsedCycles - 1);
 
   return { nextAt, missedCount };
 }
