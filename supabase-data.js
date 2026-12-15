@@ -159,19 +159,23 @@ async function requireAdminClient() {
 }
 export async function adminSetBossRespawnMultiplier(multiplier) {
   await requireAdminClient();
-  return await adminCall("admin_set_multiplier", { multiplier });
+  const result = await adminCall("admin_set_multiplier", { multiplier });
+  return Number(result?.count || 0);
 }
 export async function adminSetSelectedBossMultipliers(updates) {
   await requireAdminClient();
-  return await adminCall("admin_set_selected_multipliers", { updates });
+  const result = await adminCall("admin_set_selected_multipliers", { updates });
+  return Number(result?.count || 0);
 }
 export async function adminSaveBossBaseTimes(updates) {
   await requireAdminClient();
-  return await adminCall("admin_save_base_times", { updates });
+  const result = await adminCall("admin_save_base_times", { updates });
+  return Number(result?.count || 0);
 }
 export async function adminResetAllBossTimes() {
   await requireAdminClient();
-  return await adminCall("admin_reset_all_boss_times");
+  const result = await adminCall("admin_reset_all_boss_times");
+  return Number(result?.count || 0);
 }
 export async function adminSaveWeeklyLootSchedule(rows) {
   await requireAdminClient();
