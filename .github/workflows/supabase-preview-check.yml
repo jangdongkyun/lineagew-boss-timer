@@ -1,0 +1,40 @@
+name: Supabase-only preview validation
+
+on:
+  push:
+    branches:
+      - feature/supabase-only-cut-scheduler
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check module syntax
+        run: |
+          node --input-type=module --check < firebase-config.js
+          node --input-type=module --check < firebase-auth.js
+          node --input-type=module --check < supabase-data.js
+          node --input-type=module --check < supabase-main-bridge.js
+          node --check sw.js
+      - name: Check inline app script syntax
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const html = fs.readFileSync('index.html', 'utf8');
+          const blocks = [...html.matchAll(/<script(?:\\s[^>]*)?>([\\s\\S]*?)<\\/script>/gi)]
+            .map(match => match[1]).filter(source => source.trim());
+          fs.writeFileSync('/tmp/botam-inline.js', blocks.join('\\n'));
+          NODE
+          node --check /tmp/botam-inline.js
+      - name: Run Supabase-only contract test
+        run: node tests/firebase-api-contract.test.js
