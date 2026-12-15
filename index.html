@@ -3631,7 +3631,7 @@ $("bossSearchModalCard")?.addEventListener("click",event=>{
   const bossId=card.dataset.searchModalBossId;
 
   if(event.target.closest("[data-quick], [data-timer]")){
-    registerSearchModalCut(bossId,new Date().toISOString());
+    registerSearchModalCut(bossId,new Date(Date.now()-5000).toISOString());
     return;
   }
   if(event.target.closest("[data-row-cut]")){
@@ -3760,7 +3760,7 @@ async function quickCut(bossId){
   if(!boss) return;
 
   try{
-    await registerCut(boss,new Date().toISOString());
+    await registerCut(boss,new Date(Date.now()-5000).toISOString());
     refreshBossSearchModal(true);
     showCutSavedToast();
   }catch(e){
