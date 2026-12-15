@@ -6,7 +6,7 @@ import {
   onAuthStateChanged,
   updatePassword
 } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
-import { getProfile } from "./firebase-data.js";
+import { getProfile } from "./supabase-data.js";
 
 function getAuth() {
   const auth = window.botamFirebase?.auth;
