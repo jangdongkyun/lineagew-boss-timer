@@ -196,7 +196,13 @@ async function sendScheduledSpawn(body: Record<string, any>) {
       String(cut.cut_input_at) === String(job.cut_input_at) &&
       String(cut.cut_at) === String(job.cut_at) &&
       (!boss.timer_reset_at || Date.parse(cut.cut_at) > Date.parse(boss.timer_reset_at));
-    const computedSpawn = cut && boss ? Date.parse(cut.cut_at) + Number(boss.respawn_hours) * 3600000 : NaN;
+    const cutMs = cut ? Date.parse(cut.cut_at) : NaN;
+    const intervalMs = boss ? Number(boss.respawn_hours) * 3600000 : NaN;
+    const elapsedMs = Date.now() - cutMs;
+    const elapsedCycles = Number.isFinite(elapsedMs) && Number.isFinite(intervalMs) && intervalMs > 0
+      ? Math.max(1, Math.ceil(elapsedMs / intervalMs))
+      : NaN;
+    const computedSpawn = Number.isFinite(elapsedCycles) ? cutMs + elapsedCycles * intervalMs : NaN;
     if (!sameGeneration || !Number.isFinite(computedSpawn) ||
         Math.abs(computedSpawn - Date.parse(job.spawn_at)) > 1000 ||
         Date.parse(job.spawn_at) > Date.now() + 5000) {
