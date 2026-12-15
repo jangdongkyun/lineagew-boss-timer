@@ -14,6 +14,7 @@
 ## Supabase 구성
 - Project: `jswekbrsjkylrwhgvvre`
 - Data: `bosses`, `botam_live_cuts`, `fixed_boss_schedule`, `weekly_loot_schedule`
+- 전체 보스 27개의 기본 배율을 1배로 맞추고, `respawn_hours = base_respawn_hours`로 정정했습니다.
 - 예약 테이블: `boss_spawn_push_jobs`
 - Edge Functions: `botam-admin-api`, `boss-spawn-push`
 - Service role key와 VAPID private key는 Edge Function 런타임에서만 사용합니다.
