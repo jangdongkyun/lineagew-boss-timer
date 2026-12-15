@@ -1842,6 +1842,9 @@ let selectedRespawnBossIds = new Set();
 let soundOn = false;
 let voiceMasterOn = true;
 let myAlertSettings = null;
+const bossSpawnCache = new Map();
+const scheduledBossAlertTimers = new Map();
+const bossCycleRefreshTimers = new Map();
 
 function loadVoiceMasterState(){
   let saved = null;
@@ -1918,11 +1921,75 @@ function applyVoiceMasterState(){
   if(setting) setting.checked = myAlertSettings?.voice_enabled === true;
   updatePersonalAlertTestButtons();
   applyPushMasterState();
+  scheduleForegroundBossAlerts();
+}
+function clearScheduledBossAlertTimers(){
+  for(const timer of scheduledBossAlertTimers.values()) clearTimeout(timer);
+  for(const timer of bossCycleRefreshTimers.values()) clearTimeout(timer);
+  scheduledBossAlertTimers.clear();
+  bossCycleRefreshTimers.clear();
+}
+function scheduleOneShot(map,key,targetAt,callback){
+  const maxDelay = 2147480000;
+  const delay = Math.max(0, Number(targetAt) - Date.now());
+  const timer = setTimeout(()=>{
+    map.delete(key);
+    if(delay > maxDelay) scheduleOneShot(map,key,targetAt,callback);
+    else callback();
+  },Math.min(delay,maxDelay));
+  map.set(key,timer);
+}
+function rebuildBossScheduleCache(){
+  bossSpawnCache.clear();
+  for(const boss of bosses || []){
+    bossSpawnCache.set(String(boss.id),getBossCycleState(boss));
+  }
+}
+function scheduleForegroundBossAlerts(){
+  clearScheduledBossAlertTimers();
+  if(!user || !myAlertSettings || !bosses?.length) return;
+  const now = Date.now();
+  for(const boss of bosses){
+    const state = bossSpawnCache.get(String(boss.id)) || getBossCycleState(boss);
+    const at = state.nextAt;
+    if(at == null) continue;
+    const remaining = at - now;
+    const threeMinuteKey = `${user.id}-${boss.id}-${at}-180000`;
+    if(remaining > 180000){
+      scheduleOneShot(scheduledBossAlertTimers,threeMinuteKey,at-180000,()=>checkVoice(boss,at,180000));
+    }else if(remaining > 150000){
+      scheduleOneShot(scheduledBossAlertTimers,threeMinuteKey,now,()=>checkVoice(boss,at,180000));
+    }
+    const spawnKey = `${user.id}-${boss.id}-${at}-spawn`;
+    if(remaining > 0){
+      scheduleOneShot(scheduledBossAlertTimers,spawnKey,at,()=>checkVoice(boss,at,0));
+    }else if(remaining >= -60000){
+      scheduleOneShot(scheduledBossAlertTimers,spawnKey,now,()=>checkVoice(boss,at,0));
+    }
+    const refreshAt = at + 5*60*1000 + 1001;
+    if(refreshAt > now){
+      scheduleOneShot(bossCycleRefreshTimers,String(boss.id),refreshAt,()=>{
+        rebuildBossScheduleCache();
+        renderBosses();
+        updateTimers();
+        scheduleForegroundBossAlerts();
+      });
+    }
+  }
+}
+function base64UrlToUint8Array(value){
+  const padding = "=".repeat((4 - value.length % 4) % 4);
+  const base64 = (value + padding).replace(/-/g,"+").replace(/_/g,"/");
+  const raw = atob(base64);
+  return Uint8Array.from([...raw].map(char=>char.charCodeAt(0)));
 }
 async function togglePushMaster(){
   if(!user) return;
-  if(!myAlertSettings) loadPublicDeviceAlertSettings();
-  const previous = myAlertSettings.push_enabled === true;
+  if(!myAlertSettings){
+    if(user.isPublic) loadPublicDeviceAlertSettings();
+    else await loadMyAlertSettings();
+  }
+  const previous = myAlertSettings?.push_enabled === true;
   const next = !previous;
   const btn = $("pushMasterBtn");
   if(next){
@@ -1945,20 +2012,44 @@ async function togglePushMaster(){
   if(btn) btn.disabled = true;
   const updated = {...myAlertSettings,push_enabled:next,updated_at:new Date().toISOString()};
   try{
+    const api=window.botamFirebaseAPI;
     if(user.isPublic){
       localStorage.setItem("botam_chrome_device_alert_settings_v1",JSON.stringify(updated));
+    }else if(next){
+      if(!("serviceWorker" in navigator) || !("PushManager" in window)){
+        throw new Error("이 브라우저는 앱 종료 상태 푸시를 지원하지 않습니다.");
+      }
+      const registration = await navigator.serviceWorker.ready;
+      let subscription = await registration.pushManager.getSubscription();
+      if(!subscription){
+        const publicKey = await api.getVapidPublicKey();
+        subscription = await registration.pushManager.subscribe({
+          userVisibleOnly:true,
+          applicationServerKey:base64UrlToUint8Array(publicKey)
+        });
+      }
+      await api.registerAdminPushDevice(subscription.toJSON());
     }else{
-      const api=window.botamFirebaseAPI;
-      if(!api?.saveMyAlertSettings) throw new Error("Firebase 알림 설정 저장 기능이 아직 준비되지 않았습니다.");
+      if(!("serviceWorker" in navigator)){
+        throw new Error("서비스 워커를 사용할 수 없습니다.");
+      }
+      const registration = await navigator.serviceWorker.ready;
+      const subscription = await registration.pushManager.getSubscription();
+      if(subscription){
+        await api.disableAdminPushDevice(subscription.endpoint);
+        await subscription.unsubscribe();
+      }
       await api.saveMyAlertSettings(user.id,updated);
     }
     myAlertSettings=updated;
-    applyPushMasterState();
+    applyVoiceMasterState();
     const status=$("personalPushPermissionMessage");
-    if(status) status.textContent=next ? "이 기기에서 Chrome 알림을 사용할 수 있습니다." : "Chrome 기기 알림이 꺼져 있습니다.";
+    if(status) status.textContent=next
+      ? (user.isPublic ? "앱을 열어 둔 동안 Chrome 알림을 받을 수 있습니다." : "관리자 기기 푸시가 등록되었습니다. 앱을 닫아도 출현 알림을 받도록 설정했습니다.")
+      : "Chrome 기기 알림이 꺼져 있습니다.";
   }catch(error){
     console.error("메인 푸시 설정 저장 실패:",error);
-    alert("푸시 설정 저장 실패: "+error.message);
+    alert("푸시 설정 저장 실패: "+(error.message || error));
   }finally{
     if(btn) btn.disabled = false;
   }
@@ -3215,21 +3306,18 @@ function getBossCycleState(boss, now = Date.now()){
   return { nextAt, missedCount };
 }
 
-/* 다음 리스폰 시각 */
+/* 컷/보스 설정이 바뀔 때만 출현 시각을 다시 계산합니다. */
 function nextAt(boss){
-  return getBossCycleState(boss).nextAt;
+  const state = bossSpawnCache.get(String(boss.id));
+  return state ? state.nextAt : getBossCycleState(boss).nextAt;
 }
-
-/* 보스별 미등록 누적 횟수 */
 function missedCount(boss){
-  return getBossCycleState(boss).missedCount;
+  const state = bossSpawnCache.get(String(boss.id));
+  return state ? state.missedCount : getBossCycleState(boss).missedCount;
 }
 function getSortedBosses(){
-  // 다음 리스폰 대기시간이 짧은 보스부터 항상 위에 표시합니다.
-  // 출현 시간이 없는 보스는 계산 가능한 보스 뒤쪽에 둡니다.
   return [...(bosses || [])].sort((a,b)=>{
-    const aAt = nextAt(a);
-    const bAt = nextAt(b);
+    const aAt = nextAt(a), bAt = nextAt(b);
     const aTime = aAt == null ? Infinity : Number(aAt);
     const bTime = bAt == null ? Infinity : Number(bAt);
     return aTime - bTime;
@@ -3953,9 +4041,8 @@ function updateTimers(){
   const sorted = getSortedBosses();
 
   sorted.forEach(b=>{
-    // 음성 알림은 카드의 화면 표시/페이지네이션 여부와 무관하게 모든 보스를 검사합니다.
+    // 출현 시각은 컷/설정 변경 시 계산해 캐시에 보관하고, 여기서는 남은 시간만 표시합니다.
     const at = nextAt(b);
-    if(at !== null) checkVoice(b,at,at-now);
 
     const card = $("bossList").querySelector(
       `[data-boss-card="${b.id}"]`
@@ -5594,9 +5681,11 @@ function renderAll(){
       profile.role === "admin" ? "관리자" : "회원";
   }
 
+  rebuildBossScheduleCache();
   renderBosses();
   updateTimers();
   renderAdmin();
+  scheduleForegroundBossAlerts();
 }
 
 function resetBossForm(){
@@ -5787,13 +5876,13 @@ function setupRealtime(){
   realtimeChannels=[];
 
   const api=window.botamFirebaseAPI;
-  if(!api?.watchCuts) throw new Error("Firebase 컷 실시간 연결 기능이 아직 준비되지 않았습니다.");
+  if(!api?.watchCuts) throw new Error("Supabase 컷 실시간 연결 기능이 아직 준비되지 않았습니다.");
 
   realtimeChannels.push(api.watchCuts(rows=>{
     cuts=rows||[];
     renderAll();
   },error=>{
-    console.error("컷 기록 실시간 동기화 실패:",error);
+    console.error("Supabase 컷 실시간 동기화 실패:",error);
   }));
 }
 
@@ -6726,8 +6815,11 @@ await loadAll(initialProfile);
       return;
     }
     // 알림 설정과 접속 상태 저장은 보스 화면을 띄운 뒤 백그라운드에서 처리합니다.
-    if(profile) loadMyAlertSettings().catch(error=>console.warn("개인 알림 설정 초기 조회 실패:",error));
-    else loadPublicDeviceAlertSettings();
+    if(profile) loadMyAlertSettings().then(()=>scheduleForegroundBossAlerts()).catch(error=>console.warn("개인 알림 설정 초기 조회 실패:",error));
+    else {
+      loadPublicDeviceAlertSettings();
+      scheduleForegroundBossAlerts();
+    }
     kobotSetStatus(profile ? "코봇 시작 버튼을 누르면 사용할 수 있어요." : "일반 이용자는 보스 컷 등록과 일정 조회를 이용할 수 있어요.");
     kobotSetMessage("컷 입력을 사용하려면 코봇 시작을 누르고 보스 이름과 컷 시간을 바로 말씀해 주세요.");
   }catch(e){
@@ -6737,6 +6829,8 @@ await loadAll(initialProfile);
 }
 
 async function leaveApp(){
+  clearScheduledBossAlertTimers();
+  bossSpawnCache.clear();
   stopKobot();
   soundOn = false;
   realtimeChannels.forEach(stop=>{try{if(typeof stop==="function") stop();}catch(e){}});
@@ -6924,7 +7018,8 @@ document.addEventListener("visibilitychange",()=>{
 });
 
 
-/* 1초마다 타이머와 정렬 갱신 */
+/* 1초 갱신은 화면의 남은 시간 표시 전용입니다.
+   보스 출현 시각 계산과 Chrome 알림 발송은 컷 입력/설정 변경 때 1회 예약합니다. */
 setInterval(()=>{
   if(user){
     updateTimers();
