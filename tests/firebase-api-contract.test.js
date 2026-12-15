@@ -48,6 +48,15 @@ if (/firebase-firestore|firebase-functions|getFirestore/.test(config)) {
 if (/firebase-firestore|firebase-functions|firebase-data\.js/.test(auth)) {
   throw new Error("Firebase auth adapter must not read Firestore data.");
 }
+if (html.includes('src="./firebase-config.js"') || bridge.includes('firebase-config.js')) {
+  throw new Error("Firebase must not initialize during normal Supabase app startup.");
+}
+if (!auth.includes("supabaseSignIn") || !auth.includes("FIREBASE_FALLBACK_FLAG")) {
+  throw new Error("Supabase Auth must be primary with a lazy legacy Firebase fallback.");
+}
+if (fs.existsSync("supabase-shadow.js")) {
+  throw new Error("Firebase shadow mirroring client must remain removed.");
+}
 if (!/rpc\(["']botam_register_boss_cut["']/.test(data) ||
     !/from\(["']botam_live_cuts["']\)/.test(data)) {
   throw new Error("Cut registration and realtime reads must use Supabase botam_live_cuts.");
