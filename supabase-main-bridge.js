@@ -1,4 +1,3 @@
-import "./firebase-config.js";
 import {
   firebaseSignIn, firebaseSignOut, watchFirebaseAuth, firebaseChangePassword
 } from "./firebase-auth.js";
@@ -13,7 +12,6 @@ import {
   getVapidPublicKey, registerAdminPushDevice, disableAdminPushDevice, testAdminPushDevice
 } from "./supabase-data.js";
 
-await window.botamFirebaseReady;
 
 const api = {
   signIn: firebaseSignIn,
