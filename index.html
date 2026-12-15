@@ -1826,8 +1826,8 @@ input,select{border-radius:8px;padding:9px 10px}
 </div>
 
 <script>
-// Firebase API를 미리 준비합니다. 실제 화면 전환은 각 기능의 Firebase 대응이 끝난 뒤 적용합니다.
-const firebaseApiReady = import("./firebase-main-bridge.js")
+// Supabase 데이터 API와 Firebase 관리자 인증 어댑터를 준비합니다.
+const firebaseApiReady = import("./supabase-main-bridge.js")
   .then(() => window.botamFirebaseAPI)
   .catch(error => { console.error("Firebase 연결 모듈 초기화 실패:", error); throw error; });
 
