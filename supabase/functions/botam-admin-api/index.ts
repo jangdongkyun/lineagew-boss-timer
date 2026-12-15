@@ -21,6 +21,21 @@ async function requireFirebaseAdmin(req: Request): Promise<string> {
   const authorization = req.headers.get("Authorization") || "";
   if (!authorization.startsWith("Bearer ")) throw new Error("관리자 로그인이 필요합니다.");
   const token = authorization.slice(7).trim();
+
+  // Prefer Supabase Auth so the app can continue working without Firebase.
+  const { data: supabaseAuth, error: supabaseAuthError } = await db.auth.getUser(token);
+  if (!supabaseAuthError && supabaseAuth?.user?.id) {
+    const supabaseUid = String(supabaseAuth.user.id);
+    const { data: supabaseProfile, error: profileError } = await db.from("profiles")
+      .select("id,role,account_status").eq("id", supabaseUid).maybeSingle();
+    if (profileError) throw profileError;
+    if (!supabaseProfile || supabaseProfile.role !== "admin" || supabaseProfile.account_status !== "active") {
+      throw new Error("관리자만 실행할 수 있습니다.");
+    }
+    return supabaseUid;
+  }
+
+  // Backward compatibility while older Firebase-auth accounts are being migrated.
   const part = token.split(".")[1];
   if (!part) throw new Error("Firebase 인증 토큰 형식이 올바르지 않습니다.");
   const normalized = part.replace(/-/g, "+").replace(/_/g, "/");
