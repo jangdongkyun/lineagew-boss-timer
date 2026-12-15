@@ -5,7 +5,6 @@ language plpgsql
 security definer
 set search_path = public, cron, net, vault, pg_temp
 as $$
-
 declare
   v_boss public.bosses%rowtype;
   v_cut public.botam_live_cuts%rowtype;
@@ -88,53 +87,4 @@ begin
   update public.boss_spawn_push_jobs set cron_job_id=v_new_job_id, updated_at=now()
   where boss_id=p_boss_id and cut_input_at=v_cut.cut_input_at;
 end;
-$$;
-
-create or replace function public.botam_live_cuts_schedule_trigger()
-returns trigger
-language plpgsql
-security definer
-set search_path = public, pg_temp
-as $$
-begin
-  if tg_op = 'DELETE' then
-    perform public.botam_schedule_boss_spawn_push(old.boss_id);
-    return old;
-  end if;
-  perform public.botam_schedule_boss_spawn_push(new.boss_id);
-  return new;
-end;
-$$;
-
-drop trigger if exists trg_botam_live_cuts_schedule_spawn on public.botam_live_cuts;
-create trigger trg_botam_live_cuts_schedule_spawn
-after insert or update of cut_at, cut_input_at or delete
-on public.botam_live_cuts
-for each row execute function public.botam_live_cuts_schedule_trigger();
-
-create or replace function public.botam_boss_settings_reschedule_trigger()
-returns trigger
-language plpgsql
-security definer
-set search_path = public, pg_temp
-as $$
-begin
-  perform public.botam_schedule_boss_spawn_push(new.id);
-  return new;
-end;
-$$;
-
-drop trigger if exists trg_botam_boss_settings_reschedule_spawn on public.bosses;
-create trigger trg_botam_boss_settings_reschedule_spawn
-after update of respawn_hours, is_active, timer_reset_at
-on public.bosses
-for each row
-when (
-  old.respawn_hours is distinct from new.respawn_hours
-  or old.is_active is distinct from new.is_active
-  or old.timer_reset_at is distinct from new.timer_reset_at
-)
-execute function public.botam_boss_settings_reschedule_trigger();
-
-
 $$;
