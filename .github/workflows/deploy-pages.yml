@@ -35,6 +35,8 @@ jobs:
           node --input-type=module --check < firebase-auth.js
           node --input-type=module --check < firebase-data.js
           node --input-type=module --check < firebase-main-bridge.js
+          node --input-type=module --check < supabase-data.js
+          node --input-type=module --check < supabase-main-bridge.js
           node --check sw.js
       - name: Validate Firebase API wiring
         run: node tests/firebase-api-contract.test.js
