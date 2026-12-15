@@ -3,20 +3,52 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.8";
 const SUPABASE_URL = "https://jswekbrsjkylrwhgvvre.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_s4gO0UlJvICe6eQSzFA9MQ_RWxo02po";
 const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
-  auth: { persistSession: false, autoRefreshToken: false },
+  auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false },
   realtime: { params: { eventsPerSecond: 5 } }
 });
 
 function firebaseUser() {
   return window.botamFirebase?.auth?.currentUser || null;
 }
-async function firebaseToken() {
+export async function getSupabaseSession() {
+  const { data, error } = await supabase.auth.getSession();
+  if (error) throw error;
+  return data.session || null;
+}
+export function onSupabaseAuthStateChange(callback) {
+  return supabase.auth.onAuthStateChange(callback);
+}
+export async function supabaseSignIn(email, password) {
+  const { data, error } = await supabase.auth.signInWithPassword({
+    email: String(email || "").trim(), password
+  });
+  if (error) throw error;
+  return data;
+}
+export async function supabaseSignOut() {
+  const { error } = await supabase.auth.signOut();
+  if (error) throw error;
+}
+export async function supabaseChangePassword(password) {
+  const { data, error } = await supabase.auth.updateUser({ password });
+  if (error) throw error;
+  return data;
+}
+async function currentAuthUserId() {
+  const session = await getSupabaseSession();
+  if (session?.user?.id) return String(session.user.id);
   const user = firebaseUser();
-  if (!user) throw new Error("관리자 로그인이 필요합니다.");
-  return await user.getIdToken();
+  return user?.uid ? String(user.uid) : null;
+}
+async function adminAuthToken() {
+  const session = await getSupabaseSession();
+  if (session?.access_token) return session.access_token;
+  const user = firebaseUser();
+  if (user) return await user.getIdToken();
+  throw new Error("관리자 로그인이 필요합니다.");
 }
 async function adminCall(action, payload = {}) {
-  const token = await firebaseToken();
+  const token = await adminAuthToken();
   const { data, error } = await supabase.functions.invoke("botam-admin-api", {
     body: { action, ...payload },
     headers: { Authorization: `Bearer ${token}` }
@@ -26,7 +58,7 @@ async function adminCall(action, payload = {}) {
   return data.data;
 }
 async function pushCall(action, payload = {}, authenticated = false) {
-  const headers = authenticated ? { Authorization: `Bearer ${await firebaseToken()}` } : {};
+  const headers = authenticated ? { Authorization: `Bearer ${await adminAuthToken()}` } : {};
   const { data, error } = await supabase.functions.invoke("boss-spawn-push", {
     body: { action, ...payload }, headers
   });
@@ -57,8 +89,8 @@ function stopChannel(channel) {
 }
 
 export async function getProfile(uid) {
-  const current = firebaseUser();
-  if (!current || String(current.uid) !== String(uid)) throw new Error("본인 관리자 계정을 확인할 수 없습니다.");
+  const currentId = await currentAuthUserId();
+  if (!currentId || currentId !== String(uid)) throw new Error("본인 관리자 계정을 확인할 수 없습니다.");
   const profile = await adminCall("get_profile");
   if (profile.account_status !== "active") throw new Error("이용할 수 없는 계정입니다.");
   return profile;
@@ -136,26 +168,26 @@ export async function getWeeklyLootSchedule() {
   return data || [];
 }
 export async function getAlertSettings(uid) {
-  const current = firebaseUser();
-  if (!current || String(current.uid) !== String(uid)) throw new Error("본인 알림 설정만 확인할 수 있습니다.");
+  const currentId = await currentAuthUserId();
+  if (!currentId || currentId !== String(uid)) throw new Error("본인 알림 설정만 확인할 수 있습니다.");
   return await adminCall("get_alert_settings");
 }
 export async function saveMyProfile(uid, changes) {
-  const current = firebaseUser();
-  if (!current || String(current.uid) !== String(uid)) throw new Error("본인 프로필만 수정할 수 있습니다.");
+  const currentId = await currentAuthUserId();
+  if (!currentId || currentId !== String(uid)) throw new Error("본인 프로필만 수정할 수 있습니다.");
   return await adminCall("save_profile", { changes });
 }
 export async function saveMyAlertSettings(uid, settings) {
-  const current = firebaseUser();
-  if (!current || String(current.uid) !== String(uid)) throw new Error("본인 알림 설정만 수정할 수 있습니다.");
+  const currentId = await currentAuthUserId();
+  if (!currentId || currentId !== String(uid)) throw new Error("본인 알림 설정만 수정할 수 있습니다.");
   return await adminCall("save_alert_settings", { settings });
 }
 async function requireAdminClient() {
-  const user = firebaseUser();
-  if (!user) throw new Error("관리자 로그인이 필요합니다.");
-  const profile = await getProfile(user.uid);
+  const uid = await currentAuthUserId();
+  if (!uid) throw new Error("관리자 로그인이 필요합니다.");
+  const profile = await getProfile(uid);
   if (profile.role !== "admin" || profile.account_status !== "active") throw new Error("관리자만 실행할 수 있습니다.");
-  return user.uid;
+  return uid;
 }
 export async function adminSetBossRespawnMultiplier(multiplier) {
   await requireAdminClient();
