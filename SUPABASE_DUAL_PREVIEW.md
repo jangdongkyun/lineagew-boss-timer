@@ -21,7 +21,7 @@
 ## 미리보기
 - Hosting site: `botam-lineagew-supabase-preview-2026`
 - URL: `https://botam-lineagew-supabase-preview-2026.web.app`
-- 이 브랜치는 GitHub Actions 문법/API 계약 검증을 통과해야 하며, Firebase Hosting 배포는 별도 실행이 필요합니다.
+- GitHub Actions의 `Deploy Supabase-only Firebase Hosting preview` 워크플로가 `FIREBASE_TOKEN` 저장소 비밀값이 있을 때만 `supabase-only` 미리보기 채널로 배포합니다. 토큰이 없으면 아무 사이트도 변경하지 않고 건너뜁니다.
 
 ## 확인 항목
 1. Supabase Auth 관리자 계정으로 로그인되는지 확인합니다. 기존 Firebase 계정만 동작하는 경우 Firebase fallback으로 로그인되며, Supabase Auth 비밀번호 전환이 필요합니다.
