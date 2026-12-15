@@ -1,47 +1,38 @@
-# Firebase + Supabase 이중 연동 미리보기
+# Supabase 단독 미리보기
 
 ## 동작 원칙
-- Firebase Firestore가 계속 원본 데이터 저장소입니다.
-- 보스/컷/고정보스/주간 룻권 변경은 Firebase 저장 성공 후 Supabase에 보조 복제합니다.
-- Supabase 복제가 실패해도 Firebase 저장을 되돌리거나 컷 등록을 막지 않습니다.
-- 일반 컷 입력은 컷당 Edge Function 1회 호출로 복제합니다. 반복 조회/폴링/Cron은 사용하지 않습니다.
-- 관리자 로그인 시 최초 1회 Firebase 데이터를 Supabase 기존 테이블에 맞춰 동기화합니다.
-- 기존 `boss-push` 함수 및 알림 설정은 수정하지 않습니다.
-- 기존 staging Hosting 사이트와 Firestore 규칙은 배포 대상에 포함하지 않습니다.
+- 보스/컷/고정보스/주간 룻권 데이터의 원본은 Supabase입니다.
+- 컷 입력은 Supabase RPC `botam_register_boss_cut`으로만 저장합니다. Firebase로 컷을 복제하지 않습니다.
+- 출현 시각은 컷 입력 또는 보스 주기 변경 시에만 계산하고, 보스별 1회성 `pg_cron` 예약을 생성합니다.
+- 새 컷 입력 시 기존 예약을 취소하고 최신 컷 기준으로 다시 예약합니다.
+- 1초 갱신은 화면 카운트다운 표시 전용이며, 출현 시각 DB 조회/푸시 폴링에 사용하지 않습니다.
+- 일반 이용자는 앱이 열린 동안 브라우저 타이머로 Chrome 알림을 받습니다.
+- 관리자는 Supabase Web Push 구독을 등록하면 앱이 종료되어도 출현 시각 푸시를 받도록 설계했습니다.
+- 관리자 인증은 Supabase Auth가 우선이며, 기존 Firebase Auth는 계정 전환 기간의 보조 경로입니다.
+- 기존 Firebase 운영 Hosting과 기존 데이터는 이 브랜치에서 변경하지 않습니다.
 
 ## Supabase 구성
 - Project: `jswekbrsjkylrwhgvvre`
-- Edge Function: `botam-firebase-shadow-sync`
-- 사용 테이블: `bosses`, `botam_firebase_boss_map`, `botam_live_cuts`, `fixed_boss_schedule`, `weekly_loot_schedule`
-- service role key는 Edge Function 런타임 환경에서만 사용합니다. 브라우저에는 publishable key만 포함됩니다.
+- Data: `bosses`, `botam_live_cuts`, `fixed_boss_schedule`, `weekly_loot_schedule`
+- 예약 테이블: `boss_spawn_push_jobs`
+- Edge Functions: `botam-admin-api`, `boss-spawn-push`
+- Service role key와 VAPID private key는 Edge Function 런타임에서만 사용합니다.
 
-## 새 Firebase Hosting 사이트 만들기
-Windows PowerShell에서 기존 저장소 폴더로 이동한 뒤 아래 순서로 실행합니다.
-
-```powershell
-git fetch origin
-git checkout -b feature/firebase-supabase-dual-preview origin/feature/firebase-supabase-dual-preview
-
-firebase.cmd hosting:sites:create botam-lineagew-supabase-preview-2026 --project lineagew-boss-timer-seoul
-
-firebase.cmd deploy --config firebase.supabase-preview.json --project lineagew-boss-timer-seoul --only hosting
-```
-
-사이트 ID가 이미 사용 중이라는 오류가 나면 사용 가능한 다른 ID로 바꾸고 `firebase.supabase-preview.json`의 `hosting.site` 값도 동일하게 수정합니다.
-
-## 예상 주소
-`https://botam-lineagew-supabase-preview-2026.web.app`
-
-사이트 생성 및 Hosting 배포가 성공한 뒤에만 이 주소가 열립니다. 이 설정은 기존 `botam-lineagew-staging` 사이트를 변경하지 않습니다.
+## 미리보기
+- Hosting site: `botam-lineagew-supabase-preview-2026`
+- URL: `https://botam-lineagew-supabase-preview-2026.web.app`
+- 이 브랜치는 GitHub Actions 문법/API 계약 검증을 통과해야 하며, Firebase Hosting 배포는 별도 실행이 필요합니다.
 
 ## 확인 항목
-1. 새 주소에서 관리자 로그인 후 Supabase 최초 복제 성공 여부 확인.
-2. Firebase 컷 입력이 정상 저장되는지 확인.
-3. Supabase `botam_live_cuts`에 같은 보스의 최신 컷 시각이 복제되는지 확인.
-4. 관리자 보스 주기/배율 변경과 시간표 변경이 Supabase에도 반영되는지 확인.
-5. Supabase 복제 실패 시에도 Firebase 원본 기능이 정상 유지되는지 확인.
+1. Supabase Auth 관리자 계정으로 로그인되는지 확인합니다. 기존 Firebase 계정만 동작하는 경우 Firebase fallback으로 로그인되며, Supabase Auth 비밀번호 전환이 필요합니다.
+2. 비로그인 상태에서 컷 입력 후 `botam_live_cuts`에 최신 컷만 저장되는지 확인합니다.
+3. 컷 입력 직후 `boss_spawn_push_jobs`에 해당 보스의 예약이 1개만 생성되는지 확인합니다.
+4. 같은 보스에 새 컷을 넣으면 기존 cron 예약이 취소되고 새 예약으로 교체되는지 확인합니다.
+5. 관리자로 로그인해 푸시 ON을 누르고 브라우저 권한/Push 구독이 저장되는지 확인합니다.
+6. 실제 기기에서 앱을 닫은 뒤 보스 출현 푸시가 도착하는지 확인합니다.
+7. 일반 이용자는 앱을 열어 둔 상태에서만 Chrome 알림이 도착하는지 확인합니다.
 
-## 현재 제한
-- 이 버전은 Firebase → Supabase 보조 복제 단계입니다. Supabase 단독 읽기/운영 전환(failover)은 아직 켜지지 않았습니다. 기존 Firebase가 중단되어도 자동으로 Supabase로 전환한다고 가정하면 안 됩니다.
-- 앱 종료 상태의 관리자 전용 출현 푸시는 아직 이 미리보기 버전에 연결하지 않았습니다. 기존 `boss-push`는 여러 이용자/여러 알림 시점을 처리하는 기존 함수이므로 덮어쓰지 않았습니다. 관리자 한 명에게 출현 시각만 보내는 방식과 일회성 예약 실행을 별도로 검증한 뒤 연결해야 합니다.
-- 확인 당시 Supabase Cron에는 하루 1회 정리 작업만 있었고, 분 단위 폴링 작업은 추가하지 않았습니다.
+## 주의
+- `pg_cron` 예약은 분 단위입니다. 현재 컷 입력과 보스 주기가 분 단위로 맞는 경우 해당 분에 발송되며, 초 단위 정밀 예약은 보장하지 않습니다.
+- 실제 브라우저 푸시 수신은 Chrome/OS 알림 설정, 권한, 기기 구독 상태에 영향을 받으므로 실기기 검증이 필요합니다.
+- 기존 Firebase 운영 페이지는 배포/전환 승인 전까지 유지합니다.
