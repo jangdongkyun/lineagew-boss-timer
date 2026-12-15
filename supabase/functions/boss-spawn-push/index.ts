@@ -198,14 +198,17 @@ async function sendScheduledSpawn(body: Record<string, any>) {
       (!boss.timer_reset_at || Date.parse(cut.cut_at) > Date.parse(boss.timer_reset_at));
     const cutMs = cut ? Date.parse(cut.cut_at) : NaN;
     const intervalMs = boss ? Number(boss.respawn_hours) * 3600000 : NaN;
-    const elapsedMs = Date.now() - cutMs;
-    const elapsedCycles = Number.isFinite(elapsedMs) && Number.isFinite(intervalMs) && intervalMs > 0
-      ? Math.max(1, Math.ceil(elapsedMs / intervalMs))
+    const jobSpawnMs = Date.parse(job.spawn_at);
+    const scheduledCycles = Number.isFinite(cutMs) && Number.isFinite(intervalMs) && intervalMs > 0
+      ? Math.round((jobSpawnMs - cutMs) / intervalMs)
       : NaN;
-    const computedSpawn = Number.isFinite(elapsedCycles) ? cutMs + elapsedCycles * intervalMs : NaN;
+    const computedSpawn = Number.isFinite(scheduledCycles) && scheduledCycles >= 1
+      ? cutMs + scheduledCycles * intervalMs
+      : NaN;
+    const dispatchDelayMs = Date.now() - jobSpawnMs;
     if (!sameGeneration || !Number.isFinite(computedSpawn) ||
-        Math.abs(computedSpawn - Date.parse(job.spawn_at)) > 1000 ||
-        Date.parse(job.spawn_at) > Date.now() + 5000) {
+        Math.abs(computedSpawn - jobSpawnMs) > 1000 ||
+        jobSpawnMs > Date.now() + 5000 || dispatchDelayMs > 120000) {
       await db.from("boss_spawn_push_jobs").update({
         status: "cancelled", last_error: "Cut or boss settings changed before delivery", updated_at: new Date().toISOString()
       }).eq("boss_id", bossId).eq("cut_input_at", cutInputAt);
