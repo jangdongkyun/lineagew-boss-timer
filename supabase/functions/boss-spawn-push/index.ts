@@ -280,6 +280,13 @@ Deno.serve(async (req: Request) => {
       const keys = JSON.parse(vapidKeysJson);
       return json({ ok: true, publicKey: String(keys.publicKey || "") });
     }
+    if (action === "vapid_health") {
+      if (req.headers.get("x-cron-secret") !== cronSecret || !cronSecret) {
+        return json({ ok: false, error: "Unauthorized" }, 401);
+      }
+      await getAppServer();
+      return json({ ok: true, vapid_ready: true });
+    }
     if (action === "register_admin_device") return await registerAdminDevice(req, body);
     if (action === "admin_device_status") return await getAdminDeviceStatus(req, body);
     if (action === "disable_admin_device") return await disableAdminDevice(req, body);
