@@ -3631,7 +3631,14 @@ $("bossSearchModalCard")?.addEventListener("click",event=>{
   const bossId=card.dataset.searchModalBossId;
 
   if(event.target.closest("[data-quick], [data-timer]")){
-    registerSearchModalCut(bossId,new Date(Date.now()-5000).toISOString());
+    const boss=(bosses||[]).find(b=>String(b.id)===String(bossId));
+    if(boss){
+      registerCut(boss,null,{currentTime:true}).then(()=>{
+        refreshBossSearchModal(true);
+        closeBossSearchModal();
+        showCutSavedToast();
+      }).catch(error=>alert("컷 등록 실패: "+(error.message||error)));
+    }
     return;
   }
   if(event.target.closest("[data-row-cut]")){
@@ -3673,7 +3680,9 @@ async function registerCut(boss,cutAt,options={}){
   // 공개 이용자도 Supabase RPC로 컷을 등록합니다. 브리지 로딩 경합을 방지합니다.
   const api=await firebaseApiReady;
   if(!api?.addCut) throw new Error("Supabase 컷 등록 기능이 아직 준비되지 않았습니다.");
-  const inserted=await api.addCut({bossId:boss.id,cutAt});
+  const inserted=options.currentTime
+    ? await api.addCurrentCut({bossId:boss.id})
+    : await api.addCut({bossId:boss.id,cutAt});
   if(!inserted?.id) throw new Error("Supabase에서 저장된 컷 기록 번호를 확인하지 못했습니다.");
 
   // 컷 저장 성공 응답을 화면 상태에 바로 반영합니다. 저장 직후 전체 컷 목록을 다시 읽지 않습니다.
@@ -3683,7 +3692,7 @@ async function registerCut(boss,cutAt,options={}){
     {
       id: inserted.id,
       boss_id: String(boss.id),
-      cut_at: inserted.cut_at || new Date(cutAt).toISOString(),
+      cut_at: inserted.cut_at || (cutAt ? new Date(cutAt).toISOString() : savedAt),
       cut_input_at: savedAt,
       updated_at: inserted.updated_at || savedAt
     }
@@ -3760,7 +3769,7 @@ async function quickCut(bossId){
   if(!boss) return;
 
   try{
-    await registerCut(boss,new Date(Date.now()-5000).toISOString());
+    await registerCut(boss,null,{currentTime:true});
     refreshBossSearchModal(true);
     showCutSavedToast();
   }catch(e){
