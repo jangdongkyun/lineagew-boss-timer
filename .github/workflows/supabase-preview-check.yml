@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feature/supabase-only-cut-scheduler
+      - feature/firebase-supabase-dual-preview
   pull_request:
     branches:
       - main
