@@ -1,52 +1,72 @@
 import fs from "node:fs";
 
 const html = fs.readFileSync("index.html", "utf8");
-const bridge = fs.readFileSync("firebase-main-bridge.js", "utf8");
+const bridge = fs.readFileSync("supabase-main-bridge.js", "utf8");
+const data = fs.readFileSync("supabase-data.js", "utf8");
+const auth = fs.readFileSync("firebase-auth.js", "utf8");
+const config = fs.readFileSync("firebase-config.js", "utf8");
+const sw = fs.readFileSync("sw.js", "utf8");
 
-const importMatch = bridge.match(/import\s*\{([^}]*)\}\s*from\s*["']\.\/firebase-data\.js["']/);
-const apiMatch = bridge.match(/const\s+api\s*=\s*\{([\s\S]*?)\n\};/);
-if (!importMatch || !apiMatch) throw new Error("Firebase data import/API block not found");
-
-const imported = new Set(importMatch[1].split(",").map(x => x.trim()).filter(Boolean));
-const messagingImport = bridge.match(/import\s*\{([^}]*)\}\s*from\s*["']\.\/firebase-messaging\.js["']/);
-if (messagingImport) {
-  for (const name of messagingImport[1].split(",").map(x => x.trim()).filter(Boolean)) imported.add(name);
+if (!html.includes('import("./supabase-main-bridge.js")')) {
+  throw new Error("The app must load the Supabase-only data bridge.");
 }
+const dataImport = bridge.match(/import\s*\{([^}]*)\}\s*from\s*["']\.\/supabase-data\.js["']/);
+const authImport = bridge.match(/import\s*\{([^}]*)\}\s*from\s*["']\.\/firebase-auth\.js["']/);
+const apiMatch = bridge.match(/const\s+api\s*=\s*\{([\s\S]*?)\n\};/);
+if (!dataImport || !authImport || !apiMatch) throw new Error("Supabase bridge imports/API block not found.");
+
+const imported = new Set();
+for (const match of [dataImport, authImport]) {
+  for (const name of match[1].split(",").map(x => x.trim()).filter(Boolean)) imported.add(name);
+}
+const aliases = new Map([
+  ["signIn","firebaseSignIn"],["signOut","firebaseSignOut"],
+  ["watchAuth","watchFirebaseAuth"],["changePassword","firebaseChangePassword"]
+]);
 const exposed = new Set();
 for (const item of apiMatch[1].split(",")) {
-  const key = item.trim().match(/^([A-Za-z_$][\w$]*)/);
-  if (key) exposed.add(key[1]);
+  const entry = item.trim();
+  if (!entry) continue;
+  const [key, value] = entry.split(":").map(x => x.trim());
+  const apiKey = value ? key : key;
+  const sourceName = value || aliases.get(key) || key;
+  exposed.add(apiKey);
+  if (!imported.has(sourceName)) throw new Error("Bridge exposes an unimported function: " + apiKey + " -> " + sourceName);
 }
-
-const used = new Set([...html.matchAll(/(?:api|window\.botamFirebaseAPI)\.([A-Za-z_$][\w$]*)/g)].map(m => m[1]));
-// This listener is intentionally optional until the staging branch adds an admin request watch.
+const used = new Set([...html.matchAll(/(?:api|window\.botamFirebaseAPI)(?:\?\.|\.)([A-Za-z_$][\w$]*)/g)].map(m => m[1]));
 const optionalApi = new Set(["watchMemberAccessRequests"]);
 const missing = [...used].filter(name => !exposed.has(name) && !optionalApi.has(name));
-const unimported = [...exposed].filter(name => !["signIn","signUp","signOut","watchAuth","changePassword"].includes(name) && !imported.has(name));
-if (missing.length || unimported.length) {
-  throw new Error("Firebase API mismatch. Missing from bridge: " + missing.join(", ") + "; exposed but not imported: " + unimported.join(", "));
-}
-console.log("Firebase main-screen API contract passed: " + used.size + " screen API calls are exposed.");
+if (missing.length) throw new Error("Supabase API bridge is missing methods: " + missing.join(", "));
+console.log("Supabase API bridge contract passed: " + used.size + " UI API calls are exposed.");
 
-const runtimeFiles = ["firebase-config.js", "firebase-auth.js", "firebase-data.js", "firebase-main-bridge.js"];
-for (const file of runtimeFiles) {
-  const source = fs.readFileSync(file, "utf8");
-  if (/firebase-functions|httpsCallable|getFunctions|supabase/i.test(source)) {
-    throw new Error("Unsupported backend dependency remains in " + file);
-  }
+if (/firebase-firestore|firebase-functions|mirrorCutToSupabase|cut_records|window\.botamFirebase\?\.db/.test(data)) {
+  throw new Error("Supabase data layer still contains Firebase cut/data access.");
 }
-console.log("Firebase Spark-only runtime contract passed.");
-
-// Boss cuts are global: server-specific routing and fields must not return.
-for (const [file, source] of [["index.html", html], ["firebase-data.js", fs.readFileSync("firebase-data.js", "utf8")], ["firestore.rules", fs.readFileSync("firestore.rules", "utf8")]]) {
-  if (/SINGLE_SERVER_ID|serverId|server_id|serverSelector/.test(source)) {
-    throw new Error("Server separation remains in " + file);
-  }
+if (/firebase-firestore|firebase-functions|getFirestore/.test(config)) {
+  throw new Error("Firebase config must be authentication-only.");
 }
-if (/getCuts\(\s*1\s*,/.test(html)) throw new Error("Legacy server argument remains in getCuts call");
-console.log("Global boss-cut data contract passed.");
-
+if (/firebase-firestore|firebase-functions|firebase-data\.js/.test(auth)) {
+  throw new Error("Firebase auth adapter must not read Firestore data.");
+}
+if (!/rpc\(["']botam_register_boss_cut["']/.test(data) ||
+    !/from\(["']botam_live_cuts["']\)/.test(data)) {
+  throw new Error("Cut registration and realtime reads must use Supabase botam_live_cuts.");
+}
+if (!/addEventListener\(["']push["']/.test(sw)) {
+  throw new Error("Service worker is missing the Web Push event handler.");
+}
+const timerFunction = html.match(/function updateTimers\(\)\s*\{([\s\S]*?)\n\}/);
+if (!timerFunction || /checkVoice\(/.test(timerFunction[1])) {
+  throw new Error("Field-boss alerts must not be polled from the one-second UI timer.");
+}
+if (!/function scheduleForegroundBossAlerts\(/.test(html) ||
+    !/setTimeout\(/.test(html)) {
+  throw new Error("Foreground alerts must be scheduled as one-shot timers.");
+}
+if (/SINGLE_SERVER_ID|serverSelector/.test(html)) {
+  throw new Error("Legacy server selection must not return.");
+}
 if (fs.existsSync("cloudflare-worker")) {
   throw new Error("Retired Cloudflare Worker assets must remain removed.");
 }
-console.log("Cloudflare Worker retirement contract passed.");
+console.log("Supabase-only cut, push, and one-shot timer contract passed.");
